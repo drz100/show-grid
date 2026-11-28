@@ -136,9 +136,9 @@ footer.src a{color:inherit}
 table.heat td button{position:relative}
 table.heat td button.best{box-shadow:0 0 0 2px var(--panel2),0 0 0 4px var(--best)}
 table.heat td button.worst{box-shadow:0 0 0 2px var(--panel2),0 0 0 4px var(--worst)}
-table.heat td button.best::after,table.heat td button.worst::after{position:absolute;top:-7px;right:-7px;width:15px;height:15px;border-radius:50%;font-size:9px;line-height:15px;text-align:center;color:#fff}
-table.heat td button.best::after{content:"★";background:var(--best);color:#3a2a00}
-table.heat td button.worst::after{content:"▼";background:var(--worst)}
+table.heat td button.best::after,table.heat td button.worst::after{position:absolute;z-index:1;top:-8px;left:50%;transform:translateX(-50%);height:13px;padding:0 4px;border-radius:7px;font-size:8px;font-weight:800;letter-spacing:.04em;line-height:13px;text-align:center;color:#fff;white-space:nowrap}
+table.heat td button.best::after{content:"BEST";background:var(--best);color:#3a2a00}
+table.heat td button.worst::after{content:"LOW";background:var(--worst)}
 table.heat{border-spacing:5px}
 .lg-best{box-shadow:inset 0 0 0 2px var(--best)}
 .lg-worst{box-shadow:inset 0 0 0 2px var(--worst)}
@@ -610,10 +610,10 @@ body.ov-on{overflow:hidden}
 
 /* 3.2: show name on each intro picture */
 .sp-cap{position:absolute;z-index:1;top:calc(18px + env(safe-area-inset-top,0px));left:calc(18px + env(safe-area-inset-left,0px));max-width:calc(100% - 36px);
-  font-size:13px;font-weight:700;letter-spacing:.04em;color:#fff;padding:6px 12px;border-radius:999px;background:rgba(10,14,22,.5);
+  font-size:20px;font-weight:800;letter-spacing:.01em;line-height:1.2;color:#fff;padding:9px 16px;border-radius:14px;background:rgba(10,14,22,.62);
   -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);text-shadow:0 1px 4px rgba(0,0,0,.6);opacity:0;transition:opacity 1.2s ease-in-out;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 .sp-cap.on{opacity:1}
-@media (min-width:740px){ .sp-cap{font-size:15px;top:calc(24px + env(safe-area-inset-top,0px));left:calc(24px + env(safe-area-inset-left,0px))} }
+@media (min-width:740px){ .sp-cap{font-size:26px;padding:10px 20px;top:calc(24px + env(safe-area-inset-top,0px));left:calc(24px + env(safe-area-inset-left,0px))} }
 
 /* 3.3: Create Your Watchlist */
 .wl-find{margin-top:6px}
@@ -646,9 +646,35 @@ body.ov-on{overflow:hidden}
 .cr-chip.no{border-style:dashed}
 .cr-chip.love{border-color:var(--accent)}
 /* 3.4: pop-up tips */
-.pop{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translate(-50%,30px);opacity:0;transition:transform .25s,opacity .25s;width:min(92vw,420px);background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:16px;padding:14px 16px;box-shadow:0 10px 36px rgba(0,0,0,.3);z-index:90}
-.pop.show{transform:translate(-50%,0);opacity:1}
+#pop{position:fixed;inset:0;z-index:150;display:flex;align-items:center;justify-content:center;padding:16px;opacity:0;transition:opacity .2s}
+#pop.show{opacity:1}
+.pop-back{position:absolute;inset:0;background:rgba(0,0,0,.55)}
+.pop{position:relative;width:min(100%,400px);background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 16px 48px rgba(0,0,0,.4);transform:scale(.96);transition:transform .2s;text-align:center}
+#pop.show .pop{transform:scale(1)}
 .pop-k{display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:2px}
-.pop b{font-size:16px}
-.pop p{margin:6px 0 10px;font-size:14px;line-height:1.45}
-.pop-b{display:flex;gap:8px;justify-content:flex-end}
+.pop b{display:block;font-size:19px;line-height:1.3}
+.pop p{margin:10px 0 18px;font-size:16px;line-height:1.5}
+.pop-b{display:flex;flex-direction:column;gap:8px}
+.pop-b .btn{width:100%;justify-content:center;font-size:16px;padding:12px}
+.pop-ok{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.pop-k{margin-bottom:6px}
+
+/* 3.5: show picture when an episode has none */
+.cover.fallback img.show-pic.tall{object-fit:contain;background:#000}
+
+/* 3.5: clearer best / lowest legend */
+.legend i.lg-tag{width:auto;height:auto;padding:1px 4px;border-radius:6px;font-style:normal;font-size:9px;font-weight:800;letter-spacing:.04em;color:#fff;box-shadow:none}
+.legend i.lg-best{background:var(--best);color:#3a2a00}
+.legend i.lg-worst{background:var(--worst)}
+/* 3.5: title card pictures in Like This */
+.tpic{position:relative;display:none;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:#000;margin-bottom:6px}
+.tpic.has-pic{display:block}
+.tpic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.tpic img.tall{object-fit:contain;background:#000}
+.lr-pic{position:relative;flex:none;width:112px}
+.lr-pic .badge{position:absolute;right:4px;top:4px;width:30px;height:30px;font-size:12px;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+@media (max-width:389px){ .lr-pic{width:92px} }
+.pop-off{display:block;margin:12px auto 0;background:none;border:0;color:var(--muted);font:inherit;font-size:14px;text-decoration:underline;cursor:pointer;padding:4px}
+/* 3.5: watched shows stand out in lists */
+.wl-add.in.done{background:#2f9e55;color:#fff;border-color:#2f9e55}
+.wl-add.in:not(.done) b{font-size:15px}
