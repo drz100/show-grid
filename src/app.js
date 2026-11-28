@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const APP_VERSION = '11', APP_NOTE = 'home screen, Nov 28';
+const APP_VERSION = '12', APP_NOTE = 'bigger logo and Start here, Nov 28';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

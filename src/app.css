@@ -26,9 +26,9 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--panel);border-bottom:1px solid var(--line);
   padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
   display:flex;gap:12px;align-items:center;flex-wrap:wrap}
-.brand{font-weight:700;font-size:18px;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
-.brand i{display:inline-grid;grid-template-columns:repeat(3,6px);gap:2px}
-.brand i b{width:6px;height:6px;border-radius:1px}
+.brand{font-weight:750;font-size:23px;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
+.brand i{display:inline-grid;grid-template-columns:repeat(3,9px);gap:2px}
+.brand i b{width:9px;height:9px;border-radius:2px}
 nav.tabs{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
 nav.tabs button{border:0;background:transparent;padding:8px 12px;border-radius:8px;color:var(--muted);font-weight:600}
 nav.tabs button[aria-current="true"]{background:var(--chip);color:var(--fg)}
@@ -244,3 +244,6 @@ table.heat td button.imdb::after{content:"";position:absolute;top:3px;right:3px;
 .home-m{display:none}
 @media (max-width:739px){ .home-m{display:block;margin-bottom:12px} .home-m .sectionh{margin-top:0} }
 @media (max-width:739px){ .home-m .tiles{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px} .home-m .tile{padding:6px;border-radius:9px} .home-m .tile b{font-size:11px;margin-top:5px} .home-m .tile span{display:none} }
+
+.start{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:14px;color:var(--muted);line-height:1.35}
+.start b{flex:none;background:var(--accent);color:var(--accent-fg);font-size:12px;font-weight:800;letter-spacing:.02em;text-transform:uppercase;padding:4px 9px;border-radius:999px}
