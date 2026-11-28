@@ -248,11 +248,22 @@ function renderList(){
 
 /* ---------- detail ---------- */
 function seasonAvg(se){ const v = se.e.filter(e=>e[1]>0).map(e=>e[1]/10); return v.length ? v.reduce((a,b)=>a+b,0)/v.length : null; }
+function extremes(s){
+  let hi = -1, lo = 999, n = 0;
+  s.s.forEach(se => se.e.forEach(e => { if (e[1] > 0){ n++; if (e[1] > hi) hi = e[1]; if (e[1] < lo) lo = e[1]; } }));
+  if (n < 3 || hi === lo) return {hi: null, lo: null, best: [], worst: []};
+  const best = [], worst = [];
+  s.s.forEach(se => se.e.forEach(e => { if (e[1] === hi) best.push([se.n, e]); if (e[1] === lo) worst.push([se.n, e]); }));
+  return {hi, lo, best, worst};
+}
 function heatGrid(s){
   const seasons = s.s; if (!seasons.length) return '<div class="empty">No episode list yet.</div>';
   const maxE = Math.max.apply(null, seasons.map(se => se.e.length));
+  const X = extremes(s);
   const cell = (se, e) => { if (!e) return '<td></td>'; const r = e[1]/10, c = color(r);
-    return '<td><button data-s="'+se.n+'" data-e="'+e[0]+'" style="background:'+c[0]+';color:'+c[1]+'" aria-label="Season '+se.n+' episode '+e[0]+', rated '+fmt(e[1]?r:null)+'">'+(e[1]?fmt(r):'–')+'</button></td>'; };
+    const cls = e[1] && e[1] === X.hi ? ' class="best"' : e[1] && e[1] === X.lo ? ' class="worst"' : '';
+    const tag = cls ? (X.hi === e[1] ? ', highest rated episode' : ', lowest rated episode') : '';
+    return '<td><button'+cls+' data-s="'+se.n+'" data-e="'+e[0]+'" style="background:'+c[0]+';color:'+c[1]+'" aria-label="Season '+se.n+' episode '+e[0]+', rated '+fmt(e[1]?r:null)+tag+'">'+(e[1]?fmt(r):'–')+'</button></td>'; };
   const avgCell = se => { const a = seasonAvg(se), c = color(a); return '<td><button data-avg="'+se.n+'" style="background:'+c[0]+';color:'+c[1]+'">'+fmt(a)+'</button></td>'; };
   let h = '<table class="heat">';
   if (S.gridMode === 'cols'){
@@ -265,7 +276,14 @@ function heatGrid(s){
   }
   return h + '</table>';
 }
-function legend(){ return '<div class="legend">'+BINS.map(b=>'<span><i style="background:'+b[1]+'"></i>'+b[3]+'</span>').join('')+'<span><i style="background:var(--empty)"></i>No rating</span></div>'; }
+function legend(){ return '<div class="legend">'+BINS.map(b=>'<span><i style="background:'+b[1]+'"></i>'+b[3]+'</span>').join('')+'<span><i style="background:var(--empty)"></i>No rating</span><span><i class="lg-best"></i>Highest</span><span><i class="lg-worst"></i>Lowest</span></div>'; }
+function extremesBox(s){
+  const X = extremes(s); if (!X.hi) return '';
+  const item = (kind, list, v) => '<div class="xt xt-'+kind+'"><span class="xt-k">'+(kind==='best'?'Highest rated':'Lowest rated')+' · '+fmt(v/10)+'</span>'+
+    list.slice(0, 3).map(([sn, e]) => '<button class="xt-ep" data-s="'+sn+'" data-e="'+e[0]+'"><b>S'+sn+'E'+e[0]+'</b> '+esc(e[2]||'')+'</button>').join('')+
+    (list.length > 3 ? '<span class="xt-more">and '+(list.length-3)+' more</span>' : '')+'</div>';
+  return '<div class="xts">'+item('best', X.best, X.hi)+item('worst', X.worst, X.lo)+'</div>';
+}
 function renderDetail(){
   const col = $('#detailcol'), s = S.byId[S.current];
   $('#split').classList.toggle('detail-open', !!s);
@@ -273,8 +291,6 @@ function renderDetail(){
   const ex = S.extra[s.id] || {};
   const p = (S.f.sort==='critics' && PRED) ? PRED[s.id] : predictions().pred[s.id];
   const mine = S.my[s.id] || 0;
-  const best = []; s.s.forEach(se => se.e.forEach(e => { if (e[1]) best.push([e[1], se.n, e[0], e[2]]); }));
-  best.sort((a,b)=>b[0]-a[0]);
   col.innerHTML = '<div class="detail">'+
     '<button class="btn small back" id="back">‹ Back to shows</button>'+
     '<h2>'+esc(s.n)+'</h2>'+
@@ -293,15 +309,98 @@ function renderDetail(){
       Array.from({length:10},(_,i)=>'<button data-rate="'+(i+1)+'" aria-pressed="'+(mine===i+1)+'">'+(i+1)+'</button>').join('')+
       (mine?'<button data-rate="0" style="width:auto;padding:0 10px">Clear</button>':'')+'</div>'+
     '<div class="sectionh"><h3>Episode ratings by season</h3><button class="btn small" id="flip">'+(S.gridMode==='cols'?'Seasons as rows':'Seasons as columns')+'</button></div>'+
+    extremesBox(s)+
     '<div class="gridwrap">'+heatGrid(s)+'</div>'+legend()+
-    '<div class="epinfo" id="epinfo">'+(best.length?'Top episode: <b>S'+best[0][1]+'E'+best[0][2]+'</b> '+esc(best[0][3])+' · <b>'+fmt(best[0][0]/10)+'</b>. Tap any block for details.':'')+'</div>'+
+    '<div class="epinfo" id="epinfo">Tap any block for the episode\'s details.</div>'+
+    '<div class="row" style="margin-top:10px"><button class="btn small" id="save-show">Save pictures for offline</button><span class="progress" id="save-prog" style="margin:0"></span></div>'+
   '</div>';
+  EP.prefetchText(s.id);
 }
-function epDetail(sn, en){
-  const s = S.byId[S.current]; const se = s.s.find(x=>x.n==sn); const e = se && se.e.find(x=>x[0]==en); if (!e) return;
+/* Episode details (summary, picture, runtime) come from TVmaze on demand and are kept in IndexedDB.
+   Pictures are cached by the service worker, so anything viewed or saved works offline. */
+const EP = (function(){
+  const mem = {}, pending = {};
+  async function load(id){
+    if (mem[id]) return mem[id];
+    const v = await IDB.get('eps:' + id); if (v) mem[id] = v; return v;
+  }
+  async function fetchText(id){
+    if (pending[id]) return pending[id];
+    pending[id] = (async () => {
+      const eps = await getJSON(TVMAZE + '/shows/' + id + '/episodes');
+      const map = {};
+      eps.forEach(e => { if (e.number == null) return; map[e.season + '-' + e.number] = {
+        img: e.image && (e.image.original || e.image.medium) || '', thumb: e.image && e.image.medium || '',
+        sum: stripHTML(e.summary).slice(0, 1500), rt: e.runtime || null, at: e.airtime || '', d: e.airdate || '', n: e.name || '' }; });
+      mem[id] = map; await IDB.set('eps:' + id, map); return map;
+    })();
+    try{ return await pending[id]; } finally { delete pending[id]; }
+  }
+  async function get(id){ const v = await load(id); if (v) return v; if (!navigator.onLine) return null; try{ return await fetchText(id); }catch(e){ return null; } }
+  function prefetchText(id){ load(id).then(v => { if (!v && navigator.onLine) fetchText(id).catch(() => {}); }); }
+  async function savePictures(id, onProgress){
+    const map = await get(id); if (!map) throw new Error(navigator.onLine ? 'Could not load the episode list.' : 'offline');
+    const urls = Object.values(map).map(x => x.img).filter(Boolean);
+    let done = 0, fail = 0;
+    for (const u of urls){
+      try{ await fetch(u, {mode: 'no-cors'}); }catch(e){ fail++; }
+      done++; if (done % 3 === 0 || done === urls.length) onProgress(done, urls.length);
+    }
+    return {n: urls.length, fail};
+  }
+  return {get, load, prefetchText, savePictures};
+})();
+let SHEET = null;
+function allEps(s){ const out = []; s.s.forEach(se => se.e.forEach(e => out.push([se.n, e]))); return out; }
+function niceDate(d){ if (!d) return ''; const t = new Date(d + 'T12:00:00'); return isNaN(t) ? d : t.toLocaleDateString([], {year:'numeric', month:'long', day:'numeric'}); }
+async function epDetail(sn, en){
+  const s = S.byId[S.current]; if (!s) return;
+  const list = allEps(s), idx = list.findIndex(([n, e]) => n == sn && e[0] == en); if (idx < 0) return;
   $$('table.heat td button.sel').forEach(b=>b.classList.remove('sel'));
   const b = document.querySelector('table.heat button[data-s="'+sn+'"][data-e="'+en+'"]'); if (b) b.classList.add('sel');
-  $('#epinfo').innerHTML = '<b>S'+sn+'E'+en+'</b> '+esc(e[2])+(e[3]?' · aired '+esc(e[3]):'')+' · rating <b>'+(e[1]?fmt(e[1]/10):'not rated yet')+'</b>';
+  SHEET = {id: s.id, idx, list};
+  renderSheet(null, true);
+  const map = await EP.get(s.id);
+  if (SHEET && SHEET.id === s.id && SHEET.idx === idx) renderSheet(map, false);
+}
+function renderSheet(map, loading){
+  const el = $('#ep-sheet'), s = S.byId[SHEET.id], [sn, e] = SHEET.list[SHEET.idx];
+  const d = map && map[sn + '-' + e[0]] || null, X = extremes(s);
+  const r = e[1] ? e[1]/10 : null, c = color(r);
+  const flag = e[1] && e[1] === X.hi ? '<span class="flag flag-best">★ Highest rated episode</span>' : e[1] && e[1] === X.lo ? '<span class="flag flag-worst">▼ Lowest rated episode</span>' : '';
+  const se = s.s.find(x => x.n == sn), avg = se ? seasonAvg(se) : null;
+  const vsAvg = r != null && avg != null ? (r - avg >= 0 ? '+' : '') + (r - avg).toFixed(1) + ' vs season ' + sn + ' average' : '';
+  const pic = d && d.img ? '<img src="'+esc(d.img)+'" alt="" onerror="this.parentNode.classList.add(\'noimg\');this.remove()">' : '';
+  const noPicText = loading ? 'Loading…' : !map ? (navigator.onLine ? 'No details available.' : 'Connect to the internet once to load this episode\'s picture and summary.') : 'No picture for this episode.';
+  el.innerHTML = '<div class="sheet-back" data-close="1"></div>'+
+    '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ep-title">'+
+      '<div class="cover'+(pic?'':' noimg')+'">'+pic+'<span class="cover-msg">'+esc(noPicText)+'</span>'+
+        '<button class="sheet-x" data-close="1" aria-label="Close">✕</button></div>'+
+      '<div class="sheet-body">'+
+        '<div class="sheet-show">'+esc(s.n)+' · Season '+sn+', Episode '+e[0]+'</div>'+
+        '<h3 id="ep-title">'+esc((d && d.n) || e[2] || 'Episode '+e[0])+'</h3>'+
+        flag+
+        '<div class="sheet-facts">'+
+          '<div class="badge" style="background:'+c[0]+';color:'+c[1]+'">'+fmt(r)+'</div>'+
+          '<dl><div><dt>Aired</dt><dd>'+esc(niceDate((d && d.d) || e[3]) || 'Unknown')+'</dd></div>'+
+          (d && d.rt ? '<div><dt>Runtime</dt><dd>'+d.rt+' min</dd></div>' : s.rt ? '<div><dt>Runtime</dt><dd>about '+s.rt+' min</dd></div>' : '')+
+          (vsAvg ? '<div><dt>Compared</dt><dd>'+vsAvg+'</dd></div>' : '')+'</dl>'+
+        '</div>'+
+        '<p class="sheet-sum">'+(d && d.sum ? esc(d.sum) : loading ? '' : '<span class="muted">'+(map ? 'TVmaze has no summary for this episode.' : esc(noPicText))+'</span>')+'</p>'+
+        '<div class="sheet-nav"><button class="btn" data-step="-1" '+(SHEET.idx===0?'disabled':'')+'>‹ Previous</button>'+
+        '<span class="muted">'+(SHEET.idx+1)+' of '+SHEET.list.length+'</span>'+
+        '<button class="btn" data-step="1" '+(SHEET.idx===SHEET.list.length-1?'disabled':'')+'>Next ›</button></div>'+
+      '</div>'+
+    '</div>';
+  if (el.hidden){ el.hidden = false; document.body.classList.add('noscroll'); const x = el.querySelector('.sheet-x'); if (x) x.focus({preventScroll:true}); }
+}
+function closeSheet(){ const el = $('#ep-sheet'); el.hidden = true; el.innerHTML = ''; SHEET = null; document.body.classList.remove('noscroll'); }
+async function stepSheet(d){
+  if (!SHEET) return; const i = SHEET.idx + d; if (i < 0 || i >= SHEET.list.length) return;
+  SHEET.idx = i; const [sn, e] = SHEET.list[i];
+  $$('table.heat td button.sel').forEach(b=>b.classList.remove('sel'));
+  const b = document.querySelector('table.heat button[data-s="'+sn+'"][data-e="'+e[0]+'"]'); if (b) b.classList.add('sel');
+  renderSheet(await EP.load(SHEET.id), false);
 }
 
 /* ---------- critics view ---------- */
@@ -339,7 +438,7 @@ async function renderData(){
   let est = '';
   try{ if (navigator.storage && navigator.storage.estimate){ const e = await navigator.storage.estimate(); est = (e.usage/1048576).toFixed(1)+' MB used of '+(e.quota/1073741824).toFixed(1)+' GB allowed'; } }catch(e){}
   let persisted = null; try{ if (navigator.storage && navigator.storage.persisted) persisted = await navigator.storage.persisted(); }catch(e){}
-  const rows = [['Shows', S.shows.length], ['Episodes', eps.toLocaleString()], ['Data from', META.fetched ? new Date(META.fetched).toLocaleDateString() : '–'], ['App version', '4 (sync fix, Nov 28)'], ['Your ratings', Object.keys(S.my).length], ['RT/Metacritic scores', Object.keys(S.extra).length], ['Storage', est || 'Not reported by this browser'], ['Kept when space is low', persisted==null?'Unknown':persisted?'Yes':'Not yet']];
+  const rows = [['Shows', S.shows.length], ['Episodes', eps.toLocaleString()], ['Data from', META.fetched ? new Date(META.fetched).toLocaleDateString() : '–'], ['App version', '5 (episode details, Nov 28)'], ['Your ratings', Object.keys(S.my).length], ['RT/Metacritic scores', Object.keys(S.extra).length], ['Storage', est || 'Not reported by this browser'], ['Kept when space is low', persisted==null?'Unknown':persisted?'Yes':'Not yet']];
   $('#data-stats').innerHTML = rows.map(r=>'<dt>'+r[0]+'</dt><dd>'+esc(r[1])+'</dd>').join('');
   const standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
   const sw = 'serviceWorker' in navigator && SW_OK;
@@ -507,7 +606,22 @@ function wire(){
     if (e.target.id === 'back'){ S.current = null; renderDetail(); renderList(); window.scrollTo(0, S.scrollY||0); return; }
     if (e.target.id === 'flip'){ S.gridMode = S.gridMode==='cols'?'rows':'cols'; LS.set('gridMode', S.gridMode); renderDetail(); return; }
     if (e.target.id === 'auto-pick'){ S.picked = null; LS.set('picked', null); renderCritics(); return; }
-    const hb = e.target.closest('table.heat button[data-s]'); if (hb){ epDetail(hb.dataset.s, hb.dataset.e); return; }
+    const hb = e.target.closest('table.heat button[data-s], .xt-ep'); if (hb){ epDetail(hb.dataset.s, hb.dataset.e); return; }
+    if (e.target.closest('[data-close]')){ closeSheet(); return; }
+    const st = e.target.closest('[data-step]'); if (st){ stepSheet(+st.dataset.step); return; }
+    if (e.target.id === 'save-show'){
+      const btn = e.target, prog = $('#save-prog'), id = S.current;
+      if (!navigator.onLine){ prog.textContent = 'You\'re offline. Connect to save pictures.'; return; }
+      btn.disabled = true; prog.textContent = 'Saving…';
+      try{ const r = await EP.savePictures(id, (d, n) => { if (S.current === id) prog.textContent = 'Saving pictures '+d+' of '+n+'…'; });
+        if (S.current === id) prog.textContent = r.n ? 'Saved '+(r.n - r.fail)+' episode pictures and summaries for offline.' : 'Saved the summaries. TVmaze has no pictures for this show.'; }
+      catch(err){ prog.textContent = err.message === 'offline' ? 'You\'re offline.' : err.message; }
+      btn.disabled = false; return;
+    }
+    if (e.target.id === 'btn-clear-pics'){
+      try{ await caches.delete('sg-img'); $('#pics-prog').textContent = 'Removed saved pictures. Summaries are kept.'; }catch(err){ $('#pics-prog').textContent = 'This browser could not clear them.'; }
+      renderData(); return;
+    }
     const rb = e.target.closest('[data-rate]'); if (rb){ const v = +rb.dataset.rate; setRating(S.current, v); renderDetail(); renderList(); return; }
     const ad = e.target.closest('[data-add]'); if (ad){
       ad.disabled = true; ad.textContent = 'Adding…';
@@ -601,6 +715,11 @@ function wire(){
     renderData();
   });
   const net = () => { const on = navigator.onLine; const el = $('#net'); el.textContent = on ? 'Online' : 'Offline'; el.classList.toggle('off', !on); };
+  document.addEventListener('keydown', e => { if (!SHEET) return; if (e.key === 'Escape') closeSheet(); else if (e.key === 'ArrowRight') stepSheet(1); else if (e.key === 'ArrowLeft') stepSheet(-1); });
+  (function(){ let x0 = null, y0 = 0; const el = $('#ep-sheet');
+    el.addEventListener('touchstart', e => { const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; }, {passive: true});
+    el.addEventListener('touchend', e => { if (x0 == null) return; const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
+      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) stepSheet(dx < 0 ? 1 : -1); }, {passive: true}); })();
   window.addEventListener('online', () => Sync.run());
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') Sync.run(); });
   $('#sync-connect').addEventListener('click', () => Sync.connect($('#sync-token').value.trim()));
