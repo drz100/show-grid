@@ -96,9 +96,15 @@
     <section class="view" id="v-find" hidden>
       <div class="panel">
         <h3>🔎 Find an Episode</h3>
-        <p class="note">Remember a moment but not the episode? Describe it in a few words, like you would to a friend. Add a character's name or the show if you know it.</p>
-        <input type="search" id="fe-q" placeholder="e.g. Picard playing a flute" autocomplete="off" aria-label="Describe the moment">
-        <div class="chips fe-ex"><span class="muted">Try:</span><button class="chip" data-fex="Picard playing a flute">Picard playing a flute</button><button class="chip" data-fex="Homer goes to space">Homer goes to space</button><button class="chip" data-fex="Walter White fly in the lab">Walter White fly in the lab</button></div>
+        <p class="note">Remember a moment but not the episode? Describe it like you would to a friend. Add more than one detail and pick the show if you know it: episodes that match every detail come first.</p>
+        <div class="fe-form">
+          <label class="fe-l"><span>Show <small>(optional)</small></span><span class="fe-sw"><input type="search" id="fe-show" list="fe-shows" placeholder="Any TV show" autocomplete="off"><b id="fe-show-ok" hidden aria-label="Show found">✓</b></span></label>
+          <label class="fe-l" id="fe-sn-l" hidden>Season<select id="fe-sn"><option value="">Any season</option></select></label>
+          <label class="fe-l fe-full">What happened<input type="search" id="fe-q" placeholder="e.g. Picard, flute, alien probe" autocomplete="off"></label>
+          <div class="fe-btns"><button type="button" class="btn primary" id="fe-go">🔎 Find Episodes</button><button type="button" class="btn" id="fe-clear" hidden>✕ Clear and Start Over</button></div>
+          <datalist id="fe-shows"></datalist>
+        </div>
+        <div class="chips fe-ex"><span class="muted">Try:</span><button class="chip" data-fex="Picard playing a flute">Picard playing a flute</button><button class="chip" data-fex="The Simpsons|Homer, space, astronaut">The Simpsons + Homer, space</button><button class="chip" data-fex="Walter White, fly, lab">Walter White, fly, lab</button></div>
         <div id="fe-out"></div>
       </div>
     </section>
