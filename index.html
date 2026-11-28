@@ -196,6 +196,18 @@ body.noscroll{overflow:hidden}
 .credit span{display:flex;flex-direction:column;min-width:0}
 .credit small{font-size:12px;color:var(--muted)}
 .sheet-body > .btn.small{align-self:flex-start}
+
+/* actor photo */
+.actor{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center}
+.actor-photo{position:relative;width:132px;aspect-ratio:3/4;border-radius:12px;overflow:hidden;background:var(--panel2);border:1px solid var(--line);display:grid;place-items:center}
+@media (min-width:740px){.actor-photo{width:160px}}
+.actor-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.actor-ph{font-size:34px;font-weight:700;color:var(--muted);letter-spacing:.02em}
+.actor-note{position:absolute;bottom:6px;left:6px;right:6px;font-size:10px;line-height:1.2;color:var(--muted);text-align:center}
+.actor-name{display:flex;flex-direction:column;gap:4px;min-width:0}
+.actor-name h3{margin:0}
+.sheet.person-mode .cover{aspect-ratio:auto;height:56px}
+.sheet.person-mode .cover img,.sheet.person-mode .cover-msg{display:none}
 </style>
 </head><body>
 <div class="app">
@@ -691,14 +703,37 @@ const EP = (function(){
     const gc = await getJSON(TVMAZE + '/episodes/' + epId + '/guestcast');
     const seen = new Set();
     v = gc.filter(x => x.person && !seen.has(x.person.id) && seen.add(x.person.id)).map(x => [x.person.id, x.person.name, (x.character && x.character.name) || '']);
+    for (const x of gc){ if (x.person) await PHOTO.remember(x.person.id, PHOTO.pick(x.person.image)); }
     mem[k] = v; await IDB.set(k, v); return v;
   }
   async function saveGuests(id, onProgress){
     const map = await get(id); if (!map) return;
     const ids = Object.values(map).map(x => x.id).filter(Boolean); let d = 0;
-    for (const epId of ids){ try{ if (!(await IDB.get('gc:' + epId))){ await guests(epId, true); await sleep(300); } }catch(e){} d++; if (onProgress) onProgress(d, ids.length); }
+    for (const epId of ids){ try{ if (!(await IDB.get('gc:' + epId))){ await guests(epId, true); await sleep(300); }
+      const g = mem['gc:' + epId] || []; for (const c of g){ const u = await IDB.get('pimg:' + c[0]); if (u) try{ await fetch(u, {mode: 'no-cors'}); }catch(e){} } }catch(e){}
+      d++; if (onProgress) onProgress(d, ids.length); }
   }
   return {get, load, prefetchText, savePictures, guests, saveGuests};
+})();
+const PHOTO = (function(){
+  const mem = {};
+  function pick(img){ return img ? (img.medium || img.original || '') : ''; }
+  async function remember(pid, url){ mem[pid] = url; await IDB.set('pimg:' + pid, url); }
+  async function get(pid){
+    if (pid in mem) return mem[pid];
+    const v = await IDB.get('pimg:' + pid); if (v != null){ mem[pid] = v; return v; }
+    if (!navigator.onLine) return null;
+    try{ const p = await getJSON(TVMAZE + '/people/' + pid); const u = pick(p.image); await remember(pid, u); return u; }catch(e){ return null; }
+  }
+  // Save every main-cast photo for a show (one request for the list, then each picture).
+  async function saveShow(id, onProgress){
+    let cs = []; try{ cs = await getJSON(TVMAZE + '/shows/' + id + '/cast'); }catch(e){ return 0; }
+    const urls = [];
+    for (const c of cs){ const u = pick(c.person && c.person.image); await remember(c.person.id, u); if (u) urls.push(u); }
+    let d = 0; for (const u of urls){ try{ await fetch(u, {mode: 'no-cors'}); }catch(e){} d++; if (onProgress) onProgress(d, urls.length); }
+    return urls.length;
+  }
+  return {get, remember, pick, saveShow};
 })();
 const CAST = (function(){
   let data = null, byPerson = null, loading = null;
@@ -793,22 +828,33 @@ async function openPerson(pid){
   const local = CAST.person(pid);
   let name = local ? local.name : (document.querySelector('[data-person="'+pid+'"] b') || {}).textContent || 'Actor';
   const body = document.querySelector('.sheet-body'); if (!body) return;
+  const sh = document.querySelector('.sheet'); if (sh){ sh.classList.add('person-mode'); sh.scrollTop = 0; }
   const inApp = {}; if (local) local.roles.forEach(([sid, ch]) => { if (S.byId[sid]) inApp[sid] = ch; });
   const draw = (credits, loading) => {
     if (credits) credits.forEach(c => { if (S.byId[c[0]] && !(c[0] in inApp)) inApp[c[0]] = c[3]; });
     const rows = Object.entries(inApp).map(([sid, ch]) => [S.byId[sid], ch]).sort((a,b) => (b[0]._score||0) - (a[0]._score||0));
     const others = (credits || []).filter(c => !S.byId[c[0]]).sort((a,b) => (b[2]||'').localeCompare(a[2]||''));
     body.innerHTML = '<button class="btn small" data-unperson="1">‹ Back to episode</button>'+
-      '<div class="sheet-show">Actor</div><h3>'+esc(name)+'</h3>'+
+      '<div class="actor"><div class="actor-photo" id="actor-photo">'+photoHTML(name, photo)+'</div>'+
+      '<div class="actor-name"><div class="sheet-show">Actor</div><h3>'+esc(name)+'</h3>'+
+      '<span class="muted">'+rows.length+' show'+(rows.length===1?'':'s')+' in your Season Grid</span></div></div>'+
       '<h4 class="sheet-h">In your Season Grid shows ('+rows.length+')</h4>'+
       (rows.length ? '<div class="credits">'+rows.map(([sh, ch]) => '<button class="credit" data-goshow="'+sh.id+'">'+badge(sh._score)+'<span><b>'+esc(sh.n)+'</b>'+(ch?'<small>as '+esc(ch)+'</small>':'')+'<small>'+esc(years(sh))+'</small></span></button>').join('')+'</div>' : '<p class="muted">Not in any other show in the app.</p>')+
       '<h4 class="sheet-h">Other shows</h4>'+
       (loading ? '<p class="muted">Loading…</p>' : credits ? (others.length ? '<div class="credits">'+others.slice(0, 40).map(c => '<div class="credit other"><span><b>'+esc(c[1])+'</b>'+(c[3]?'<small>as '+esc(c[3])+'</small>':'')+'<small>'+esc(c[2]||'')+'</small></span><button class="btn small" data-add="'+c[0]+'">Add</button></div>').join('')+'</div>' : '<p class="muted">None.</p>')
         : '<p class="muted">Connect to the internet to see shows outside the app.</p>');
   };
+  let photo = await IDB.get('pimg:' + pid);
   draw(null, navigator.onLine);
-  const credits = await CAST.credits(pid);
+  const [credits, url] = await Promise.all([CAST.credits(pid), PHOTO.get(pid)]);
+  if (url != null) photo = url;
   if (SHEET && SHEET.person === pid) draw(credits, false);
+}
+function initials(n){ return String(n||'?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase(); }
+function photoHTML(name, url){
+  const ph = '<span class="actor-ph">'+esc(initials(name))+'</span>';
+  if (!url) return ph + '<span class="actor-note">'+(url === '' ? 'No photo on TVmaze' : navigator.onLine ? '' : 'Photo loads when online')+'</span>';
+  return ph + '<img src="'+esc(url)+'" alt="Photo of '+esc(name)+'" onerror="this.remove()">';
 }
 function closeSheet(){ CAST.load(); const el = $('#ep-sheet'); el.hidden = true; el.innerHTML = ''; SHEET = null; document.body.classList.remove('noscroll'); }
 async function stepSheet(d){
@@ -854,7 +900,7 @@ async function renderData(){
   let est = '';
   try{ if (navigator.storage && navigator.storage.estimate){ const e = await navigator.storage.estimate(); est = (e.usage/1048576).toFixed(1)+' MB used of '+(e.quota/1073741824).toFixed(1)+' GB allowed'; } }catch(e){}
   let persisted = null; try{ if (navigator.storage && navigator.storage.persisted) persisted = await navigator.storage.persisted(); }catch(e){}
-  const rows = [['Shows', S.shows.length], ['Episodes', eps.toLocaleString()], ['Data from', META.fetched ? new Date(META.fetched).toLocaleDateString() : '–'], ['App version', '5 (episodes and cast, Nov 28)'], ['Your ratings', Object.keys(S.my).length], ['RT/Metacritic scores', Object.keys(S.extra).length], ['Storage', est || 'Not reported by this browser'], ['Kept when space is low', persisted==null?'Unknown':persisted?'Yes':'Not yet']];
+  const rows = [['Shows', S.shows.length], ['Episodes', eps.toLocaleString()], ['Data from', META.fetched ? new Date(META.fetched).toLocaleDateString() : '–'], ['App version', '6 (actor photos, Nov 28)'], ['Your ratings', Object.keys(S.my).length], ['RT/Metacritic scores', Object.keys(S.extra).length], ['Storage', est || 'Not reported by this browser'], ['Kept when space is low', persisted==null?'Unknown':persisted?'Yes':'Not yet']];
   $('#data-stats').innerHTML = rows.map(r=>'<dt>'+r[0]+'</dt><dd>'+esc(r[1])+'</dd>').join('');
   const standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
   const sw = 'serviceWorker' in navigator && SW_OK;
@@ -1033,8 +1079,9 @@ function wire(){
       if (!navigator.onLine){ prog.textContent = 'You\'re offline. Connect to save pictures.'; return; }
       btn.disabled = true; prog.textContent = 'Saving…';
       try{ const r = await EP.savePictures(id, (d, n) => { if (S.current === id) prog.textContent = 'Saving pictures '+d+' of '+n+'…'; });
+        await PHOTO.saveShow(id, (d, n) => { if (S.current === id) prog.textContent = 'Saving cast photos '+d+' of '+n+'…'; });
         await EP.saveGuests(id, (d, n) => { if (S.current === id) prog.textContent = 'Saving guest stars '+d+' of '+n+'…'; });
-        if (S.current === id) prog.textContent = r.n ? 'Saved '+(r.n - r.fail)+' episode pictures, summaries and guest stars for offline.' : 'Saved the summaries. TVmaze has no pictures for this show.'; }
+        if (S.current === id) prog.textContent = r.n ? 'Saved '+(r.n - r.fail)+' episode pictures, summaries, guest stars and cast photos for offline.' : 'Saved the summaries. TVmaze has no pictures for this show.'; }
       catch(err){ prog.textContent = err.message === 'offline' ? 'You\'re offline.' : err.message; }
       btn.disabled = false; return;
     }
