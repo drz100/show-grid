@@ -1006,3 +1006,14 @@ details.cr-more > summary{cursor:pointer;font-size:13px;font-weight:650;color:va
 nav.menu > button[data-home]{background:var(--chip);color:var(--fg)}
 body.at-home nav.menu > button[data-home]{background:transparent;color:var(--muted)}
 body.at-home .start-btn#start-here{background:transparent;color:var(--muted);box-shadow:inset 0 0 0 1px var(--line);cursor:default}
+
+/* 3.16.4: How It Works stands out on iPhone */
+.how-cta{display:none}
+.how-link{border-color:color-mix(in srgb,var(--accent) 55%,transparent);background:color-mix(in srgb,var(--accent) 12%,var(--panel));color:var(--fg)}
+@media (max-width:739px){
+  .how-cta{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 8px;width:100%;margin:12px 0 16px;min-height:50px;padding:10px 14px;border:1.5px solid var(--accent);border-radius:14px;
+    background:color-mix(in srgb,var(--accent) 14%,var(--panel));color:var(--fg);font:inherit;font-size:17px;font-weight:750;cursor:pointer}
+  .how-cta span{font-size:19px}
+  .how-cta small{flex-basis:100%;text-align:center;font-size:13px;font-weight:500;color:var(--muted)}
+  .how-cta:active{background:color-mix(in srgb,var(--accent) 24%,var(--panel))}
+}
