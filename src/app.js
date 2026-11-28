@@ -2,8 +2,8 @@
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '46', APP_NOTE = 'a simpler Not Yet or Watched watchlist, Critics Who Agree With You explained, and a few helpful tips, Nov 28';
-const APP_LABEL = '3.4';
+const APP_VERSION = '47', APP_NOTE = 'Like This matches on the feel of a show, with title pictures, clearer Best and Low episode tags, centered tips you can turn off, and Watched badges in the list, Nov 28';
+const APP_LABEL = '3.5';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -323,7 +323,7 @@ function heatGrid(s){
   }
   return h + '</table>';
 }
-function legend(){ return '<div class="legend">'+BINS.map(b=>'<span><i style="background:'+b[1]+'"></i>'+b[3]+'</span>').join('')+'<span><i class="lg-unr"></i>Not rated yet</span><span><i class="lg-soon"></i>Not aired yet</span><span><i class="lg-imdb"></i>IMDb rating</span><span><i class="lg-best"></i>Highest</span><span><i class="lg-worst"></i>Lowest</span></div>'; }
+function legend(){ return '<div class="legend">'+BINS.map(b=>'<span><i style="background:'+b[1]+'"></i>'+b[3]+'</span>').join('')+'<span><i class="lg-unr"></i>Not rated yet</span><span><i class="lg-soon"></i>Not aired yet</span><span><i class="lg-imdb"></i>IMDb rating</span><span><i class="lg-tag lg-best">BEST</i>Highest</span><span><i class="lg-tag lg-worst">LOW</i>Lowest</span></div>'; }
 function extremesBox(s){
   const X = extremes(s); if (!X.hi) return '';
   const item = (kind, list, v) => '<div class="xt xt-'+kind+'"><span class="xt-k">'+(kind==='best'?'Highest rated':'Lowest rated')+' · '+fmt(v/10)+'</span>'+
@@ -386,22 +386,44 @@ const LIKE = (function(){
       Object.values(v).forEach(x => n += x * x); n = Math.sqrt(n) || 1; Object.keys(v).forEach(w => v[w] /= n); VEC[s.id] = v;
       CASTSET[s.id] = new Set(CAST.show(s.id).slice(0, 15).map(c => c[0])); });
   }
-  function tags(s){ return new Set((s.g || []).concat(s._sub || [], s.t && s.t !== 'Scripted' ? [s.t] : [])); }
-  // Similarity of b to a, with reasons.
+  // What kind of show it is. Shows of clearly different kinds (a nature documentary and a sitcom) never match.
+  const UNSCRIPTED = ['Reality', 'Game Show', 'Talk Show', 'Panel Show', 'Variety'];
+  function kind(s){ const g = s.g || [];
+    if (s.t === 'Documentary' || g.includes('Nature')) return 'doc';
+    if (UNSCRIPTED.includes(s.t)) return 'unscripted';
+    if (g.includes('Anime')) return 'anime';
+    return s.t === 'Animation' ? 'animation' : 'scripted'; }
+  // A half-hour scripted show with no genre listed is almost always a comedy.
+  const funny = s => (s.g || []).includes('Comedy') || (!(s.g || []).length && s.t === 'Scripted' && s.rt && s.rt <= 35);
+  const pureComedy = s => funny(s) && !(s.g || []).some(x => ['Drama', 'Crime', 'Thriller', 'Horror', 'War', 'Mystery'].includes(x));
+  const DARK = ['Crime', 'Thriller', 'Horror', 'War', 'Mystery', 'Espionage', 'Supernatural'], LIGHT = ['Comedy', 'Family', 'Children', 'Romance', 'Music', 'Food', 'Travel'];
+  function tone(s){ const g = s.g || []; const d = g.filter(x => DARK.includes(x)).length, l = g.filter(x => LIGHT.includes(x)).length + (funny(s) && !g.length ? 1 : 0); return d > l ? 'dark' : l > d ? 'light' : 'mid'; }
+  function tags(s){
+    const t = new Set((s.g || []).concat(s._sub || []));
+    if (funny(s)) t.add('Comedy');
+    try{ TAGS.of(s).forEach(x => t.add(x)); }catch(e){}
+    return t; }
+  const COMPAT = {doc: {doc: 0}, unscripted: {unscripted: 0}, anime: {anime: 0, animation: -0.6}, animation: {animation: 0, anime: -0.6, scripted: -1.2}, scripted: {scripted: 0, animation: -1.2}};
+  // Similarity of b to a, with reasons. Based on the feel of the shows: genre, sub-genre, tags, themes, cast, tone and format.
+  // How well each was rated only breaks near ties. Returns null when the two are clearly different kinds of show.
   function sim(a, b){
-    const ta = tags(a), tb = tags(b); let inter = []; ta.forEach(x => { if (tb.has(x)) inter.push(x); });
+    const ka = kind(a), kb = kind(b); if (!(kb in COMPAT[ka])) return null;
+    if (funny(a) !== funny(b) && (pureComedy(a) || pureComedy(b))) return null;
+    const ta = tags(a), tb = tags(b); const inter = []; ta.forEach(x => { if (tb.has(x)) inter.push(x); });
     const uni = new Set([...ta, ...tb]).size || 1, gj = inter.length / uni;
     let cos = 0, kw = []; const va = VEC[a.id] || {}, vb = VEC[b.id] || {};
     for (const w in va) if (vb[w]){ cos += va[w] * vb[w]; kw.push([w, va[w] * vb[w]]); }
     kw.sort((x, y) => y[1] - x[1]);
     const shared = []; (CASTSET[a.id] || new Set()).forEach(p => { if ((CASTSET[b.id] || new Set()).has(p)) shared.push(p); });
+    // Nothing in common at all: no shared genre, tag, theme or cast.
+    if (!inter.length && cos < 0.05 && !shared.length) return null;
     const sameNet = a.net && a.net === b.net, sameC = a.c && a.c === b.c;
     const ya = +a.y || 2000, yb = +b.y || 2000, era = Math.max(0, 1 - Math.abs(ya - yb) / 25);
-    const anim = (a.t === 'Animation') === (b.t === 'Animation') ? 1 : 0;
-    const comedyA = (a.g||[]).includes('Comedy'), comedyB = (b.g||[]).includes('Comedy');
+    const half = s => s.rt && s.rt <= 35, sameFormat = half(a) === half(b);
     const ra = a._score || 7, rb = b._score || 7;
-    let score = 3.2 * gj + 2.2 * Math.min(cos, 0.6) / 0.6 + 1.6 * Math.min(shared.length, 3) / 3 + 0.6 * (sameNet ? 1 : 0) + 0.5 * (sameC ? 1 : 0) + 0.6 * era + 0.7 * anim + (comedyA === comedyB ? 0.5 : -0.8) + 0.4 * (rb - 7);
-    if (BINGE.score(a) >= 70 && BINGE.score(b) >= 70) score += 0.4;
+    let score = 4.5 * gj + 1.8 * Math.min(cos, 0.6) / 0.6 + 1.4 * Math.min(shared.length, 3) / 3 + (tone(a) === tone(b) ? 0.8 : -0.6) + (sameFormat ? 0.6 : -0.3) +
+      (funny(a) === funny(b) ? 0.6 : -1.5) + COMPAT[ka][kb] + 0.4 * era + 0.3 * (sameNet ? 1 : 0) + 0.3 * (sameC ? 1 : 0) + 0.1 * (rb - 7);
+    if (BINGE.score(a) >= 70 && BINGE.score(b) >= 70) score += 0.2;
     const why = [];
     if (inter.length) why.push(inter.slice(0, 3).join(', '));
     if (shared.length){ const names = shared.slice(0, 2).map(pid => { const p = CAST.person(pid); return p ? p.name : ''; }).filter(Boolean); if (names.length) why.push('shares cast: ' + names.join(', ')); }
@@ -417,17 +439,32 @@ const LIKE = (function(){
     const seen = new Set(seedIds.map(Number));
     const out = [];
     S.shows.forEach(b => { if (seen.has(b.id)) return;
-      let best = null, total = 0; seeds.forEach(a => { const r = sim(a, b); total += r.score; if (!best || r.score > best.score) best = Object.assign({from: a}, r); });
+      let best = null, total = 0; seeds.forEach(a => { const r = sim(a, b); if (!r) return; total += r.score; if (!best || r.score > best.score) best = Object.assign({from: a}, r); });
+      if (!best || best.score < 2) return;
       let sc = total / seeds.length * 0.6 + best.score * 0.4;
-      if (pred[b.id] && !S.my[b.id]) sc += (pred[b.id].v - 7) * 0.25;
-      disliked.forEach(d => { const r = sim(d, b); if (r.score > 4.5) sc -= 0.6; });
+      if (pred[b.id] && !S.my[b.id]) sc += (pred[b.id].v - 7) * 0.08;
+      disliked.forEach(d => { const r = sim(d, b); if (r && r.score > 4.5) sc -= 0.6; });
       if (S.my[b.id]) sc -= 0.8; // already rated: show lower
       out.push({s: b, sc, why: best.why, from: best.from});
     });
     return out.sort((x, y) => y.sc - x.sc).slice(0, n || 40);
   }
+  // A show's title card picture, filled in as it scrolls into view (the grid stays when there is no picture or no connection).
+  const pic = s => '<span class="tpic" data-tpic="'+s.id+'"></span>'+miniGrid(s);
+  let picQ = [], picBusy = 0, picIO = null;
+  function picNext(){
+    while (picBusy < 3 && picQ.length){ const el = picQ.shift(); picBusy++;
+      TITLE.get(+el.dataset.tpic).then(p => { if (p && p.u && el.isConnected){ const img = new Image(); img.alt = ''; img.loading = 'lazy'; if (p.t === 'poster') img.className = 'tall';
+        img.onload = () => { el.classList.add('has-pic'); el.appendChild(img); }; img.src = p.t === 'poster' ? p.u : (p.big && p.t !== 'background' ? p.big : p.u); } })
+        .catch(() => {}).then(() => { picBusy--; picNext(); }); } }
+  function pics(){
+    const els = $$('[data-tpic]:not([data-tq])'); if (!els.length) return;
+    if (!picIO && 'IntersectionObserver' in window) picIO = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting){ picIO.unobserve(e.target); const t = e.target.querySelector('[data-tpic]'); if (t){ picQ.push(t); picNext(); } } }), {rootMargin: '300px'});
+    // The picture box stays hidden until it has a picture, so watch the row or tile it sits in.
+    els.forEach(el => { el.dataset.tq = '1'; if (picIO) picIO.observe(el.parentNode); else picQ.push(el); }); picNext();
+  }
   function tile(r){ const s = r.s;
-    return '<button class="tile" data-open="'+s.id+'">'+miniGrid(s)+'<b>'+WL.tag(s.id)+esc(s.n)+'</b><span>'+esc(years(s))+' · '+fmt(s._score)+'</span></button>'; }
+    return '<button class="tile" data-open="'+s.id+'">'+pic(s)+'<b>'+WL.tag(s.id)+esc(s.n)+'</b><span>'+esc(years(s))+' · '+fmt(s._score)+'</span></button>'; }
   function moreHTML(s){
     const recs = recommend([s.id], 6);
     return '<div class="sectionh"><h3>More like this</h3><button class="btn small" data-likefrom="'+s.id+'">See more</button></div>'+
@@ -441,16 +478,17 @@ const LIKE = (function(){
     if (!S.likeSeeds.length){ out.innerHTML = ''; return; }
     const recs = recommend(S.likeSeeds, 40);
     out.innerHTML = '<p class="note">Because you like '+esc(S.likeSeeds.map(id => S.byId[id].n).join(', '))+':</p><div class="like-list">'+recs.map((r, i) =>
-      '<button class="like-row" data-open="'+r.s.id+'"><span class="lr-n">'+(i+1)+'</span>'+badge(r.s._score)+'<span class="lr-t">'+WL.tag(r.s.id)+'<b>'+esc(r.s.n)+'</b> <small>'+esc([years(r.s), r.s.net].filter(Boolean).join(' · '))+'</small>'+
+      '<button class="like-row" data-open="'+r.s.id+'"><span class="lr-n">'+(i+1)+'</span><span class="lr-pic">'+pic(r.s)+badge(r.s._score)+'</span><span class="lr-t">'+WL.tag(r.s.id)+'<b>'+esc(r.s.n)+'</b> <small>'+esc([years(r.s), r.s.net].filter(Boolean).join(' · '))+'</small>'+
       (BINGE.score(r.s) >= 70 ? ' <span class="binge-tag">🍿 Binge</span>' : '')+
       '<span class="lr-why">'+(S.likeSeeds.length > 1 ? 'Like '+esc(r.from.n)+': ' : '')+esc(r.why.join(' · ') || 'similar overall')+'</span></span></button>').join('')+'</div>';
+    pics();
   }
   function suggest(q){
     const box = $('#like-sugg'); q = norm(q); if (!q){ box.innerHTML = ''; return; }
     const hits = S.shows.filter(s => s._key.includes(q)).sort((a, b) => (b.w||0) - (a.w||0)).slice(0, 8);
     box.innerHTML = hits.map(s => '<button class="chip" data-seed="'+s.id+'">+ '+esc(s.n)+' <small>'+esc(s.y||'')+'</small></button>').join('');
   }
-  return {recommend, moreHTML, renderTab, suggest};
+  return {recommend, moreHTML, renderTab, suggest, pics};
 })();
 
 /* ---------- Binge-worthy: serialized shows that keep you clicking "next episode" ----------
@@ -690,7 +728,7 @@ function homeHTML(){
     '<p style="margin:14px 0 0"><button class="btn" data-share>Share Season Grid</button></p>'+
     '<h3 style="margin-top:18px">How to read it</h3>'+
     '<ul class="howto"><li>Each <b>row</b> is a season and each <b>block</b> is one episode, with its rating out of 10.</li>'+
-    '<li>Gold and purple rings mark the <b>highest</b> and <b>lowest</b> rated episodes.</li>'+
+    '<li>A gold <b>BEST</b> tag marks the highest rated episode and a purple <b>LOW</b> tag the lowest.</li>'+
     '<li>Tap a block for the episode\'s story, picture and cast. Tap a cast member to see their other shows.</li>'+
     '<li>Use the list to search by name or filter by genre, category, Emmys and rating.</li></ul>'+
     legend()+
@@ -747,7 +785,7 @@ function renderDetail(){
   EP.prefetchText(s.id);
   FILL.auto(s);
   SCORES.auto(s);
-  TITLE.fill(s);
+  TITLE.fill(s); LIKE.pics();
   WATCH.fill(s);
   TAGS.forShow(s);
 }
@@ -981,14 +1019,22 @@ async function epDetail(sn, en){
   const map = await EP.get(s.id);
   if (SHEET && SHEET.id === s.id && SHEET.idx === idx) renderSheet(map, false);
 }
+// No picture for an episode: use the show's own main picture instead (saved on this device once seen).
+async function showPicFallback(cover){
+  if (!cover || !SHEET) return; const id = SHEET.id, p = await TITLE.get(id);
+  if (!p || !p.u || !SHEET || SHEET.id !== id || !cover.isConnected || !cover.classList.contains('noimg')) return;
+  const img = new Image(); img.alt = ''; img.className = 'show-pic' + (p.t === 'poster' ? ' tall' : '');
+  img.onload = () => { if (!cover.isConnected || !cover.classList.contains('noimg')) return; cover.classList.remove('noimg'); cover.classList.add('fallback'); cover.insertBefore(img, cover.firstChild); };
+  img.src = p.t === 'poster' ? p.u : (p.big || p.u);
+}
 function renderSheet(map, loading){
   const el = $('#ep-sheet'), s = S.byId[SHEET.id], [sn, e] = SHEET.list[SHEET.idx];
   const d = map && map[sn + '-' + e[0]] || null, X = extremes(s);
   const r = e[1] ? e[1]/10 : null, c = color(r);
-  const flag = e[1] && e[1] === X.hi ? '<span class="flag flag-best">★ Highest rated episode</span>' : e[1] && e[1] === X.lo ? '<span class="flag flag-worst">▼ Lowest rated episode</span>' : '';
+  const flag = e[1] && e[1] === X.hi ? '<span class="flag flag-best">★ Highest rated episode</span>' : e[1] && e[1] === X.lo ? '<span class="flag flag-worst">↓ Lowest rated episode</span>' : '';
   const se = s.s.find(x => x.n == sn), avg = se ? seasonAvg(se) : null;
   const vsAvg = r != null && avg != null ? (r - avg >= 0 ? '+' : '') + (r - avg).toFixed(1) + ' vs season ' + sn + ' average' : '';
-  const pic = d && d.img ? '<img src="'+esc(d.img)+'" alt="" onerror="this.parentNode.classList.add(\'noimg\');this.remove()">' : '';
+  const pic = d && d.img ? '<img src="'+esc(d.img)+'" alt="" onerror="const c=this.parentNode;c.classList.add(\'noimg\');this.remove();showPicFallback(c)">' : '';
   const noPicText = loading ? 'Loading…' : !map ? (navigator.onLine ? 'No details available.' : 'Connect to the internet once to load this episode\'s picture and summary.') : 'No picture for this episode.';
   el.innerHTML = '<div class="sheet-back" data-close="1"></div>'+
     '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ep-title">'+
@@ -1015,6 +1061,7 @@ function renderSheet(map, loading){
   if (el.hidden){ el.hidden = false; document.body.classList.add('noscroll'); const x = el.querySelector('.sheet-x'); if (x) x.focus({preventScroll:true}); }
   const shEl = el.querySelector('.sheet'); if (shEl) shEl.scrollTop = 0;
   if (!loading) fillCast(s, d);
+  if (!pic && !loading){ const cv = el.querySelector('.cover'); if (cv && !el.querySelector('.sheet.person-mode')) showPicFallback(cv); }
 }
 function personBtn(pid, name, ch){ return '<button class="person" data-person="'+pid+'"><b>'+esc(name)+'</b>'+(ch?'<span>as '+esc(ch)+'</span>':'')+'</button>'; }
 function castHTML(s, d, guests, pendingGuests){
@@ -1584,7 +1631,7 @@ function wire(){
     catch(e){ el.textContent = 'TMDB didn\'t accept that key. Use the "API Key" (v3), not the long read access token.'; }
   });
   $('#home-btn').addEventListener('click', goHome);
-  $('#theme-btn').addEventListener('click', THEME.next);
+  $('#theme-btn').addEventListener('click', THEME.next); POP.wire();
   // The visible screen height. On iPhone the browser bars cover part of "100vh", which pushed the top of
   // pop-up cards (and their pictures) off screen, so cards are sized to what is really visible.
   const vv = () => document.documentElement.style.setProperty('--vvh', Math.round((window.visualViewport ? visualViewport.height : innerHeight)) + 'px');
@@ -2073,7 +2120,7 @@ const TIPS = (function(){
   const T = {ov: 'Tap <b>Series overview</b> for the story, how it ends (behind a spoiler warning) and everything about the show in one place.',
     top: 'Pick a genre, then a sub-genre to narrow it, like Drama and Crime. Tap any show to open it.',
     mine: 'Rate shows you\'ve seen. Your ratings power <b>Like this</b>, <b>Critics</b> and the predicted score on each show.'};
-  const seen = k => LS.get('tip_' + k, false);
+  const seen = k => LS.get('tip_' + k, false) || LS.get('tipsOff', false);
   function html(k){ return seen(k) ? '' : '<div class="tip" data-tipbox="' + k + '"><span aria-hidden="true">💡</span><p>' + T[k] + '</p><button class="btn small" data-tip="' + k + '">Got it</button></div>'; }
   function fill(){ $$('.tip-slot').forEach(el => { el.innerHTML = html(el.dataset.slot); }); }
   function done(k){ LS.set('tip_' + k, true); $$('[data-tipbox="' + k + '"]').forEach(e => e.remove()); }
@@ -2091,23 +2138,31 @@ const POP = (function(){
   let shown = false, timer = 0;
   function check(){ clearTimeout(timer); if (shown || off()) return; timer = setTimeout(run, 1200); }
   function run(){
-    if (shown) return;
+    if (shown || LS.get('tipsOff', false)) return;
     const busy = $('#splash') || ($('#wl-sheet') && !$('#wl-sheet').hidden) || ($('#ep-sheet') && !$('#ep-sheet').hidden) || ($('#toast') && $('#toast').className === 'show') || document.body.classList.contains('noscroll');
     if (busy){ timer = setTimeout(run, 2500); return; }
     const k = Object.keys(T).find(k => !LS.get('pop_' + k, false) && T[k].when()); if (!k) return;
     shown = true; LS.set('pop_' + k, true);
-    const el = document.createElement('div'); el.id = 'pop'; el.className = 'pop'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Tip');
-    el.innerHTML = '<small class="pop-k">💡 Tip</small><b>' + T[k].h + '</b><p>' + T[k].p + '</p><div class="pop-b"><button class="btn small primary" data-pop="go">Show Me</button><button class="btn small" data-pop="x">Got It</button></div>';
-    el.addEventListener('click', e => { const b = e.target.closest('[data-pop]'); if (!b) return; e.stopPropagation(); el.remove(); if (b.dataset.pop === 'go') T[k].go(); });
-    document.body.appendChild(el); requestAnimationFrame(() => el.classList.add('show'));
+    // Centered card over a dimmed screen. Got It, a tap outside or Escape closes it.
+    const el = document.createElement('div'); el.id = 'pop';
+    el.innerHTML = '<div class="pop-back" data-pop="x"></div><div class="pop" role="dialog" aria-modal="true" aria-labelledby="pop-h"><small class="pop-k">💡 Tip</small><b id="pop-h">' + T[k].h + '</b><p>' + T[k].p + '</p><div class="pop-b"><button class="btn pop-ok" data-pop="x">Got It</button><button class="btn pop-go" data-pop="go">Show Me</button></div><button class="pop-off" data-pop="off">Don\'t show tips</button></div>';
+    const shut = () => { el.remove(); document.removeEventListener('keydown', key, true); };
+    const key = e => { if (e.key === 'Escape'){ e.stopImmediatePropagation(); shut(); } };
+    el.addEventListener('click', e => { const b = e.target.closest('[data-pop]'); if (!b) return; e.stopPropagation(); shut(); if (b.dataset.pop === 'go') T[k].go(); if (b.dataset.pop === 'off') setOff(true); });
+    document.addEventListener('keydown', key, true);
+    document.body.appendChild(el); requestAnimationFrame(() => { el.classList.add('show'); const ok = el.querySelector('.pop-ok'); if (ok) ok.focus({preventScroll: true}); });
   }
-  return {check};
+  // Tips on or off: the switch in the ⚙ menu, or Don't show tips on a tip. Covers these pop-ups and the tips inside pages.
+  function label(){ const b = $('#tips-btn'); if (b) b.textContent = '💡 Tips: ' + (LS.get('tipsOff', false) ? 'Off' : 'On'); }
+  function setOff(off){ LS.set('tipsOff', off); label(); TIPS.fill(); toast(off ? 'Tips are off. Turn them back on in the ⚙ menu.' : 'Tips are on'); }
+  function wire(){ label(); const b = $('#tips-btn'); if (b) b.addEventListener('click', () => setOff(!LS.get('tipsOff', false))); }
+  return {check, wire};
 })();
 function gridKeyHTML(){
   if (LS.get('gridKey', false)) return '';
   return '<div class="gk" id="gk"><b>How to read the grid</b><p>Each block is one episode and its rating, colored from best to worst:</p><div class="gk-row">' +
     BINS.map(b => '<span><i class="gk-c" style="background:' + b[1] + '"></i>' + esc(b[3]) + '</span>').join('') +
-    '</div><p>A gold ring marks the best episode, a purple ring the worst, and <b>?</b> means no rating yet. Tap any block for the episode\'s details.</p><button class="btn small" data-gk="1">Got it</button></div>';
+    '</div><p>A gold <b>BEST</b> tag marks the highest rated episode, a purple <b>LOW</b> tag the lowest, and <b>?</b> means no rating yet. Tap any block for the episode\'s details.</p><button class="btn small" data-gk="1">Got it</button></div>';
 }
 const QUICK = (function(){
   const ok = s => s._nr >= 8 && s._score;
@@ -2230,8 +2285,8 @@ const WL = (function(){
   function topP(){ const ps = list('next').map(s => D[s.id].p || 0); return ps.length ? Math.min.apply(null, ps) - 1 : Date.now(); }
   function tag(id){ const st = get(id);
     return st === 'watched' ? '<span class="wl-tag done" title="Watched">✓</span>' : st === 'next' ? '<span class="wl-tag" title="On your watchlist, not watched yet">🔖</span>' : ''; }
-  function plus(id){ const st = get(id), lab = st === 'watched' ? 'Watched' : st ? 'On List' : 'Watchlist';
-    return '<span class="wl-add' + (st ? ' in' : '') + '" role="button" tabindex="0" data-wl="' + id + '" aria-label="' + (st ? NAME[st] + ' on your watchlist: change' : 'Add to watchlist') + '"><b aria-hidden="true">' + (st ? '✓' : '＋') + '</b><small>' + lab + '</small></span>'; }
+  function plus(id){ const st = get(id), lab = st === 'watched' ? 'Watched' : st ? 'Not Yet' : 'Watchlist';
+    return '<span class="wl-add' + (st ? ' in' : '') + (st === 'watched' ? ' done' : '') + '" role="button" tabindex="0" data-wl="' + id + '" aria-label="' + (st ? NAME[st] + ' on your watchlist: change' : 'Add to watchlist') + '"><b aria-hidden="true">' + (st === 'watched' ? '✓' : st ? '🔖' : '＋') + '</b><small>' + lab + '</small></span>'; }
   function control(id){ const st = get(id);
     if (!st) return '<div class="wl-ctl"><button class="btn primary wl-big" data-wlset="next" data-id="' + id + '">＋ Add to Watchlist</button></div>';
     return '<div class="wl-ctl" role="group" aria-label="Watchlist">' + ['next', 'watched'].map(k => '<button class="wl-seg" data-wlset="' + k + '" data-id="' + id + '" aria-pressed="' + (st === k) + '">' + (k === 'watched' ? '✓ ' : '🔖 ') + NAME[k] + '</button>').join('') +
