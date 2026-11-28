@@ -182,6 +182,20 @@ body.noscroll{overflow:hidden}
 .sheet-sum{margin:0;max-width:68ch;line-height:1.5}
 .muted{color:var(--muted)}
 .sheet-nav{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px}
+
+/* cast */
+.sheet-h{margin:6px 0 0;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.people{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:6px}
+.person{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:1px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 9px;min-width:0}
+.person b{font-size:14px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.person span{font-size:12px;color:var(--muted);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.person:hover{border-color:var(--accent)}
+.credits{display:flex;flex-direction:column;gap:6px}
+.credit{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;align-items:center;text-align:left;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 8px;width:100%}
+.credit.other{grid-template-columns:minmax(0,1fr) auto}
+.credit span{display:flex;flex-direction:column;min-width:0}
+.credit small{font-size:12px;color:var(--muted)}
+.sheet-body > .btn.small{align-self:flex-start}
 </style>
 </head><body>
 <div class="app">
@@ -651,7 +665,7 @@ const EP = (function(){
     pending[id] = (async () => {
       const eps = await getJSON(TVMAZE + '/shows/' + id + '/episodes');
       const map = {};
-      eps.forEach(e => { if (e.number == null) return; map[e.season + '-' + e.number] = {
+      eps.forEach(e => { if (e.number == null) return; map[e.season + '-' + e.number] = { id: e.id,
         img: e.image && (e.image.original || e.image.medium) || '', thumb: e.image && e.image.medium || '',
         sum: stripHTML(e.summary).slice(0, 1500), rt: e.runtime || null, at: e.airtime || '', d: e.airdate || '', n: e.name || '' }; });
       mem[id] = map; await IDB.set('eps:' + id, map); return map;
@@ -670,7 +684,46 @@ const EP = (function(){
     }
     return {n: urls.length, fail};
   }
-  return {get, load, prefetchText, savePictures};
+  async function guests(epId, allowFetch){
+    const k = 'gc:' + epId; if (mem[k]) return mem[k];
+    let v = await IDB.get(k); if (v){ mem[k] = v; return v; }
+    if (!allowFetch || !navigator.onLine) return null;
+    const gc = await getJSON(TVMAZE + '/episodes/' + epId + '/guestcast');
+    const seen = new Set();
+    v = gc.filter(x => x.person && !seen.has(x.person.id) && seen.add(x.person.id)).map(x => [x.person.id, x.person.name, (x.character && x.character.name) || '']);
+    mem[k] = v; await IDB.set(k, v); return v;
+  }
+  async function saveGuests(id, onProgress){
+    const map = await get(id); if (!map) return;
+    const ids = Object.values(map).map(x => x.id).filter(Boolean); let d = 0;
+    for (const epId of ids){ try{ if (!(await IDB.get('gc:' + epId))){ await guests(epId, true); await sleep(300); } }catch(e){} d++; if (onProgress) onProgress(d, ids.length); }
+  }
+  return {get, load, prefetchText, savePictures, guests, saveGuests};
+})();
+const CAST = (function(){
+  let data = null, byPerson = null, loading = null;
+  function load(){
+    if (data) return Promise.resolve(data);
+    if (!loading) loading = fetch('cast.json').then(r => r.ok ? r.json() : {}).catch(() => ({})).then(d => {
+      data = d || {}; byPerson = {};
+      Object.entries(data).forEach(([sid, list]) => list.forEach(([pid, name, ch]) => { (byPerson[pid] = byPerson[pid] || {name, roles: []}).roles.push([+sid, ch]); }));
+      return data;
+    });
+    return loading;
+  }
+  async function credits(pid){
+    const k = 'pc:' + pid; let v = await IDB.get(k);
+    if (v || !navigator.onLine) return v;
+    try{
+      const cc = await getJSON(TVMAZE + '/people/' + pid + '/castcredits?embed[]=show&embed[]=character');
+      const seen = {}; v = [];
+      cc.forEach(c => { const sh = c._embedded && c._embedded.show; if (!sh) return; const ch = (c._embedded.character && c._embedded.character.name) || '';
+        if (seen[sh.id]){ if (ch && !seen[sh.id][3].includes(ch)) seen[sh.id][3] += ', ' + ch; return; }
+        seen[sh.id] = [sh.id, sh.name, (sh.premiered || '').slice(0, 4), ch, sh.rating && sh.rating.average]; v.push(seen[sh.id]); });
+      await IDB.set(k, v); return v;
+    }catch(e){ return null; }
+  }
+  return {load, show: id => (data && data[id]) || [], person: pid => (byPerson && byPerson[pid]) || null, credits};
 })();
 let SHEET = null;
 function allEps(s){ const out = []; s.s.forEach(se => se.e.forEach(e => out.push([se.n, e]))); return out; }
@@ -709,14 +762,55 @@ function renderSheet(map, loading){
           (vsAvg ? '<div><dt>Compared</dt><dd>'+vsAvg+'</dd></div>' : '')+'</dl>'+
         '</div>'+
         '<p class="sheet-sum">'+(d && d.sum ? esc(d.sum) : loading ? '' : '<span class="muted">'+(map ? 'TVmaze has no summary for this episode.' : esc(noPicText))+'</span>')+'</p>'+
+        '<div id="sheet-cast">'+castHTML(s, d, null, true)+'</div>'+
         '<div class="sheet-nav"><button class="btn" data-step="-1" '+(SHEET.idx===0?'disabled':'')+'>‹ Previous</button>'+
         '<span class="muted">'+(SHEET.idx+1)+' of '+SHEET.list.length+'</span>'+
         '<button class="btn" data-step="1" '+(SHEET.idx===SHEET.list.length-1?'disabled':'')+'>Next ›</button></div>'+
       '</div>'+
     '</div>';
   if (el.hidden){ el.hidden = false; document.body.classList.add('noscroll'); const x = el.querySelector('.sheet-x'); if (x) x.focus({preventScroll:true}); }
+  if (!loading) fillCast(s, d);
 }
-function closeSheet(){ const el = $('#ep-sheet'); el.hidden = true; el.innerHTML = ''; SHEET = null; document.body.classList.remove('noscroll'); }
+function personBtn(pid, name, ch){ return '<button class="person" data-person="'+pid+'"><b>'+esc(name)+'</b>'+(ch?'<span>as '+esc(ch)+'</span>':'')+'</button>'; }
+function castHTML(s, d, guests, pendingGuests){
+  const main = CAST.show(s.id);
+  let h = '<h4 class="sheet-h">Cast</h4>' + (main.length ? '<div class="people">'+main.map(c => personBtn(c[0], c[1], c[2])).join('')+'</div>' : '<p class="muted">No cast list for this show.</p>');
+  h += '<h4 class="sheet-h">Guest stars in this episode</h4>';
+  if (guests && guests.length) h += '<div class="people">'+guests.map(c => personBtn(c[0], c[1], c[2])).join('')+'</div>';
+  else if (guests) h += '<p class="muted">No guest stars listed.</p>';
+  else h += '<p class="muted">'+(pendingGuests ? 'Loading…' : d && d.id ? 'Connect to the internet once to load the guest stars.' : 'Guest stars load with the episode details.')+'</p>';
+  return h;
+}
+async function fillCast(s, d){
+  const me = SHEET; await CAST.load();
+  let g = null; try{ g = d && d.id ? await EP.guests(d.id, true) : null; }catch(e){}
+  if (SHEET !== me || !SHEET || SHEET.person) return;
+  const box = $('#sheet-cast'); if (box) box.innerHTML = castHTML(s, d, g, false);
+}
+async function openPerson(pid){
+  if (!SHEET) return; SHEET.person = pid;
+  await CAST.load();
+  const local = CAST.person(pid);
+  let name = local ? local.name : (document.querySelector('[data-person="'+pid+'"] b') || {}).textContent || 'Actor';
+  const body = document.querySelector('.sheet-body'); if (!body) return;
+  const inApp = {}; if (local) local.roles.forEach(([sid, ch]) => { if (S.byId[sid]) inApp[sid] = ch; });
+  const draw = (credits, loading) => {
+    if (credits) credits.forEach(c => { if (S.byId[c[0]] && !(c[0] in inApp)) inApp[c[0]] = c[3]; });
+    const rows = Object.entries(inApp).map(([sid, ch]) => [S.byId[sid], ch]).sort((a,b) => (b[0]._score||0) - (a[0]._score||0));
+    const others = (credits || []).filter(c => !S.byId[c[0]]).sort((a,b) => (b[2]||'').localeCompare(a[2]||''));
+    body.innerHTML = '<button class="btn small" data-unperson="1">‹ Back to episode</button>'+
+      '<div class="sheet-show">Actor</div><h3>'+esc(name)+'</h3>'+
+      '<h4 class="sheet-h">In your Season Grid shows ('+rows.length+')</h4>'+
+      (rows.length ? '<div class="credits">'+rows.map(([sh, ch]) => '<button class="credit" data-goshow="'+sh.id+'">'+badge(sh._score)+'<span><b>'+esc(sh.n)+'</b>'+(ch?'<small>as '+esc(ch)+'</small>':'')+'<small>'+esc(years(sh))+'</small></span></button>').join('')+'</div>' : '<p class="muted">Not in any other show in the app.</p>')+
+      '<h4 class="sheet-h">Other shows</h4>'+
+      (loading ? '<p class="muted">Loading…</p>' : credits ? (others.length ? '<div class="credits">'+others.slice(0, 40).map(c => '<div class="credit other"><span><b>'+esc(c[1])+'</b>'+(c[3]?'<small>as '+esc(c[3])+'</small>':'')+'<small>'+esc(c[2]||'')+'</small></span><button class="btn small" data-add="'+c[0]+'">Add</button></div>').join('')+'</div>' : '<p class="muted">None.</p>')
+        : '<p class="muted">Connect to the internet to see shows outside the app.</p>');
+  };
+  draw(null, navigator.onLine);
+  const credits = await CAST.credits(pid);
+  if (SHEET && SHEET.person === pid) draw(credits, false);
+}
+function closeSheet(){ CAST.load(); const el = $('#ep-sheet'); el.hidden = true; el.innerHTML = ''; SHEET = null; document.body.classList.remove('noscroll'); }
 async function stepSheet(d){
   if (!SHEET) return; const i = SHEET.idx + d; if (i < 0 || i >= SHEET.list.length) return;
   SHEET.idx = i; const [sn, e] = SHEET.list[i];
@@ -760,7 +854,7 @@ async function renderData(){
   let est = '';
   try{ if (navigator.storage && navigator.storage.estimate){ const e = await navigator.storage.estimate(); est = (e.usage/1048576).toFixed(1)+' MB used of '+(e.quota/1073741824).toFixed(1)+' GB allowed'; } }catch(e){}
   let persisted = null; try{ if (navigator.storage && navigator.storage.persisted) persisted = await navigator.storage.persisted(); }catch(e){}
-  const rows = [['Shows', S.shows.length], ['Episodes', eps.toLocaleString()], ['Data from', META.fetched ? new Date(META.fetched).toLocaleDateString() : '–'], ['App version', '5 (episode details, Nov 28)'], ['Your ratings', Object.keys(S.my).length], ['RT/Metacritic scores', Object.keys(S.extra).length], ['Storage', est || 'Not reported by this browser'], ['Kept when space is low', persisted==null?'Unknown':persisted?'Yes':'Not yet']];
+  const rows = [['Shows', S.shows.length], ['Episodes', eps.toLocaleString()], ['Data from', META.fetched ? new Date(META.fetched).toLocaleDateString() : '–'], ['App version', '5 (episodes and cast, Nov 28)'], ['Your ratings', Object.keys(S.my).length], ['RT/Metacritic scores', Object.keys(S.extra).length], ['Storage', est || 'Not reported by this browser'], ['Kept when space is low', persisted==null?'Unknown':persisted?'Yes':'Not yet']];
   $('#data-stats').innerHTML = rows.map(r=>'<dt>'+r[0]+'</dt><dd>'+esc(r[1])+'</dd>').join('');
   const standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
   const sw = 'serviceWorker' in navigator && SW_OK;
@@ -930,13 +1024,17 @@ function wire(){
     if (e.target.id === 'auto-pick'){ S.picked = null; LS.set('picked', null); renderCritics(); return; }
     const hb = e.target.closest('table.heat button[data-s], .xt-ep'); if (hb){ epDetail(hb.dataset.s, hb.dataset.e); return; }
     if (e.target.closest('[data-close]')){ closeSheet(); return; }
+    const pb = e.target.closest('[data-person]'); if (pb){ openPerson(+pb.dataset.person); return; }
+    if (e.target.closest('[data-unperson]')){ if (SHEET){ SHEET.person = null; renderSheet(await EP.load(SHEET.id), false); } return; }
+    const gs = e.target.closest('[data-goshow]'); if (gs){ closeSheet(); setTab('browse'); openShow(+gs.dataset.goshow); return; }
     const st = e.target.closest('[data-step]'); if (st){ stepSheet(+st.dataset.step); return; }
     if (e.target.id === 'save-show'){
       const btn = e.target, prog = $('#save-prog'), id = S.current;
       if (!navigator.onLine){ prog.textContent = 'You\'re offline. Connect to save pictures.'; return; }
       btn.disabled = true; prog.textContent = 'Saving…';
       try{ const r = await EP.savePictures(id, (d, n) => { if (S.current === id) prog.textContent = 'Saving pictures '+d+' of '+n+'…'; });
-        if (S.current === id) prog.textContent = r.n ? 'Saved '+(r.n - r.fail)+' episode pictures and summaries for offline.' : 'Saved the summaries. TVmaze has no pictures for this show.'; }
+        await EP.saveGuests(id, (d, n) => { if (S.current === id) prog.textContent = 'Saving guest stars '+d+' of '+n+'…'; });
+        if (S.current === id) prog.textContent = r.n ? 'Saved '+(r.n - r.fail)+' episode pictures, summaries and guest stars for offline.' : 'Saved the summaries. TVmaze has no pictures for this show.'; }
       catch(err){ prog.textContent = err.message === 'offline' ? 'You\'re offline.' : err.message; }
       btn.disabled = false; return;
     }
@@ -1037,11 +1135,11 @@ function wire(){
     renderData();
   });
   const net = () => { const on = navigator.onLine; const el = $('#net'); el.textContent = on ? 'Online' : 'Offline'; el.classList.toggle('off', !on); };
-  document.addEventListener('keydown', e => { if (!SHEET) return; if (e.key === 'Escape') closeSheet(); else if (e.key === 'ArrowRight') stepSheet(1); else if (e.key === 'ArrowLeft') stepSheet(-1); });
+  document.addEventListener('keydown', e => { if (!SHEET || (SHEET.person && e.key !== 'Escape')) return; if (e.key === 'Escape') closeSheet(); else if (e.key === 'ArrowRight') stepSheet(1); else if (e.key === 'ArrowLeft') stepSheet(-1); });
   (function(){ let x0 = null, y0 = 0; const el = $('#ep-sheet');
     el.addEventListener('touchstart', e => { const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; }, {passive: true});
     el.addEventListener('touchend', e => { if (x0 == null) return; const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
-      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) stepSheet(dx < 0 ? 1 : -1); }, {passive: true}); })();
+      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5 && SHEET && !SHEET.person) stepSheet(dx < 0 ? 1 : -1); }, {passive: true}); })();
   window.addEventListener('online', () => Sync.run());
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') Sync.run(); });
   $('#sync-connect').addEventListener('click', () => Sync.connect($('#sync-token').value.trim()));
@@ -1079,7 +1177,7 @@ async function boot(){
   S.extra = (await IDB.get('extra')) || {};
   S.imported = (await IDB.get('imported')) || [];
   if (base) saveShows();
-  buildFilterOptions(); renderList(); renderDetail(); renderSyncPanel(); Sync.run();
+  buildFilterOptions(); renderList(); renderDetail(); renderSyncPanel(); Sync.run(); CAST.load();
   if (window.innerWidth >= 740 && !S.current){ const first = filtered()[0]; if (first){ S.current = first.id; renderDetail(); renderList(); } }
 }
 if ('serviceWorker' in navigator){
