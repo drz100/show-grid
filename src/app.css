@@ -447,3 +447,11 @@ body.ov-on{overflow:hidden}
 
 /* 2.5: show panel stays fully visible below the header and scrolls on its own */
 @media (min-width:740px){ .detailcol{top:calc(env(safe-area-inset-top,0px) + var(--hdr,70px) + 10px);max-height:calc(100dvh - env(safe-area-inset-top,0px) - var(--hdr,70px) - 20px);overscroll-behavior:contain;-webkit-overflow-scrolling:touch} }
+
+/* 2.7: appearance switch; intro pictures fade one after another */
+.themebtn span{display:inline-flex;line-height:1}
+.sp-bg img{animation-duration:1.6s}
+.themebtn em{font-style:normal}
+@media (max-width:739px){ .themebtn{padding:5px 9px} .themebtn em{display:none} }
+@media (max-width:479px){ header.top > .sharebtn[data-share]{font-size:0;gap:0;padding:6px 9px} header.top{gap:10px} }
+@media (max-width:389px){ header.top > .net{font-size:0;gap:0} .brand{font-size:21px} }
