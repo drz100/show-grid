@@ -73,7 +73,7 @@ input[type=search],input[type=text],input[type=password],select,textarea{width:1
 textarea{font-family:var(--mono);font-size:12px;min-height:90px}
 .count{font-size:13px;color:var(--muted);margin:4px 0 8px;display:flex;justify-content:space-between;gap:8px}
 .list{display:flex;flex-direction:column;gap:6px}
-.card{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;align-items:center;text-align:left;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 10px}
+.card{display:grid;grid-template-columns:44px minmax(0,1fr) 34px;gap:10px;align-items:center;text-align:left;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 10px}
 .card[aria-selected="true"]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
 .badge{width:44px;height:44px;border-radius:8px;display:grid;place-items:center;font-weight:700;font-variant-numeric:tabular-nums;font-size:16px}
 .card .t{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -496,7 +496,7 @@ body.ov-on{overflow:hidden}
 
 /* 2.13: intro pictures fill the screen at full resolution; each is framed on its subject */
 #splash.has-pics .sp-bg img{object-fit:cover;opacity:0;transform:scale(1);animation:none;transition:none;z-index:0;will-change:opacity,transform;backface-visibility:hidden}
-#splash.has-pics .sp-bg img.top{opacity:1;z-index:2;transition:opacity 1.5s ease-in-out;animation:spzoom 7s ease-out forwards}
+#splash.has-pics .sp-bg img.top{opacity:1;z-index:2;transition:opacity 1.2s ease-in-out;animation:spzoom 7s ease-out forwards}
 #splash.has-pics .sp-bg img.under{opacity:1;z-index:1;animation:spzoom 7s ease-out forwards}
 @keyframes spzoom{from{transform:scale(1)}to{transform:scale(1.05)}}
 @keyframes spfade2{0%{opacity:0}30%{opacity:1}100%{opacity:1}}
@@ -553,6 +553,71 @@ body.ov-on{overflow:hidden}
 #splash.has-pics .sp-c{padding-bottom:calc(44px + env(safe-area-inset-bottom))}
 @media (prefers-reduced-motion: reduce){#splash.has-pics .sp-bg img.top,#splash.has-pics .sp-bg img.under{animation:none}}
 #splash .sp-bg{z-index:0;isolation:isolate;pointer-events:none}
+
+/* 3.0: Watchlist */
+.wl-tab{position:relative}
+.wl-ic{font-size:15px}
+.wl-tab em{font-style:normal;font-size:11px;font-weight:800;background:var(--accent);color:var(--accent-fg);border-radius:999px;min-width:18px;height:18px;padding:0 5px;display:inline-flex;align-items:center;justify-content:center;margin-left:2px}
+.wl-tab em:empty{display:none}
+@media (max-width:739px){ nav.menu > .wl-tab{flex:0 0 auto;padding:8px 8px} }
+@media (max-width:439px){ .wl-lbl{display:none} }
+.wl-add{width:32px;height:32px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-size:18px;font-weight:700;color:var(--accent);background:var(--chip);border:1px solid var(--line);justify-self:end;cursor:pointer}
+.wl-add.in{background:transparent;font-size:15px}
+.wl-tag{display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;margin-right:5px;vertical-align:1px}
+.wl-tag.done{width:16px;height:16px;border-radius:999px;background:#1a7f37;color:#fff;font-size:10px}
+.wl-tag.on{color:#1a7f37}
+.wl-ctl{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 4px}
+.wl-big{font-size:16px;padding:10px 18px}
+.wl-seg{border:1px solid var(--line);background:var(--panel);color:var(--fg);font:inherit;font-size:14px;font-weight:650;padding:8px 12px;border-radius:999px;cursor:pointer}
+.wl-seg[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.wl-x{padding:8px 11px;color:var(--muted)}
+.wl-h{margin:16px 0 6px;font-size:16px}
+.wl-empty{margin:0 0 6px;font-size:14px}
+.wl-list{display:flex;flex-direction:column;gap:6px}
+.wl-item{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:6px 8px;background:var(--panel)}
+.wl-open{flex:1;min-width:0;display:flex;align-items:center;gap:10px;border:0;background:transparent;color:var(--fg);font:inherit;text-align:left;padding:2px;cursor:pointer}
+.wl-open span{min-width:0;display:flex;flex-direction:column}
+.wl-open b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wl-open small{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wl-acts{display:flex;gap:4px;flex:none}
+.wl-picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.wl-pick{display:flex;flex-direction:column;gap:6px}
+.wl-pick .tile{flex:1}
+.wl-pick-add{width:100%}
+#wl-sheet{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:16px}
+@media (max-width:739px){ #wl-sheet{place-items:end center;padding:0} }
+.wl-sh{padding:18px 18px calc(18px + env(safe-area-inset-bottom,0px))}
+.wl-sh h3{margin:0 0 10px;font-size:19px}
+.wl-sh .wl-list{max-height:45vh;overflow:auto;margin-bottom:12px}
+.wl-opts{display:flex;flex-direction:column;gap:8px}
+.wl-opt{border:1px solid var(--line);background:var(--panel2);color:var(--fg);font:inherit;font-size:17px;font-weight:650;padding:13px;border-radius:12px;cursor:pointer;text-align:center}
+.wl-opt[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.wl-rm{color:#e05252}
+.wl-all{background:#1a7f37;color:#fff;border-color:#1a7f37}
+.wl-cancel{background:transparent;margin-top:8px}
+.wl-rate{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:6px 0 4px}
+.wl-rate button{border:0;border-radius:12px;font:inherit;font-size:22px;font-weight:800;padding:14px 0;cursor:pointer}
+.wl-rate button[aria-pressed="true"]{outline:3px solid var(--fg);outline-offset:2px}
+.sp-next{display:flex;flex-direction:column;align-items:center;gap:1px;margin:14px auto 0;border:1px solid rgba(255,255,255,.35);background:rgba(10,14,22,.55);color:#fff;font:inherit;padding:9px 18px;border-radius:14px;cursor:pointer;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.sp-next small{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#9fe0a8}
+.sp-next b{font-size:16px}
+.sp-next span{font-size:13px;color:#c9d2e3}
+
+/* 3.0: quick reactions */
+.react{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.react button{flex:1 1 0;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:var(--panel2);color:var(--fg);font:inherit;font-size:14px;font-weight:650;padding:9px 8px;border-radius:12px;cursor:pointer;white-space:nowrap}
+.react.big button{font-size:15px;padding:12px 8px}
+.react button span{font-size:17px}
+.react button[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.react-h{margin:16px 0 0;font-size:16px}
+@media (max-width:479px){ .react button{flex-direction:column;gap:2px;font-size:12.5px;padding:8px 4px;white-space:normal;line-height:1.15} .react.big button{font-size:13.5px;padding:9px 4px} .react button span{font-size:20px} }
+.qr-e{background:var(--chip);font-size:18px}
+.qr-more{margin:2px 0 4px}
+.qr-more summary{cursor:pointer;color:var(--muted);font-size:13px;font-weight:650;padding:4px 0}
+.taste{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:10px;background:var(--panel2)}
+.taste-n{display:flex;gap:14px;flex-wrap:wrap;font-weight:700;font-size:14px}
+.taste p{margin:8px 0 0;font-size:14px;color:var(--muted)}
+.taste b{color:var(--fg)}
 </style>
 </head><body>
 <div id="splash" role="dialog" aria-label="Season Grid intro"><div class="sp-bg"></div><div class="sp-c"><div class="sp-grid"><b style="--d:0"></b><b style="--d:7"></b><b style="--d:14"></b><b style="--d:1"></b><b style="--d:8"></b><b style="--d:15"></b><b style="--d:2"></b><b style="--d:9"></b><b style="--d:16"></b><b style="--d:3"></b><b style="--d:10"></b><b style="--d:17"></b><b style="--d:4"></b><b style="--d:11"></b><b style="--d:18"></b><b style="--d:5"></b><b style="--d:12"></b><b style="--d:19"></b><b style="--d:6"></b><b style="--d:13"></b></div><h1>Season Grid</h1><p>Every Season, Every Episode, at a Glance</p><button type="button" class="sp-start" id="sp-start">Start</button></div></div>
@@ -562,6 +627,7 @@ body.ov-on{overflow:hidden}
     <span class="net" id="net">Online</span>
     <nav class="menu" aria-label="Sections">
       <button data-tab="browse" aria-current="true">All Shows</button>
+      <button data-tab="wl" class="wl-tab"><span class="wl-ic" aria-hidden="true">🔖</span><span class="wl-lbl">Watchlist</span><em id="wl-n" aria-label="shows to watch"></em></button>
       <div class="dd"><button class="dd-b" data-dd="discover" aria-haspopup="true" aria-expanded="false">Discover<i aria-hidden="true">▾</i></button>
         <div class="dd-m" id="dd-discover" hidden>
           <button data-tab="top">🏆 Top 25</button>
@@ -620,6 +686,7 @@ body.ov-on{overflow:hidden}
             <label>Status<select id="f-status"><option value="">Any</option><option>Running</option><option>Ended</option></select></label>
             <div class="full tagf"><label for="f-tag">Tags</label><div id="f-tags-sel" class="tagsel"></div><input type="search" id="f-tag" placeholder="twist ending, time travel, anime…" autocomplete="off"><div id="f-tag-sugg" class="tagsugg"></div></div>
             <label>Binge-worthy<select id="f-binge"><option value="">Any</option><option value="1">Binge-worthy only</option></select></label>
+            <label>Watched<select id="f-hidew"><option value="">Show all</option><option value="1">Hide watched</option></select></label>
             <label>Emmys<select id="f-emmy"><option value="">Any</option><option value="won">Emmy winners</option><option value="nom">Nominated</option></select></label>
             <label>Minimum rating<select id="f-min"><option value="0">Any</option><option value="7">7+</option><option value="7.5">7.5+</option><option value="8">8+</option><option value="8.5">8.5+</option><option value="9">9+</option></select></label>
             <label>Sort by<select id="f-sort">
@@ -679,10 +746,24 @@ body.ov-on{overflow:hidden}
       </div>
     </section>
 
+    <section class="view" id="v-wl" hidden>
+      <div class="panel">
+        <div class="sectionh" style="margin-top:0"><h3>🔖 Your Watchlist</h3><button class="btn small" id="wl-share">Share My Watchlist</button></div>
+        <p class="note">Tap ＋ on any show to save it. Move it to Watching when you start and Watched when you finish, then give it a quick rating.</p>
+        <div id="wl-lists"></div>
+      </div>
+      <div class="panel">
+        <div class="sectionh" style="margin-top:0"><h3>✨ Watch This Next</h3><button class="btn small" id="wl-more">Shuffle</button></div>
+        <p class="note">Picked from your ratings, the shows you saved and how bingeable each one is.</p>
+        <div id="wl-next"></div>
+      </div>
+    </section>
+
     <section class="view" id="v-mine" hidden>
       <div class="panel">
         <h3>Your Ratings</h3><div class="tip-slot" data-slot="mine"></div>
-        <p class="note">Rate any show right here, or from its page. These drive the critic matching. Rate at least 3 shows you loved and a couple you didn't.</p>
+        <p class="note">Tap ❤️ 👍 or 👎 for a quick read on your taste, or rate 1 to 10 for more detail.</p>
+        <div id="mine-taste"></div>
         <label class="full">Add a show<input type="search" id="mine-add" placeholder="Search any show to rate it" autocomplete="off"></label>
         <div id="mine-add-res"></div>
       </div>
@@ -834,6 +915,7 @@ body.ov-on{overflow:hidden}
     </section>
   </main>
   <div id="ep-sheet" hidden></div>
+  <div id="wl-sheet" hidden></div>
   <footer class="src">Show and episode ratings from <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVmaze</a> (CC BY-SA). Rotten Tomatoes and Metacritic scores via <a href="https://www.omdbapi.com" target="_blank" rel="noopener">OMDb</a> when a key is added. Where to watch from <a href="https://www.justwatch.com" target="_blank" rel="noopener">JustWatch</a> via <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a> (this product uses the TMDB API but is not endorsed or certified by TMDB). Deep dives from <a href="https://en.wikipedia.org" target="_blank" rel="noopener">Wikipedia</a> (CC BY-SA). Anime tags from <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a>. Emmy awards from <a href="https://en.wikipedia.org/wiki/Primetime_Emmy_Award" target="_blank" rel="noopener">Wikipedia</a> (CC BY-SA). Simulated critics are generated examples, not real people.</footer>
 </div>
 
@@ -841,8 +923,8 @@ body.ov-on{overflow:hidden}
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '41', APP_NOTE = 'more intro pictures: popular hits and cult favorites, all high-res, Nov 28';
-const APP_LABEL = '2.18';
+const APP_VERSION = '42', APP_NOTE = 'Watchlist: Up Next, Watching and Watched, Watch This Next picks, sync and sharing, Nov 28';
+const APP_LABEL = '3.0';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -885,6 +967,7 @@ const S = {
   extra: {},                        // showId -> {rt, mc, imdb}
   imported: [],                     // [{name, scores:{showId:0..100}}]
   useSim: LS.get('useSim', true),
+  myQ: LS.get('myQ', {}),           // showId -> love / like / nope when the rating came from a quick reaction
   myT: LS.get('myT', {}),           // showId -> last change time (ms), kept after clearing so deletes sync
   picked: LS.get('picked', null),   // array of critic ids, or null = auto
   tab: 'browse', current: null, limit: 80, sel: null,
@@ -1042,7 +1125,7 @@ function buildFilterOptions(){
   fillSelect($('#f-genre'), 'Any genre', Array.from(b).sort());
   fillSelect($('#f-sub'), 'Any sub-genre', Array.from(sub).sort());
   fillSelect($('#f-type'), 'Any category', Array.from(t).sort());
-  ['q','genre','sub','type','status','emmy','binge','min','sort'].forEach(k => { const el = $('#f-'+k); if (el) el.value = S.f[k] || (k==='min'?'0':k==='sort'?'rating':''); });
+  ['q','genre','sub','type','status','emmy','binge','hidew','min','sort'].forEach(k => { const el = $('#f-'+k); if (el) el.value = S.f[k] || (k==='min'?'0':k==='sort'?'rating':''); });
   if (!Array.isArray(S.f.tags)) S.f.tags = []; if ($('#f-tags-sel')) renderTagFilter();
 }
 let PRED = null;
@@ -1050,7 +1133,7 @@ let PRED = null;
 function activeFilters(){
   const f = S.f, out = [];
   if (f.genre) out.push(f.genre); if (f.sub) out.push(f.sub); if (f.type) out.push(f.type);
-  if (f.status) out.push(f.status); if (f.emmy) out.push(f.emmy === 'won' ? 'Emmy winners' : 'Emmy nominated'); if (f.binge) out.push('Binge-worthy'); if (+f.min) out.push(f.min + '+'); (f.tags || []).forEach(t => out.push(t));
+  if (f.status) out.push(f.status); if (f.emmy) out.push(f.emmy === 'won' ? 'Emmy winners' : 'Emmy nominated'); if (f.binge) out.push('Binge-worthy'); if (f.hidew) out.push('hiding watched'); if (+f.min) out.push(f.min + '+'); (f.tags || []).forEach(t => out.push(t));
   return out;
 }
 function filtered(){
@@ -1064,6 +1147,7 @@ function filtered(){
     (!f.type || s.t === f.type) &&
     (!f.status || s.st === f.status) &&
     (!f.binge || BINGE.score(s) >= 70) &&
+    (!f.hidew || WL.get(s.id) !== 'watched') &&
     (!(f.tags && f.tags.length) || f.tags.every(t => TAGS.of(s).has(t))) &&
     (!f.emmy || (f.emmy === 'won' ? EMMY.sum(s.id).w > 0 : EMMY.sum(s.id).n > 0)) &&
     (!min || (s._score||0) >= min));
@@ -1113,7 +1197,7 @@ function renderList(){
     const mine = S.my[s.id] ? ' · you: '+S.my[s.id] : '';
     const em = EMMY.sum(s.id), emTag = em.w ? '<span class="emtag">🏆 '+em.w+'</span>' : em.n ? '<span class="emtag nom">'+em.n+' Emmy nom'+(em.n>1?'s':'')+'</span>' : '';
     return '<button class="card" role="option" data-id="'+s.id+'" aria-selected="'+(S.current===s.id)+'">'+badge(v)+
-      '<div style="min-width:0"><div class="t">'+esc(s.n)+'</div><div class="m">'+esc([years(s), s.net, (s.g||[]).slice(0,3).join(', ')].filter(Boolean).join(' · '))+esc(mine+extra)+emTag+(BINGE.score(s) >= 70 ? '<span class="binge-tag">🍿</span>' : '')+'</div>'+strip(s)+'</div></button>';
+      '<div style="min-width:0"><div class="t">'+WL.tag(s.id)+esc(s.n)+'</div><div class="m">'+esc([years(s), s.net, (s.g||[]).slice(0,3).join(', ')].filter(Boolean).join(' · '))+esc(mine+extra)+emTag+(BINGE.score(s) >= 70 ? '<span class="binge-tag">🍿</span>' : '')+'</div>'+strip(s)+'</div>'+WL.plus(s.id)+'</button>';
   }).join('') + (list.length > S.limit ? '<button class="btn more" id="more">Show more ('+(list.length-S.limit)+' left)</button>' : '') +
     (list.length ? '' : '<div class="empty">'+(norm(f.q) ? 'No show called “'+esc(f.q)+'” on this device yet. You can add it from Data & Keys (⚙ menu) when online.' : 'No shows match these filters. Tap Reset to clear them.')+'</div>');
 }
@@ -1257,7 +1341,7 @@ const LIKE = (function(){
     return out.sort((x, y) => y.sc - x.sc).slice(0, n || 40);
   }
   function tile(r){ const s = r.s;
-    return '<button class="tile" data-open="'+s.id+'">'+miniGrid(s)+'<b>'+esc(s.n)+'</b><span>'+esc(years(s))+' · '+fmt(s._score)+'</span></button>'; }
+    return '<button class="tile" data-open="'+s.id+'">'+miniGrid(s)+'<b>'+WL.tag(s.id)+esc(s.n)+'</b><span>'+esc(years(s))+' · '+fmt(s._score)+'</span></button>'; }
   function moreHTML(s){
     const recs = recommend([s.id], 6);
     return '<div class="sectionh"><h3>More like this</h3><button class="btn small" data-likefrom="'+s.id+'">See more</button></div>'+
@@ -1271,7 +1355,7 @@ const LIKE = (function(){
     if (!S.likeSeeds.length){ out.innerHTML = ''; return; }
     const recs = recommend(S.likeSeeds, 40);
     out.innerHTML = '<p class="note">Because you like '+esc(S.likeSeeds.map(id => S.byId[id].n).join(', '))+':</p><div class="like-list">'+recs.map((r, i) =>
-      '<button class="like-row" data-open="'+r.s.id+'"><span class="lr-n">'+(i+1)+'</span>'+badge(r.s._score)+'<span class="lr-t"><b>'+esc(r.s.n)+'</b> <small>'+esc([years(r.s), r.s.net].filter(Boolean).join(' · '))+'</small>'+
+      '<button class="like-row" data-open="'+r.s.id+'"><span class="lr-n">'+(i+1)+'</span>'+badge(r.s._score)+'<span class="lr-t">'+WL.tag(r.s.id)+'<b>'+esc(r.s.n)+'</b> <small>'+esc([years(r.s), r.s.net].filter(Boolean).join(' · '))+'</small>'+
       (BINGE.score(r.s) >= 70 ? ' <span class="binge-tag">🍿 Binge</span>' : '')+
       '<span class="lr-why">'+(S.likeSeeds.length > 1 ? 'Like '+esc(r.from.n)+': ' : '')+esc(r.why.join(' · ') || 'similar overall')+'</span></span></button>').join('')+'</div>';
   }
@@ -1364,7 +1448,7 @@ const WATCH = (function(){
     el.innerHTML = html(await IDB.get('wp:' + s.id));
     const v = await load(s); if (S.current === s.id && $('#watch')) $('#watch').innerHTML = html(v);
   }
-  return {fill, key, tmdb, tmdbId};
+  return {fill, key, tmdb, tmdbId, load};
 })();
 
 /* ---------- Tags: search shows by themes like "twist ending" ----------
@@ -1467,7 +1551,7 @@ function renderTagFilter(){
   $('#f-tag-sugg').innerHTML = open ? TAGS.suggest(q, 10).map(([t, n]) => '<button class="tagchip" data-addtag="' + esc(t) + '">' + esc(t) + ' <small>' + n + '</small></button>').join('') : '';
 }
 function showTag(tag){
-  S.f = {q:'',genre:'',sub:'',type:'',status:'',emmy:'',binge:'',min:'0',sort:S.f.sort || 'rating',tags:[tag]}; LS.set('filters', S.f);
+  S.f = {q:'',genre:'',sub:'',type:'',status:'',emmy:'',binge:'',hidew:'',min:'0',sort:S.f.sort || 'rating',tags:[tag]}; LS.set('filters', S.f);
   S.current = null; S.limit = 80; buildFilterOptions(); setTab('browse'); renderDetail(); renderList(); window.scrollTo(0, 0);
 }
 
@@ -1509,7 +1593,7 @@ function miniGrid(s){
 function tilesHTML(){
   if (!TRY || TRY.some(id => !S.byId[id])) pickTry();
   return '<div class="tiles">'+TRY.map(id => { const s = S.byId[id];
-    return '<button class="tile" data-tile="'+s.id+'">'+miniGrid(s)+'<b>'+esc(s.n)+'</b><span>'+esc(years(s))+' · '+fmt(s._score)+'</span></button>'; }).join('')+'</div>';
+    return '<button class="tile" data-tile="'+s.id+'">'+miniGrid(s)+'<b>'+WL.tag(s.id)+esc(s.n)+'</b><span>'+esc(years(s))+' · '+fmt(s._score)+'</span></button>'; }).join('')+'</div>';
 }
 function homeHTML(){
   return '<div class="detail home">'+
@@ -1528,7 +1612,7 @@ function homeHTML(){
 }
 // Back to the start: all shows, no search or filters, no show open, Browse tab.
 function goHome(){
-  S.f = {q:'',genre:'',sub:'',type:'',status:'',emmy:'',binge:'',min:'0',sort:S.f.sort || 'rating',tags:[]}; LS.set('filters', S.f); if ($('#f-tag')) $('#f-tag').value = '';
+  S.f = {q:'',genre:'',sub:'',type:'',status:'',emmy:'',binge:'',hidew:'',min:'0',sort:S.f.sort || 'rating',tags:[]}; LS.set('filters', S.f); if ($('#f-tag')) $('#f-tag').value = '';
   S.current = null; S.limit = 80; if (typeof closeSheet === 'function' && SHEET) closeSheet();
   buildFilterOptions(); setTab('browse'); renderDetail(); renderList(); window.scrollTo(0, 0);
 }
@@ -1539,11 +1623,12 @@ function renderDetail(){
   if (!s){ col.innerHTML = homeHTML(); return; }
   const ex = S.extra[s.id] || {};
   const p = (S.f.sort==='critics' && PRED) ? PRED[s.id] : predictions().pred[s.id];
-  const mine = S.my[s.id] || 0;
+  const mine = S.myQ[s.id] ? 0 : (S.my[s.id] || 0);
   col.innerHTML = '<div class="detail">'+
     '<button class="btn small back" id="back">‹ Back to shows</button>'+
     '<button class="close-x" id="close-show" aria-label="Close show">✕</button>'+
     TITLE.html(s)+
+    '<div id="wl-ctl">'+WL.control(s.id)+'</div>'+
     '<button class="btn ov-btn" id="ov-open"><span aria-hidden="true">📖</span> Series overview <small>story, ending &amp; everything about the show</small></button>'+TIPS.html('ov')+
     '<div class="meta"><span>'+s.s.length+' season'+(s.s.length===1?'':'s')+' · '+s._neps+' episodes</span>'+(s.rt?'<span>'+s.rt+' min</span>':'')+'<span>'+esc(s.st||'')+'</span></div>'+
     '<div class="chips">'+(s.t?'<span class="chip">'+esc(s.t)+'</span>':'')+s._broad.filter(x=>x!==s.t).map(g=>'<span class="chip">'+esc(g)+'</span>').join('')+s._sub.map(g=>'<span class="chip sub">'+esc(g)+'</span>').join('')+'</div>'+
@@ -1559,7 +1644,8 @@ function renderDetail(){
     '</div>'+
     (s.sum?'<p class="summary">'+esc(s.sum)+(s.sum.length>=258?'…':'')+'</p>':'')+
     TAGS.chipsHTML(s)+
-    '<div class="myrate" role="group" aria-label="Your rating"><span style="font-weight:650;margin-right:6px">Your rating</span>'+
+    '<h3 class="react-h">Did you like it?</h3>'+reactHTML(s.id, true)+
+    '<div class="myrate" role="group" aria-label="Your rating"><span style="font-weight:650;margin-right:6px">'+(S.myQ[s.id] ? 'Or rate it' : 'Your rating')+'</span>'+
       Array.from({length:10},(_,i)=>'<button data-rate="'+(i+1)+'" aria-pressed="'+(mine===i+1)+'">'+(i+1)+'</button>').join('')+
       (mine?'<button data-rate="0" style="width:auto;padding:0 10px">Clear</button>':'')+'</div>'+
     '<div class="sectionh"><h3>Episode ratings by season</h3><button class="btn small" id="flip">'+(S.gridMode==='cols'?'Seasons as rows':'Seasons as columns')+'</button></div>'+
@@ -1927,15 +2013,16 @@ function renderCritics(){
 // One show: your current rating and a Re-rate button; the 1-10 picker only opens for the show you're re-rating.
 let MINE_OPEN = null, MINE_ORDER = null;
 function quickRateHTML(s){
-  const v = S.my[s.id] || 0, open = !v || MINE_OPEN === s.id;
+  const v = S.my[s.id] || 0, q = S.myQ[s.id], open = !v || MINE_OPEN === s.id;
   const c = v ? color(v) : null;
-  const head = '<div class="qr-h">'+(v ? '<span class="qr-b" style="background:'+c[0]+';color:'+c[1]+'" aria-label="Your rating '+v+'">'+v+'</span>' : '')+
+  const head = '<div class="qr-h">'+(q ? '<span class="qr-b qr-e" aria-label="'+QK[q].l+'">'+QK[q].e+'</span>' : v ? '<span class="qr-b" style="background:'+c[0]+';color:'+c[1]+'" aria-label="Your rating '+v+'">'+v+'</span>' : '')+
     '<button class="qr-n" data-open="'+s.id+'"><b>'+esc(s.n)+'</b> <small>'+esc([years(s), s.net].filter(Boolean).join(' · '))+'</small></button>'+
-    (v && !open ? '<button class="btn qr-re" data-rerate="'+s.id+'">Re-rate</button>' : '')+
+    (v && !open ? '<button class="btn qr-re" data-rerate="'+s.id+'">Change</button>' : '')+
     (v && open ? '<button class="qr-x" data-cancel="'+s.id+'">Cancel</button>' : '')+'</div>';
   if (!open) return '<div class="qr">'+head+'</div>';
-  return '<div class="qr'+(v ? ' editing' : '')+'">'+head+
-    '<div class="qr-r" role="group" aria-label="Rate '+esc(s.n)+'">'+Array.from({length:10},(_,i)=>'<button data-mr="'+s.id+'" data-v="'+(i+1)+'" aria-pressed="'+(v===i+1)+'">'+(i+1)+'</button>').join('')+'</div>'+
+  return '<div class="qr'+(v ? ' editing' : '')+'">'+head+reactHTML(s.id)+
+    '<details class="qr-more"'+(v && !q ? ' open' : '')+'><summary>Rate 1 to 10 instead</summary>'+
+    '<div class="qr-r" role="group" aria-label="Rate '+esc(s.n)+'">'+Array.from({length:10},(_,i)=>'<button data-mr="'+s.id+'" data-v="'+(i+1)+'" aria-pressed="'+(!q && v===i+1)+'">'+(i+1)+'</button>').join('')+'</div></details>'+
     (v ? '<button class="qr-clear" data-mr="'+s.id+'" data-v="0">Remove my rating</button>' : '')+'</div>';
 }
 function renderMineAdd(){
@@ -1985,6 +2072,7 @@ function renderMine(){
   const q = norm($('#mine-q').value), items = q ? all.filter(([id]) => S.byId[id]._key.includes(q)) : all;
   $('#mine-count').textContent = all.length ? (q ? items.length + ' of ' + all.length + ' rated shows' : all.length + ' rated show' + (all.length === 1 ? '' : 's')) : '';
   $('#mine-q').parentNode.hidden = all.length < 2;
+  const tb = $('#mine-taste'); if (tb) tb.innerHTML = tasteHTML();
   $('#mine-list').innerHTML = items.length ? items.map(([id]) => quickRateHTML(S.byId[id])).join('')
     : all.length ? '<div class="empty">None of your rated shows match that.</div>'
     : '<div class="empty">You haven\'t rated anything yet. Search above to add a show, then tap a number.</div>';
@@ -2014,9 +2102,33 @@ function setRating(id, v, quiet){
   if (!quiet && prev && !v) backupRatings();
   if (v) S.my[id] = v; else delete S.my[id];
   S.myT[id] = Date.now();
+  if (S.myQ[id]){ delete S.myQ[id]; LS.set('myQ', S.myQ); }
   if (!quiet){ LS.set('my', S.my); LS.set('myT', S.myT); Sync.soon();
     if (prev !== (v || 0)){ const s = S.byId[id], name = s ? s.n : 'show';
       toast(v ? (prev ? 'Changed ' + name + ' from ' + prev + ' to ' + v : 'Rated ' + name + ' ' + v) : 'Removed your rating for ' + name, () => { setRating(id, prev, true); LS.set('my', S.my); LS.set('myT', S.myT); Sync.soon(); refreshRatings(id); }); } }
+}
+// Quick reactions: a fast way to say how you felt. Each counts as a rating (Loved 9, Liked 7, Didn't like 3)
+// so it feeds every recommendation, and a 1 to 10 rating can replace it any time.
+const QK = {love: {v: 9, e: '❤️', l: 'Loved It'}, like: {v: 7, e: '👍', l: 'Liked It'}, nope: {v: 3, e: '👎', l: 'Didn\'t Like It'}};
+function reactHTML(id, big){ const q = S.myQ[id];
+  return '<div class="react' + (big ? ' big' : '') + '" role="group" aria-label="How did you like it?">' + Object.keys(QK).map(k => '<button type="button" data-react="' + k + '" data-id="' + id + '" aria-pressed="' + (q === k) + '"><span aria-hidden="true">' + QK[k].e + '</span>' + QK[k].l + '</button>').join('') + '</div>'; }
+function setReaction(id, q){
+  const s = S.byId[id], prevV = S.my[id] || 0, prevQ = S.myQ[id] || '';
+  if (prevQ === q){ setRating(id, 0, true); } else { setRating(id, QK[q].v, true); S.myQ[id] = q; }
+  LS.set('my', S.my); LS.set('myT', S.myT); LS.set('myQ', S.myQ); Sync.soon();
+  const name = s ? s.n : 'show';
+  toast(prevQ === q ? 'Cleared your reaction to ' + name : QK[q].e + ' ' + QK[q].l + ': ' + name, () => {
+    setRating(id, prevV, true); if (prevQ) S.myQ[id] = prevQ; LS.set('my', S.my); LS.set('myT', S.myT); LS.set('myQ', S.myQ); Sync.soon(); refreshRatings(id); });
+  refreshRatings(id);
+}
+function tasteHTML(){
+  const ids = Object.keys(S.my).filter(id => S.byId[id]); if (ids.length < 3) return '';
+  const n = k => ids.filter(id => S.myQ[id] === k).length, num = ids.filter(id => !S.myQ[id]).length;
+  const g = {}; ids.filter(id => S.my[id] >= 8).forEach(id => { const s = S.byId[id]; new Set((s.g || []).concat(s._sub || [])).forEach(x => g[x] = (g[x] || 0) + 1); });
+  const bad = {}; ids.filter(id => S.my[id] <= 4).forEach(id => (S.byId[id].g || []).forEach(x => bad[x] = (bad[x] || 0) + 1));
+  const top = Object.entries(g).sort((a, b) => b[1] - a[1]).slice(0, 4).map(x => x[0]), low = Object.entries(bad).sort((a, b) => b[1] - a[1]).slice(0, 2).map(x => x[0]).filter(x => !top.includes(x));
+  return '<div class="taste"><div class="taste-n"><span>❤️ ' + n('love') + '</span><span>👍 ' + n('like') + '</span><span>👎 ' + n('nope') + '</span><span>🔢 ' + num + ' rated 1–10</span></div>' +
+    (top.length ? '<p><b>You tend to love:</b> ' + esc(top.join(', ')) + (low.length ? '. <b>Not so much:</b> ' + esc(low.join(', ')) : '') + '.</p>' : '') + '</div>';
 }
 // Copies of your ratings kept on this device, saved whenever a rating is removed (newest first, up to 30).
 function backupRatings(){
@@ -2049,8 +2161,8 @@ const Sync = (function(){
   function payload(){
     const ratings = {};
     const ids = new Set(Object.keys(S.my).concat(Object.keys(S.myT)));
-    ids.forEach(id => { ratings[id] = {v: S.my[id] || 0, t: S.myT[id] || 0, n: S.byId[id] ? S.byId[id].n : undefined}; });
-    return {app: 'season-grid', version: 1, updated: new Date().toISOString(), ratings};
+    ids.forEach(id => { ratings[id] = {v: S.my[id] || 0, t: S.myT[id] || 0, n: S.byId[id] ? S.byId[id].n : undefined, q: S.myQ[id] || undefined}; });
+    return {app: 'season-grid', version: 1, updated: new Date().toISOString(), ratings, watchlist: WL.data()};
   }
   async function readRemote(id){
     const g = await gh('/gists/' + id);
@@ -2087,10 +2199,12 @@ const Sync = (function(){
       // so an existing rating always beats "never rated here".
       const L = {v: S.my[id] || 0, t: id in S.myT ? S.myT[id] : (S.my[id] ? 0 : -1)};
       const R = r[id] ? {v: r[id].v || 0, t: typeof r[id].t === 'number' ? r[id].t : 0} : {v: 0, t: -1};
-      if (R.t > L.t || (R.t === L.t && R.v && !L.v)){ if (R.v) S.my[id] = R.v; else delete S.my[id]; S.myT[id] = R.t; if (R.v !== L.v) changedLocal = true; }
+      if (R.t > L.t || (R.t === L.t && R.v && !L.v)){ if (R.v) S.my[id] = R.v; else delete S.my[id]; S.myT[id] = R.t; if (R.v !== L.v) changedLocal = true;
+        const rq = r[id] && r[id].q; if ((S.myQ[id] || '') !== (rq || '')){ if (rq && R.v) S.myQ[id] = rq; else delete S.myQ[id]; LS.set('myQ', S.myQ); changedLocal = true; } }
       else if (L.t > R.t || R.v !== L.v) needPush = true;
     });
     if (changedLocal){ LS.set('my', S.my); LS.set('myT', S.myT); }
+    const w = WL.merge((remote && remote.watchlist) || {}); if (w.changedLocal) changedLocal = true; if (w.needPush) needPush = true;
     return {changedLocal, needPush};
   }
   async function run(manual){
@@ -2118,7 +2232,7 @@ const Sync = (function(){
       if (res.needPush) await write(id);
       LS.set('ghLast', Date.now());
       status('Synced ' + new Date().toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}) + ' · ' + Object.keys(S.my).length + ' ratings');
-      if (res.changedLocal){ renderList(); if (S.current) renderDetail(); if (S.tab==='mine') renderMine(); if (S.tab==='critics') renderCritics(); }
+      if (res.changedLocal){ renderList(); if (S.current) renderDetail(); if (S.tab==='mine') renderMine(); if (S.tab==='critics') renderCritics(); if (S.tab==='wl') WL.render(); WL.count(); }
     }catch(e){ status(e.message === 'not-found' ? 'Could not find your sync file on GitHub.' : e.message === 'Failed to fetch' ? 'Could not reach GitHub. Will try again later.' : e.message); }
     busy = false; renderSyncPanel();
   }
@@ -2188,10 +2302,10 @@ async function fetchShow(id, q){
 async function saveShows(){ await IDB.set('shows', S.shows.map(s => { const o = {}; for (const k in s) if (k[0] !== '_') o[k] = s[k]; return o; })); await IDB.set('meta', META); }
 function offlineMsg(el){ el.textContent = 'You\'re offline. Connect to the internet to use this.'; }
 function wire(){
-  MENU.wire();
+  MENU.wire(); WL.wire();
   const fl = () => { S.limit = 80; LS.set('filters', S.f); renderList(); };
-  ['q','genre','sub','type','status','emmy','binge','min','sort'].forEach(k => $('#f-'+k).addEventListener(k==='q'?'input':'change', e => { S.f[k] = e.target.value; fl(); }));
-  $('#f-reset').addEventListener('click', () => { S.f = {q:'',genre:'',sub:'',type:'',status:'',emmy:'',binge:'',min:'0',sort:'rating',tags:[]}; $('#f-tag').value = ''; buildFilterOptions(); fl(); });
+  ['q','genre','sub','type','status','emmy','binge','hidew','min','sort'].forEach(k => $('#f-'+k).addEventListener(k==='q'?'input':'change', e => { S.f[k] = e.target.value; fl(); }));
+  $('#f-reset').addEventListener('click', () => { S.f = {q:'',genre:'',sub:'',type:'',status:'',emmy:'',binge:'',hidew:'',min:'0',sort:'rating',tags:[]}; $('#f-tag').value = ''; buildFilterOptions(); fl(); });
   $('#f-tag').addEventListener('input', renderTagFilter); $('#f-tag').addEventListener('focus', renderTagFilter);
   $('#f-tag').addEventListener('blur', () => setTimeout(renderTagFilter, 200));
   $('#f-tag').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); const s = TAGS.suggest($('#f-tag').value, 1)[0]; if (s){ S.f.tags = (S.f.tags || []).concat([s[0]]); $('#f-tag').value = ''; renderTagFilter(); fl(); } } });
@@ -2415,7 +2529,7 @@ function wire(){
     if (e.target.closest('[data-cancel]')){ e.stopPropagation(); MINE_OPEN = null; renderMineAdd(); renderMine(); return; }
     const b = e.target.closest('[data-mr]'); if (!b) return; e.stopPropagation();
     const id = +b.dataset.mr, v = +b.dataset.v; MINE_OPEN = null;
-    if (v !== (S.my[id] || 0)) setRating(id, v);
+    if (v !== (S.my[id] || 0) || S.myQ[id]) setRating(id, v);
     refreshRatings(id);
   });
   $('#f-clear').addEventListener('click', () => { S.f.q = ''; $('#f-q').value = ''; LS.set('filters', S.f); S.limit = 80; renderList(); $('#f-q').focus(); });
@@ -2449,7 +2563,8 @@ function wire(){
 function setTab(t){
   if (t === 'shows') t = 'browse';
   S.tab = t; window.scrollTo(0, 0); MENU.mark(t);
-  ['browse','top','like','binge','critics','mine','emmys','data'].forEach(v => { $('#v-'+v).hidden = v !== t; });
+  ['browse','wl','top','like','binge','critics','mine','emmys','data'].forEach(v => { $('#v-'+v).hidden = v !== t; });
+  if (t==='wl') WL.render();
   if (t==='browse' && S.current && S.byId[S.current]) WATCH.fill(S.byId[S.current]);
   if (t==='like') LIKE.renderTab(); if (t==='binge') BINGE.renderTab();
   if (t==='emmys') EMMY.renderTab();
@@ -2676,7 +2791,7 @@ const TOP = (function(){
       .sort((a, b) => b._score - a._score || b._nr - a._nr).slice(0, 25);
     $('#top-title').textContent = 'Top ' + (list.length < 25 ? list.length : 25) + ' ' + [sub, g].filter(Boolean).join(' ').trim() + (g || sub ? ' shows' : 'shows overall');
     $('#top-list').innerHTML = list.length ? list.map((s, i) => '<button class="like-row top-row" data-open="' + s.id + '"><span class="lr-n">' + (i + 1) + '</span>' + badge(s._score) +
-      '<span class="lr-t"><b>' + esc(s.n) + '</b> <small>' + esc([years(s), s.net].filter(Boolean).join(' · ')) + '</small>' + (BINGE.score(s) >= 70 ? ' <span class="binge-tag">🍿</span>' : '') +
+      '<span class="lr-t">' + WL.tag(s.id) + '<b>' + esc(s.n) + '</b> <small>' + esc([years(s), s.net].filter(Boolean).join(' · ')) + '</small>' + (BINGE.score(s) >= 70 ? ' <span class="binge-tag">🍿</span>' : '') +
       '<span class="lr-why">' + esc((s.g || []).slice(0, 3).join(', ')) + ' · ' + s._nr + ' rated episodes · best ' + fmt(s._peak) + '</span></span></button>').join('')
       : '<div class="empty">No shows with at least ' + MIN_EPS + ' rated episodes match. Try another sub-genre.</div>';
   }
@@ -2734,7 +2849,7 @@ const SPLASH = (function(){
     let at = 0;
     // True crossfade: the current picture stays fully visible underneath while the next one (already decoded) fades in on top.
     // The next switch is only scheduled once that fade has finished, so a fade is never cut short.
-    const HOLD = 3800, FADE = 1500;
+    const HOLD = 2600, FADE = 1200;
     const step = async () => {
       if (gone) return;
       if (shown.length < 2){ timer = setTimeout(step, 600); return; }
@@ -2749,6 +2864,15 @@ const SPLASH = (function(){
     timer = setTimeout(step, HOLD);
   }
   function key(e){ if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape'){ e.preventDefault(); done(); } }
+  // The top show on your Up Next list, with where it streams (from this device's saved copy, refreshed when online).
+  async function upNext(){
+    const s = el(), s0 = WL.top(); if (!s || gone || !s0) return;
+    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'sp-next'; btn.id = 'sp-next';
+    const fill = v => { const p = v && ((v.sub && v.sub[0]) || (v.free && v.free[0])); btn.innerHTML = '<small>Up Next</small><b>' + esc(s0.n) + '</b>' + (p ? '<span>on ' + esc(p[0]) + '</span>' : ''); };
+    fill(await IDB.get('wp:' + s0.id)); s.querySelector('.sp-c').appendChild(btn);
+    btn.addEventListener('click', e => { e.stopPropagation(); done(); setTab('browse'); openShow(s0.id); });
+    if (navigator.onLine && WATCH.key()) WATCH.load(s0).then(v => { if (!gone) fill(v); }).catch(() => {});
+  }
   function done(){
     if (gone) return; gone = true; clearTimeout(timer); document.removeEventListener('keydown', key);
     const s = el(); if (s){ s.classList.add('out'); setTimeout(() => s.remove(), 350); }
@@ -2806,7 +2930,7 @@ const SPLASH = (function(){
       }
     }catch(e){}
   }
-  return {start, warm};
+  return {start, warm, upNext};
 })();
 
 /* ---------- Setup links: share your TMDB and OMDb keys with people you choose ----------
@@ -2876,7 +3000,7 @@ const QUICK = (function(){
     $$('[data-quick]').forEach(b => b.setAttribute('aria-pressed', b.dataset.quick === k && open !== k));
     if (open === k){ open = null; el.innerHTML = ''; return; }
     open = k; const [title, note, f] = SETS[k], list = f().slice(0, 12);
-    el.innerHTML = '<p class="quick-note"><b>' + title + ':</b> ' + note + '</p><div class="quick-list">' + list.map(s => '<button class="qp" data-open="' + s.id + '">' + badge(s._score) + '<span><b>' + esc(s.n) + '</b><small>' + esc([years(s), s.net, s._broad.concat(s._sub).slice(0, 2).join(', ')].filter(Boolean).join(' · ')) + '</small></span></button>').join('') + '</div>';
+    el.innerHTML = '<p class="quick-note"><b>' + title + ':</b> ' + note + '</p><div class="quick-list">' + list.map(s => '<button class="qp" data-open="' + s.id + '">' + badge(s._score) + '<span><b>' + WL.tag(s.id) + esc(s.n) + '</b><small>' + esc([years(s), s.net, s._broad.concat(s._sub).slice(0, 2).join(', ')].filter(Boolean).join(' · ')) + '</small></span></button>').join('') + '</div>';
   }
   return {show};
 })();
@@ -2928,6 +3052,123 @@ const CLAMP = (function(){
 })();
 
 /* ---------- Light and dark mode: Auto follows the device; tap the header button to switch ---------- */
+/* ---------- Watchlist: Up Next, Watching and Watched ----------
+   Stored per show as {st, t, p}: st is next / watching / watched ('' once removed, kept so removals sync),
+   t is when it last changed (newest wins when syncing), p orders Up Next. Rides along in the ratings gist. */
+const WL = (function(){
+  let D = LS.get('wl', {}), seed = 0;
+  const NAME = {next: 'Up Next', watching: 'Watching', watched: 'Watched'};
+  const get = id => (D[id] && D[id].st) || '';
+  function list(st){
+    return Object.keys(D).filter(id => D[id].st === st && S.byId[id]).sort((a, b) => st === 'next' ? (D[a].p || 0) - (D[b].p || 0) : (D[b].t || 0) - (D[a].t || 0)).map(id => S.byId[id]);
+  }
+  function count(){ const n = list('next').length + list('watching').length, el = $('#wl-n'); if (el) el.textContent = n ? String(n) : ''; }
+  function save(){ LS.set('wl', D); count(); Sync.soon(); }
+  function refresh(id){
+    renderList(); if (S.current === id){ const c = $('#wl-ctl'); if (c) c.innerHTML = control(id); }
+    if (S.tab === 'wl') render(); if (S.tab === 'top') TOP.render(); if (S.tab === 'like') LIKE.renderTab();
+  }
+  function set(id, st, opts){
+    opts = opts || {}; id = +id; const prev = Object.assign({}, D[id] || {}), s = S.byId[id];
+    D[id] = {st: st || '', t: Date.now(), p: st === 'next' && prev.st !== 'next' ? (opts.top ? topP() : Date.now()) : (prev.p || Date.now())};
+    save(); refresh(id);
+    // Marking a show watched goes straight to the rating picker, so no toast covers it.
+    if (!opts.quiet && s && !(st === 'watched' && !opts.noRate)) toast(st ? (prev.st ? 'Moved ' + s.n + ' to ' + NAME[st] : 'Added ' + s.n + ' to Up Next') : 'Removed ' + s.n + ' from your watchlist',
+      () => { if (prev.st) D[id] = Object.assign(prev, {t: Date.now()}); else D[id] = {st: '', t: Date.now(), p: prev.p || 0}; save(); refresh(id); });
+    if (st === 'watched' && !opts.noRate) rate(id);
+  }
+  function topP(){ const ps = list('next').map(s => D[s.id].p || 0); return ps.length ? Math.min.apply(null, ps) - 1 : Date.now(); }
+  function tag(id){ const st = get(id);
+    return st === 'watched' ? '<span class="wl-tag done" title="Watched">✓</span>' : st === 'watching' ? '<span class="wl-tag on" title="Watching">▶</span>' : st === 'next' ? '<span class="wl-tag" title="On your Up Next list">🔖</span>' : ''; }
+  function plus(id){ const st = get(id);
+    return '<span class="wl-add' + (st ? ' in' : '') + '" role="button" tabindex="0" data-wl="' + id + '" aria-label="' + (st ? NAME[st] + ': change' : 'Add to watchlist') + '">' + (st === 'watched' ? '✓' : st ? '🔖' : '＋') + '</span>'; }
+  function control(id){ const st = get(id);
+    if (!st) return '<div class="wl-ctl"><button class="btn primary wl-big" data-wlset="next" data-id="' + id + '">＋ Watchlist</button></div>';
+    return '<div class="wl-ctl" role="group" aria-label="Watchlist">' + ['next', 'watching', 'watched'].map(k => '<button class="wl-seg" data-wlset="' + k + '" data-id="' + id + '" aria-pressed="' + (st === k) + '">' + (k === 'watched' ? '✓ ' : k === 'watching' ? '▶ ' : '🔖 ') + NAME[k] + '</button>').join('') +
+      '<button class="wl-seg wl-x" data-wlset="" data-id="' + id + '" aria-label="Remove from watchlist">✕</button></div>'; }
+  // Sheets: change the status, then a quick 1 to 10 rating in the grid colors once watched.
+  function sheet(html){ const tt = $('#toast'); if (tt) tt.className = ''; const el = $('#wl-sheet'); el.innerHTML = '<div class="sheet-back" data-wlclose></div><div class="sheet wl-sh" role="dialog" aria-modal="true">' + html + '</div>'; el.hidden = false; document.body.classList.add('noscroll'); }
+  function close(){ const el = $('#wl-sheet'); if (!el || el.hidden) return; el.hidden = true; el.innerHTML = ''; if (!$('#ep-sheet') || $('#ep-sheet').hidden) document.body.classList.remove('noscroll'); }
+  function menu(id){ const s = S.byId[id], st = get(id); if (!s) return;
+    sheet('<h3>' + esc(s.n) + '</h3><div class="wl-opts">' + ['next', 'watching', 'watched'].map(k => '<button class="wl-opt" data-wlset="' + k + '" data-id="' + id + '" aria-pressed="' + (st === k) + '">' + (k === 'watched' ? '✓ ' : k === 'watching' ? '▶ ' : '🔖 ') + NAME[k] + '</button>').join('') +
+      '<button class="wl-opt wl-rm" data-wlset="" data-id="' + id + '">Remove from Watchlist</button><button class="wl-opt wl-cancel" data-wlclose>Cancel</button></div>'); }
+  function rate(id){ const s = S.byId[id]; if (!s) return; const mine = S.my[id] || 0;
+    sheet('<h3>How was ' + esc(s.n) + '?</h3>' + reactHTML(id, true) + '<p class="note">Or rate it 1 to 10:</p><div class="wl-rate">' +
+      Array.from({length: 10}, (_, i) => { const v = i + 1, c = color(v); return '<button data-wlrate="' + v + '" data-id="' + id + '" style="background:' + c[0] + ';color:' + c[1] + '" aria-pressed="' + (mine === v) + '">' + v + '</button>'; }).join('') +
+      '</div><button class="wl-opt wl-cancel" data-wlclose>Skip</button>'); }
+  function rowHTML(s){ const st = get(s.id);
+    return '<div class="wl-item"><button class="wl-open" data-open="' + s.id + '">' + badge(s._score) + '<span><b>' + esc(s.n) + '</b><small>' + esc([years(s), s.net].filter(Boolean).join(' · ')) + (S.my[s.id] ? ' · you: ' + S.my[s.id] : '') + '</small></span></button>' +
+      '<span class="wl-acts">' + (st === 'next' ? '<button class="btn small" data-wltop="' + s.id + '" aria-label="Move to top">↑</button><button class="btn small" data-wlset="watching" data-id="' + s.id + '">▶ Start</button>' :
+        st === 'watching' ? '<button class="btn small" data-wlset="watched" data-id="' + s.id + '">✓ Done</button>' : '<button class="btn small" data-wlrateopen="' + s.id + '">' + (S.myQ[s.id] ? QK[S.myQ[s.id]].e + ' ' + QK[S.myQ[s.id]].l : S.my[s.id] ? 'Rated ' + S.my[s.id] : 'Rate') + '</button>') +
+      '<button class="btn small" data-wlmenu="' + s.id + '" aria-label="More">⋯</button></span></div>'; }
+  function picks(n){
+    const mine = Object.keys(S.my).filter(id => S.my[id] >= 8 && S.byId[id]).map(Number);
+    const saved = Object.keys(D).filter(id => D[id].st && S.byId[id] && (D[id].st !== 'watched' || (S.my[id] || 0) >= 7)).map(Number);
+    let seeds = Array.from(new Set(mine.concat(saved))).slice(0, 24), recs;
+    if (seeds.length) recs = LIKE.recommend(seeds, 80).map(r => ({s: r.s, sc: r.sc + BINGE.score(r.s) / 60, why: r.why, from: r.from}));
+    else recs = S.shows.filter(s => s._nr >= 8 && s._score >= 8).map(s => ({s, sc: s._score + BINGE.score(s) / 40, why: [], from: null}));
+    recs = recs.filter(r => !get(r.s.id) && !S.my[r.s.id]).sort((a, b) => b.sc - a.sc).slice(0, 30);
+    // A little variety each time, but always from the best matches.
+    const r = rng(seed); for (let i = recs.length - 1; i > 0; i--){ if (r() < 0.35){ const j = Math.floor(r() * (i + 1)); [recs[i], recs[j]] = [recs[j], recs[i]]; } }
+    return recs.slice(0, n);
+  }
+  function render(){
+    const out = $('#wl-lists'); if (!out) return;
+    const sec = (st, h, empty) => { const l = list(st); return '<h4 class="wl-h">' + h + ' <span class="muted">' + l.length + '</span></h4>' + (l.length ? '<div class="wl-list">' + l.map(rowHTML).join('') + '</div>' : '<p class="muted wl-empty">' + empty + '</p>'); };
+    out.innerHTML = sec('next', '🔖 Up Next', 'Nothing yet. Tap ＋ on any show, or pick one from Watch This Next below.') + sec('watching', '▶ Watching', 'Tap Start on a show when you begin it.') + sec('watched', '✓ Watched', 'Shows you finish land here.');
+    $('#wl-next').innerHTML = '<div class="wl-picks">' + picks(8).map(r => '<div class="wl-pick"><button class="tile" data-open="' + r.s.id + '">' + miniGrid(r.s) + '<b>' + esc(r.s.n) + '</b><span>' + esc(years(r.s)) + ' · ' + fmt(r.s._score) + (BINGE.score(r.s) >= 70 ? ' · 🍿' : '') + '</span>' +
+      (r.from ? '<small class="why">Like ' + esc(r.from.n) + '</small>' : '') + '</button><button class="btn small primary wl-pick-add" data-wlset="next" data-id="' + r.s.id + '">＋ Up Next</button></div>').join('') + '</div>';
+  }
+  function top(){ return list('next')[0] || list('watching')[0] || null; }
+  // Sync: newest change per show wins.
+  function data(){ return D; }
+  function merge(R){
+    let changedLocal = false, needPush = false;
+    new Set(Object.keys(R).concat(Object.keys(D))).forEach(id => {
+      const L = D[id], r = R[id];
+      if (r && (!L || (r.t || 0) > (L.t || 0))){ if (!L || L.st !== r.st || L.p !== r.p) changedLocal = true; D[id] = {st: r.st || '', t: r.t || 0, p: r.p || 0}; }
+      else if (L && (!r || (L.t || 0) > (r.t || 0) || L.st !== r.st)) needPush = true;
+    });
+    if (changedLocal){ LS.set('wl', D); count(); }
+    return {changedLocal, needPush};
+  }
+  // Share by link: the shows on Up Next and Watching, as TVmaze ids after #wl=
+  async function share(){
+    const ids = list('next').concat(list('watching')).map(s => s.id);
+    if (!ids.length){ toast('Add a few shows to your watchlist first.'); return; }
+    const url = APP_URL + '#wl=' + ids.join('.'), data = {title: 'My Season Grid watchlist', text: ids.length + ' shows I\'m watching or about to watch', url};
+    if (navigator.share){ try{ await navigator.share(data); return; }catch(e){ if (e && e.name === 'AbortError') return; } }
+    try{ await navigator.clipboard.writeText(url); toast('Watchlist link copied'); }catch(e){ window.prompt('Copy this link to share your watchlist:', url); }
+  }
+  function fromLink(){
+    const m = /[#&]wl=([\d.]+)/.exec(location.hash); if (!m) return;
+    history.replaceState(null, '', location.pathname + location.search);
+    const shows = m[1].split('.').map(Number).filter(id => S.byId[id]).slice(0, 60).map(id => S.byId[id]); if (!shows.length) return;
+    const go = () => sheet('<h3>A shared watchlist</h3><p class="note">' + shows.length + ' show' + (shows.length > 1 ? 's' : '') + ' from a friend. Add them all to your Up Next, or tap one to look first.</p><div class="wl-list">' +
+      shows.map(s => '<div class="wl-item"><button class="wl-open" data-open="' + s.id + '" data-wlclose>' + badge(s._score) + '<span><b>' + esc(s.n) + '</b><small>' + esc([years(s), s.net].filter(Boolean).join(' · ')) + '</small></span></button>' + (get(s.id) ? '<span class="muted" style="font-size:13px">' + NAME[get(s.id)] + '</span>' : '') + '</div>').join('') +
+      '</div><div class="wl-opts"><button class="wl-opt wl-all" data-wladdall="' + shows.map(s => s.id).join('.') + '">＋ Add All to Up Next</button><button class="wl-opt wl-cancel" data-wlclose>Not Now</button></div>');
+    if ($('#splash')){ const t = setInterval(() => { if (!$('#splash')){ clearInterval(t); go(); } }, 300); } else go();
+  }
+  function wire(){
+    document.addEventListener('click', e => {
+      const t = e.target;
+      const a = t.closest('[data-wl]'); if (a){ e.preventDefault(); e.stopPropagation(); const id = +a.dataset.wl; if (get(id)) menu(id); else set(id, 'next'); return; }
+      const st = t.closest('[data-wlset]'); if (st){ e.preventDefault(); e.stopPropagation(); const id = +st.dataset.id, k = st.dataset.wlset; close(); if (k && get(id) === k && k !== 'watched') return; set(id, k); return; }
+      const r = t.closest('[data-wlrate]'); if (r){ e.preventDefault(); e.stopPropagation(); const id = +r.dataset.id; close(); setRating(id, +r.dataset.wlrate); refreshRatings(id); if (S.tab === 'wl') render(); return; }
+      const rx = t.closest('[data-react]'); if (rx){ e.preventDefault(); e.stopPropagation(); const id = +rx.dataset.id; close(); MINE_OPEN = null; setReaction(id, rx.dataset.react); if (S.tab === 'wl') render(); if (S.current === id) renderDetail(); return; }
+      const ro = t.closest('[data-wlrateopen]'); if (ro){ e.stopPropagation(); rate(+ro.dataset.wlrateopen); return; }
+      const mn = t.closest('[data-wlmenu]'); if (mn){ e.stopPropagation(); menu(+mn.dataset.wlmenu); return; }
+      const tp = t.closest('[data-wltop]'); if (tp){ e.stopPropagation(); const id = +tp.dataset.wltop; D[id].p = topP(); D[id].t = Date.now(); save(); render(); return; }
+      const all = t.closest('[data-wladdall]'); if (all){ e.stopPropagation(); const ids = all.dataset.wladdall.split('.').map(Number).filter(id => !get(id)); ids.forEach(id => { D[id] = {st: 'next', t: Date.now(), p: Date.now() + ids.indexOf(id)}; }); save(); close(); refresh(0); toast('Added ' + ids.length + ' show' + (ids.length === 1 ? '' : 's') + ' to Up Next'); return; }
+      if (t.closest('[data-wlclose]')){ close(); if (!t.closest('[data-open]')) e.stopPropagation(); }
+    }, true);
+    document.addEventListener('keydown', e => { const a = e.target.closest && e.target.closest('[data-wl]'); if (a && (e.key === 'Enter' || e.key === ' ')){ e.preventDefault(); a.click(); } if (e.key === 'Escape' && $('#wl-sheet') && !$('#wl-sheet').hidden){ e.stopImmediatePropagation(); close(); } }, true);
+    $('#wl-share').addEventListener('click', share);
+    $('#wl-more').addEventListener('click', () => { seed++; render(); });
+  }
+  return {get, tag, plus, control, render, count, top, data, merge, fromLink, wire, set};
+})();
+
 /* ---------- Menu: All Shows, Discover, Mine and Settings, always on one line ---------- */
 const MENU = (function(){
   const GROUP = {top: 'discover', binge: 'discover', like: 'discover', emmys: 'discover', mine: 'mine', critics: 'mine', data: 'more'};
@@ -2997,7 +3238,7 @@ async function boot(){
   S.extra = (await IDB.get('extra')) || {};
   S.imported = (await IDB.get('imported')) || [];
   if (base) saveShows();
-  buildFilterOptions(); renderList(); renderDetail(); renderSyncPanel(); Sync.run(); FAV.render(); setTimeout(SPLASH.warm, 5000); CAST.load().then(() => { if (S.current) renderDetail(); }); checkForUpdate();
+  buildFilterOptions(); renderList(); renderDetail(); renderSyncPanel(); Sync.run(); FAV.render(); WL.count(); SPLASH.upNext(); WL.fromLink(); setTimeout(SPLASH.warm, 5000); CAST.load().then(() => { if (S.current) renderDetail(); }); checkForUpdate();
   EMMY.load().then(() => TAGS.load()).then(() => { buildFilterOptions(); renderList(); renderDetail(); if (S.tab === 'emmys') EMMY.renderTab(); });
 }
 /* ---------- updates ----------
