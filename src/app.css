@@ -1001,3 +1001,8 @@ details.cr-more > summary{cursor:pointer;font-size:13px;font-weight:650;color:va
 .fav-nudge{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid var(--accent);border-radius:12px;padding:10px 12px;margin:0 0 14px;background:var(--panel);font-size:15px;font-weight:600}
 .fav-nudge span{flex:1;min-width:160px}
 .fav-x{border:0;background:transparent;color:var(--muted);font-size:16px;width:32px;height:32px;border-radius:50%;cursor:pointer}
+
+/* 3.16.2: Home buttons light up only when there is somewhere to go back to */
+nav.menu > button[data-home]{background:var(--chip);color:var(--fg)}
+body.at-home nav.menu > button[data-home]{background:transparent;color:var(--muted)}
+body.at-home .start-btn#start-here{background:transparent;color:var(--muted);box-shadow:inset 0 0 0 1px var(--line);cursor:default}
