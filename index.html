@@ -607,7 +607,7 @@ async function renderData(){
   let est = '';
   try{ if (navigator.storage && navigator.storage.estimate){ const e = await navigator.storage.estimate(); est = (e.usage/1048576).toFixed(1)+' MB used of '+(e.quota/1073741824).toFixed(1)+' GB allowed'; } }catch(e){}
   let persisted = null; try{ if (navigator.storage && navigator.storage.persisted) persisted = await navigator.storage.persisted(); }catch(e){}
-  const rows = [['Shows', S.shows.length], ['Episodes', eps.toLocaleString()], ['Data from', META.fetched ? new Date(META.fetched).toLocaleDateString() : '–'], ['Your ratings', Object.keys(S.my).length], ['RT/Metacritic scores', Object.keys(S.extra).length], ['Storage', est || 'Not reported by this browser'], ['Kept when space is low', persisted==null?'Unknown':persisted?'Yes':'Not yet']];
+  const rows = [['Shows', S.shows.length], ['Episodes', eps.toLocaleString()], ['Data from', META.fetched ? new Date(META.fetched).toLocaleDateString() : '–'], ['App version', '4 (sync fix, Nov 28)'], ['Your ratings', Object.keys(S.my).length], ['RT/Metacritic scores', Object.keys(S.extra).length], ['Storage', est || 'Not reported by this browser'], ['Kept when space is low', persisted==null?'Unknown':persisted?'Yes':'Not yet']];
   $('#data-stats').innerHTML = rows.map(r=>'<dt>'+r[0]+'</dt><dd>'+esc(r[1])+'</dd>').join('');
   const standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
   const sw = 'serviceWorker' in navigator && SW_OK;
@@ -631,7 +631,7 @@ const Sync = (function(){
   const status = (msg) => { const el = $('#sync-status'); if (el) el.textContent = msg; };
   function hdr(){ return {'Authorization': 'Bearer ' + token(), 'Accept': 'application/vnd.github+json'}; }
   async function gh(path, opts){
-    const r = await fetch(API + path, Object.assign({headers: Object.assign(hdr(), opts && opts.body ? {'Content-Type':'application/json'} : {})}, opts||{}));
+    const r = await fetch(API + path, Object.assign({cache: 'no-store', headers: Object.assign(hdr(), opts && opts.body ? {'Content-Type':'application/json'} : {})}, opts||{}));
     if (r.status === 401) throw new Error('GitHub rejected the token. Check that it is pasted correctly and has the gist permission.');
     if (r.status === 404) throw new Error('not-found');
     if (!r.ok) throw new Error('GitHub error ' + r.status);
@@ -647,19 +647,25 @@ const Sync = (function(){
     const g = await gh('/gists/' + id);
     const f = g.files && g.files[FILE]; if (!f) return {ratings:{}};
     let text = f.content;
-    if (f.truncated && f.raw_url) text = await fetch(f.raw_url).then(r => r.text());
+    if (f.truncated && f.raw_url) text = await fetch(f.raw_url, {cache: 'no-store'}).then(r => r.text());
     try{ return JSON.parse(text || '{}'); }catch(e){ return {ratings:{}}; }
   }
   async function write(id){
     await gh('/gists/' + id, {method: 'PATCH', body: JSON.stringify({files: {[FILE]: {content: JSON.stringify(payload())}}})});
   }
-  async function findOrCreate(){
+  async function findAll(){
+    const hits = [];
     for (let page = 1; page <= 5; page++){
       const list = await gh('/gists?per_page=100&page=' + page);
-      const hit = list.find(g => g.files && g.files[FILE]);
-      if (hit) return hit.id;
+      list.forEach(g => { if (g.files && g.files[FILE]) hits.push(g); });
       if (list.length < 100) break;
     }
+    // Oldest first, so every device settles on the same gist.
+    return hits.sort((a, b) => (a.created_at < b.created_at ? -1 : 1));
+  }
+  async function findOrCreate(){
+    const hits = await findAll();
+    if (hits.length) return hits[0].id;
     const g = await gh('/gists', {method: 'POST', body: JSON.stringify({description: 'Season Grid ratings (synced by the app)', public: false, files: {[FILE]: {content: JSON.stringify(payload())}}})});
     return g.id;
   }
@@ -668,8 +674,11 @@ const Sync = (function(){
     const r = (remote && remote.ratings) || {};
     const ids = new Set(Object.keys(r).concat(Object.keys(S.my), Object.keys(S.myT)));
     ids.forEach(id => {
-      const L = {v: S.my[id] || 0, t: S.myT[id] || 0}, R = r[id] || {v: 0, t: -1};
-      if (R.t > L.t){ if (R.v) S.my[id] = R.v; else delete S.my[id]; S.myT[id] = R.t; if (R.v !== L.v) changedLocal = true; }
+      // Ratings made before sync existed have no time: treat them as time 0, and a missing entry as -1,
+      // so an existing rating always beats "never rated here".
+      const L = {v: S.my[id] || 0, t: id in S.myT ? S.myT[id] : (S.my[id] ? 0 : -1)};
+      const R = r[id] ? {v: r[id].v || 0, t: typeof r[id].t === 'number' ? r[id].t : 0} : {v: 0, t: -1};
+      if (R.t > L.t || (R.t === L.t && R.v && !L.v)){ if (R.v) S.my[id] = R.v; else delete S.my[id]; S.myT[id] = R.t; if (R.v !== L.v) changedLocal = true; }
       else if (L.t > R.t || R.v !== L.v) needPush = true;
     });
     if (changedLocal){ LS.set('my', S.my); LS.set('myT', S.myT); }
@@ -685,7 +694,18 @@ const Sync = (function(){
       let remote;
       try{ remote = await readRemote(id); }
       catch(e){ if (e.message !== 'not-found') throw e; LS.set('ghGist', ''); id = await findOrCreate(); LS.set('ghGist', id); remote = await readRemote(id); }
-      const res = merge(remote);
+      let res = merge(remote);
+      if (!LS.get('ghMerged', '') || manual){
+        // Earlier versions could leave one gist per device. Fold any extras into this one.
+        const extras = (await findAll()).filter(g => g.id !== id);
+        if (extras.length){
+          const oldest = extras.concat([{id, created_at: '9'}]).sort((a, b) => (a.created_at < b.created_at ? -1 : 1))[0];
+          for (const g of extras){ const m = merge(await readRemote(g.id)); res.changedLocal = res.changedLocal || m.changedLocal; }
+          if (oldest.id !== id){ id = oldest.id; LS.set('ghGist', id); }
+          res.needPush = true;
+        }
+        LS.set('ghMerged', '1');
+      }
       if (res.needPush) await write(id);
       LS.set('ghLast', Date.now());
       status('Synced ' + new Date().toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}) + ' · ' + Object.keys(S.my).length + ' ratings');
@@ -696,10 +716,18 @@ const Sync = (function(){
   function soon(){ clearTimeout(timer); if (token()) timer = setTimeout(run, 2500); }
   async function connect(t){
     if (!t){ status('Paste your GitHub token in the box first.'); return; }
-    LS.set('ghToken', t); LS.set('ghGist', ''); $('#sync-token').value = '';
+    LS.set('ghToken', t); LS.set('ghGist', ''); LS.set('ghMerged', ''); $('#sync-token').value = '';
     renderSyncPanel(); await run(true);
   }
-  function disconnect(){ LS.set('ghToken', ''); LS.set('ghGist', ''); status('Sync is off on this device. Your ratings stay here.'); renderSyncPanel(); }
+  function disconnect(){ LS.set('ghToken', ''); LS.set('ghGist', ''); LS.set('ghMerged', ''); status('Sync is off on this device. Your ratings stay here.'); renderSyncPanel(); }
+  // An app on the Home Screen stays open in the background, so also sync when it comes back into view.
+  let lastAuto = 0;
+  function wake(){ if (!token() || document.visibilityState === 'hidden') return; if (Date.now() - lastAuto < 15000) return; lastAuto = Date.now(); run(); }
+  document.addEventListener('visibilitychange', wake);
+  window.addEventListener('pageshow', wake);
+  window.addEventListener('focus', wake);
+  window.addEventListener('online', wake);
+  setInterval(wake, 5 * 60 * 1000);
   return {run, soon, connect, disconnect, on: () => !!token()};
 })();
 function renderSyncPanel(){
