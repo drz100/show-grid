@@ -324,3 +324,13 @@ button.brand:active{opacity:.7}
 .qr-r button{width:30px;height:32px;border-radius:7px;border:1px solid var(--line);background:var(--panel2);color:var(--fg);font-weight:700;font-variant-numeric:tabular-nums;padding:0}
 .qr-r button[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
 .qr-x{flex:none;background:none;border:0;color:var(--muted);font:inherit;font-size:13px;text-decoration:underline;padding:0 0 6px;cursor:pointer}
+
+/* Undo toast + restore */
+#toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translate(-50%,140%);max-width:min(92vw,520px);display:flex;align-items:center;gap:14px;background:#1d2330;color:#fff;border-radius:12px;padding:10px 12px 10px 16px;font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.25);z-index:100;transition:transform .2s;pointer-events:none}
+#toast.show{transform:translate(-50%,0);pointer-events:auto}
+#toast button{flex:none;background:none;border:0;color:#8fb4ff;font:inherit;font-weight:700;padding:6px 4px;cursor:pointer}
+#restore-out{margin-top:8px}
+.restore-list{margin-top:10px}
+.rs-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--line)}
+.rs-row small{color:var(--muted)}
+.rs-row .btn{flex:none;white-space:nowrap}

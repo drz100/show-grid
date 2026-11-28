@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const APP_VERSION = '19', APP_NOTE = 'add and search shows on My ratings, Nov 28';
+const APP_VERSION = '20', APP_NOTE = 'safer ratings with Undo and restore, Nov 28';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -975,6 +975,38 @@ function renderMineAdd(){
   const hits = S.shows.filter(s => s._key.includes(q)).sort((a, b) => (b._key.startsWith(q) - a._key.startsWith(q)) || (b.w||0) - (a.w||0)).slice(0, 8);
   box.innerHTML = hits.length ? hits.map(quickRateHTML).join('') : '<div class="empty">No show by that name in Season Grid yet.</div>';
 }
+// Find ratings you had before (local copies and sync history) that are missing now.
+const RESTORE = (function(){
+  let found = [];
+  async function scan(){
+    const el = $('#restore-out'); el.innerHTML = '<p class="muted">Looking…</p>';
+    const snaps = LS.get('myBackups', []).slice();
+    if (Sync.on()){
+      if (!navigator.onLine) el.innerHTML = '<p class="muted">Offline, so only copies saved on this device are checked.</p>';
+      else try{ (await Sync.history((i, n) => { el.innerHTML = '<p class="muted">Checking earlier synced versions ' + i + ' of ' + n + '…</p>'; })).forEach(s => snaps.push(s)); }catch(e){}
+    }
+    snaps.sort((a, b) => b.t - a.t);
+    const best = {};
+    snaps.forEach(s => Object.entries(s.my).forEach(([id, v]) => { if (!best[id] && v && !S.my[id] && S.byId[id]) best[id] = {id: +id, v, t: s.t}; }));
+    found = Object.values(best).sort((a, b) => S.byId[a.id].n.localeCompare(S.byId[b.id].n));
+    draw(snaps.length);
+  }
+  function draw(nSnaps){
+    const el = $('#restore-out');
+    if (!found.length){ el.innerHTML = '<p class="muted">' + (nSnaps ? 'No missing ratings found. Every rating in your saved copies' + (Sync.on() ? ' and sync history' : '') + ' is still here.' : 'No earlier copies found yet.' + (Sync.on() ? '' : ' Turn on sync on the Data tab so GitHub keeps every version.')) + '</p>'; return; }
+    el.innerHTML = '<p class="note">Found ' + found.length + ' rating' + (found.length === 1 ? '' : 's') + ' you had before that are missing now.</p>' +
+      '<button class="btn primary" id="restore-all">Bring back all ' + found.length + '</button>' +
+      '<div class="restore-list">' + found.map(f => '<div class="rs-row"><span><b>' + esc(S.byId[f.id].n) + '</b> <small>your ' + f.v + ', ' + new Date(f.t).toLocaleDateString([], {month: 'short', day: 'numeric'}) + '</small></span><button class="btn" data-restore="' + f.id + '">Bring back</button></div>').join('') + '</div>';
+  }
+  function put(list){ list.forEach(f => { if (!S.my[f.id]) setRating(f.id, f.v, true); }); LS.set('my', S.my); LS.set('myT', S.myT); Sync.soon(); }
+  function click(e){
+    if (e.target.id === 'restore-scan'){ scan(); return true; }
+    if (e.target.id === 'restore-all'){ const n = found.length; put(found); found = []; $('#restore-out').innerHTML = '<p class="note">Brought back ' + n + ' rating' + (n === 1 ? '' : 's') + '.</p>'; renderMine(); renderList(); return true; }
+    const b = e.target.closest('[data-restore]'); if (b){ const id = +b.dataset.restore; put(found.filter(f => f.id === id)); found = found.filter(f => f.id !== id); draw(1); renderMine(); renderList(); return true; }
+    return false;
+  }
+  return {scan, click};
+})();
 function renderMine(){
   const all = Object.entries(S.my).filter(([id]) => S.byId[id]).sort((a,b)=>b[1]-a[1] || S.byId[a[0]].n.localeCompare(S.byId[b[0]].n));
   const q = norm($('#mine-q').value), items = q ? all.filter(([id]) => S.byId[id]._key.includes(q)) : all;
@@ -1005,9 +1037,28 @@ async function renderData(){
 
 /* ---------- ratings + GitHub sync ---------- */
 function setRating(id, v, quiet){
+  const prev = S.my[id] || 0;
+  if (!quiet && prev && !v) backupRatings();
   if (v) S.my[id] = v; else delete S.my[id];
   S.myT[id] = Date.now();
-  if (!quiet){ LS.set('my', S.my); LS.set('myT', S.myT); Sync.soon(); }
+  if (!quiet){ LS.set('my', S.my); LS.set('myT', S.myT); Sync.soon();
+    if (prev !== (v || 0)){ const s = S.byId[id], name = s ? s.n : 'show';
+      toast(v ? (prev ? 'Changed ' + name + ' from ' + prev + ' to ' + v : 'Rated ' + name + ' ' + v) : 'Removed your rating for ' + name, () => { setRating(id, prev, true); LS.set('my', S.my); LS.set('myT', S.myT); Sync.soon(); refreshRatings(id); }); } }
+}
+// Copies of your ratings kept on this device, saved whenever a rating is removed (newest first, up to 30).
+function backupRatings(){
+  const list = LS.get('myBackups', []); const snap = JSON.stringify(S.my);
+  if (list[0] && JSON.stringify(list[0].my) === snap) return;
+  list.unshift({t: Date.now(), my: Object.assign({}, S.my)}); LS.set('myBackups', list.slice(0, 30));
+}
+function refreshRatings(id){ renderList(); if (S.current === id || S.current) renderDetail(); if (S.tab === 'mine'){ renderMineAdd(); renderMine(); } if (S.tab === 'critics') renderCritics(); }
+let toastTimer = null;
+function toast(msg, undo){
+  let el = $('#toast'); if (!el){ el = document.createElement('div'); el.id = 'toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+  el.innerHTML = '<span>' + esc(msg) + '</span>' + (undo ? '<button type="button" id="toast-undo">Undo</button>' : '');
+  el.className = 'show'; clearTimeout(toastTimer);
+  if (undo) $('#toast-undo').onclick = () => { undo(); el.className = ''; };
+  toastTimer = setTimeout(() => { el.className = ''; }, 6000);
 }
 const Sync = (function(){
   const FILE = 'season-grid-ratings.json', API = 'https://api.github.com';
@@ -1113,7 +1164,22 @@ const Sync = (function(){
   window.addEventListener('focus', wake);
   window.addEventListener('online', wake);
   setInterval(wake, 5 * 60 * 1000);
-  return {run, soon, connect, disconnect, on: () => !!token()};
+  // Every rating seen in earlier versions of the sync file (GitHub keeps each version), newest value per show.
+  async function history(onProgress){
+    const id = gist(); if (!token() || !id) return [];
+    const commits = await gh('/gists/' + id + '/commits?per_page=100');
+    const out = [];
+    for (let i = 0; i < commits.length && i < 60; i++){
+      const c = commits[i]; if (onProgress) onProgress(i + 1, Math.min(commits.length, 60));
+      try{ const g = await gh('/gists/' + id + '/' + c.version); const f = g.files && g.files[FILE]; if (!f) continue;
+        let text = f.content; if (f.truncated && f.raw_url) text = await fetch(f.raw_url, {cache: 'no-store'}).then(r => r.text());
+        const d = JSON.parse(text || '{}'); const my = {}; Object.entries(d.ratings || {}).forEach(([k, r]) => { if (r && r.v) my[k] = r.v; });
+        out.push({t: Date.parse(c.committed_at), my});
+      }catch(e){}
+    }
+    return out;
+  }
+  return {run, soon, connect, disconnect, history, on: () => !!token()};
 })();
 function renderSyncPanel(){
   const on = Sync.on();
@@ -1306,9 +1372,10 @@ function wire(){
   $('#mine-add').addEventListener('input', renderMineAdd);
   $('#mine-q').addEventListener('input', renderMine);
   $('#v-mine').addEventListener('click', e => {
+    if (RESTORE.click(e)){ e.stopPropagation(); return; }
     const b = e.target.closest('[data-mr]'); if (!b) return; e.stopPropagation();
-    const id = +b.dataset.mr, v = +b.dataset.v; setRating(id, v === S.my[id] ? 0 : v);
-    renderMineAdd(); renderMine(); renderList(); if (S.current === id) renderDetail();
+    const id = +b.dataset.mr, v = +b.dataset.v; if (v === (S.my[id] || 0)) return; setRating(id, v);
+    refreshRatings(id);
   });
   $('#f-clear').addEventListener('click', () => { S.f.q = ''; $('#f-q').value = ''; LS.set('filters', S.f); S.limit = 80; renderList(); $('#f-q').focus(); });
   $('#f-reset').addEventListener('click', () => { if (S.current && window.innerWidth < 740) closeShow(); });
