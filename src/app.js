@@ -2,8 +2,8 @@
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '61', APP_NOTE = 'Show names now sit on the picture of each mini title card';
-const APP_LABEL = '3.14.1';
+const APP_VERSION = '62', APP_NOTE = 'A new highly rated series has arrived. Search for it';
+const APP_LABEL = '3.15';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -345,6 +345,73 @@ function extremesBox(s){
 }
 /* Show title card: a wide picture from TVmaze (background, else banner, else poster) with the name on it.
    The picture URL is kept in IndexedDB and the picture itself by the service worker, so it works offline once seen. */
+/* ---------- 🦄 Easter egg: Unicorn – The Band ----------
+   Not a real TV show. Unicorn is a real six-piece cover band from Minneapolis (theunicornband.com); this "series"
+   is a playful tribute. Pictures are linked from the band's own site, never stored here. Tap the 🦄 on its title card. */
+const EGG = (function(){
+  const ID = 990001, SITE = 'https://www.theunicornband.com', IMG = SITE + '/img/';
+  const SEASONS = [
+    ['2019-09-06', [
+      ['Pilot: The Horn in the River', 88, 'Six strangers fishing the Mississippi on the same foggy night reel in a single glowing horn. It hums in perfect pitch. By sunrise they are a band, none of them remember agreeing to it, and Tim\'s drum kit has gone completely silent.'],
+      ['The Silent Stage', 90, 'With no amps and drums that make no sound in the room, Unicorn discovers the horn routes every note straight into the audience\'s ears. A noise complaint officer arrives, hears nothing, and leaves a five-star review.'],
+      ['I Believe in a Thing Called Love', 92, 'Henry attempts the high note. Every mirror ball in Hennepin County spins at once. Ben insists the bass line was the real hero, and the bass line agrees.'],
+      ['Adventure of a Lifetime', 91, 'A wedding planner books Unicorn for "one song." Nine hours later the band is still playing, the cake has started dancing, and Chris has invented a guitar solo with no ending.'],
+      ['The Wedding Gig', 89, 'The bride requests a song that doesn\'t exist yet. Eric writes it on the keys during the toast, and it immediately goes platinum in an alternate universe.'],
+      ['Midnight Rider', 93, 'Rick takes the van alone through a Wisconsin snowstorm to deliver one missing cable. He is guided by the horn, a moose and the faint smell of fried cheese curds.'],
+      ['Thinking Out Loud', 90, 'The band discovers the horn can read minds, but only song requests. The crowd finally gets exactly what it wants. Chaos ensues.'],
+      ['The Quinceañera Gambit', 94, 'Two parties, one ballroom, one band. Unicorn plays both events at once by splitting the set list down the middle and the dance floor in half. Season finale.'],
+    ]],
+    ['2020-09-04', [
+      ['Minnesota, Wisconsin, Iowa', 90, 'A three-state tour, one van, six people and a horn that insists on navigating. Iowa is located. Briefly lost again. Located.'],
+      ['The State Fair', 93, 'Unicorn plays the Great Minnesota Get-Together and accidentally hypnotizes the butter sculptures. The sculptures request an encore.'],
+      ['Mystic Lake', 91, 'The casino\'s slot machines begin chiming in key with the band. Tim keeps time for 4,000 machines at once.'],
+      ['Daft Punk Is Playing at My House', 90, 'The band tries performing in helmets. Nobody can find the stage. The horn, wearing a tiny helmet of its own, saves the night.'],
+      ['Mama Mia, Here We Go Again', 92, 'An ABBA medley triggers a time loop. Every loop the crowd gets bigger. In loop seven, Ben finally meets himself and they swap basses.'],
+      ['Bohemian Rhapsody', 95, 'Henry sings all of the parts. All of them. Including the ones that aren\'t written down. Scientists are baffled.'],
+      ['The Corporate Retreat', 89, 'A team-building weekend goes off the rails when Unicorn turns the trust fall into a stage dive. Quarterly earnings soar.'],
+      ['The Rider and the Stage Plot', 96, 'The legendary rider is finally revealed: room-temperature water, one unicorn-shaped ice sculpture and "absolutely no amps." Season finale.'],
+    ]],
+    ['2021-09-03', [
+      ['Seventy Bands, One Set', 93, 'Unicorn attempts to cover all seventy of its favorite bands in a single night. The horn overheats. Chris\'s guitar sprouts a second neck.'],
+      ['Jump', 92, 'Eric hits the opening synth chord and the whole room leaves the ground. The FAA is notified. The FAA requests "Panama."'],
+      ['Shake It Off', 91, 'A rival band tries to steal the horn. Unicorn, unbothered, simply shakes it off. The rivals end up as roadies.'],
+      ['Upstream', 90, 'A soul night so smooth the Mississippi briefly flows backward to get closer to the stage.'],
+      ['Uptown Funk', 92, 'Ben discovers a bass note so low it can only be felt by the floor. The floor files for a union.'],
+      ['Prince of Minneapolis', 97, 'A purple fog rolls in off the river. Something in the city approves. The band plays the best show of its life and never speaks of it again.'],
+      ['Bat Mitzvah at Midnight', 93, 'The hora reaches escape velocity. Tim plays the fastest silent beat ever recorded.'],
+      ['The Silent Drum Solo', 98, 'Tim finally performs the solo that the whole series has been building to. No one hears a thing. Everyone cries. Season finale.'],
+    ]],
+    ['2022-09-02', [
+      ['Lasers', 94, 'The band upgrades to colored laser beams. The horn becomes jealous. A light show for the ages begins.'],
+      ['The Promo Reel', 92, 'A camera crew follows Unicorn for one week to make the perfect promo video. The footage is so good it gives itself a standing ovation.'],
+      ['Grand Casino', 93, 'Double booked with a magician, the band agrees to share the stage. By the second set, the magician is on tambourine.'],
+      ['Every Key at Once', 95, 'Eric attempts to play all 88 keys at the same time. Physics, out of respect, makes an exception.'],
+      ['Adventure of a Lifetime (Reprise)', 96, 'The original wedding couple invites the band back for their anniversary. The dancing cake also returns, older and wiser.'],
+      ['Encore', 99, 'The horn reveals the truth about where it came from. Six friends make a choice. The lights go down, the crowd sings the last chorus, and somewhere a silent drum keeps time. Series high.'],
+    ]],
+  ];
+  const CAST = [[990011, 'Henry', 'Henry "The Voice", lead vocals', 'henry'], [990012, 'Rick', 'Rick, guitars and keeper of the van', 'rick'], [990013, 'Tim', 'Tim, the silent drums', 'tim'],
+    [990014, 'Ben', 'Ben, bass and the floor\'s best friend', 'ben'], [990015, 'Chris', 'Chris, guitars (sometimes two necks)', 'chris'], [990016, 'Eric', 'Eric, keys, all 88 at once', 'eric']];
+  const pic = n => IMG + 'gallery/g' + String(n).padStart(2, '0') + '.jpg';
+  const addWeeks = (d, w) => { const t = new Date(d + 'T12:00:00'); t.setDate(t.getDate() + 7 * w); return t.toISOString().slice(0, 10); };
+  const show = {id: ID, n: 'Unicorn – The Band', q: 'Unicorn The Band', y: '2019', e: '', g: ['Music', 'Comedy', 'Adventure'], t: 'Scripted', l: 'English', st: 'Running', net: 'Minneapolis Public Access (allegedly)', c: 'US', r: 9.4, w: 60, rt: 45, egg: true,
+    sum: 'Six musicians from Minneapolis pull a glowing, perfectly tuned unicorn horn out of the Mississippi and become the most unstoppable cover band in the Upper Midwest. No amps. Silent drums. Seventy bands in a single set. Every wedding, casino and state fair from here to Iowa is about to get weird.',
+    s: SEASONS.map(([start, eps], i) => ({n: i + 1, e: eps.map(([t, r], k) => [k + 1, r, t, addWeeks(start, k)])}))};
+  let gi = 0;
+  const eps = {}; SEASONS.forEach(([start, list], i) => list.forEach(([t, r, sum], k) => { gi++; eps[(i + 1) + '-' + (k + 1)] = {id: 0, img: pic(gi), thumb: pic(gi), sum, rt: 45, at: '21:00', d: addWeeks(start, k), n: t}; }));
+  const deep = {v: null, title: null, none: false,
+    lead: ['Unicorn – The Band is a musical comedy-adventure series that follows six friends from Minneapolis who become a cover band after finding a unicorn horn that hums in perfect pitch. Critics have called it "the only show where the drums are silent and the crowd is not."'],
+    story: [
+      'Season one opens on a foggy night on the Mississippi, when Henry, Rick, Tim, Ben, Chris and Eric each, separately, reel in the same glowing horn. It turns out to be the lost tuning fork of the original unicorn, and it chooses all six of them. Their first gig is that same morning. Nobody remembers booking it.',
+      'The horn gives the band its signature "silent stage": no amplifiers, no live drum noise, every note delivered straight to the audience. It also makes them dangerously versatile. Over four seasons they cover seventy bands, from Van Halen to Taylor Swift, and play weddings, bat mitzvahs, quinceañeras, corporate retreats, casinos and the Minnesota State Fair, often at the same time.',
+      'Season two takes them on the road across Minnesota, Wisconsin and Iowa, where the horn insists on navigating. Season three is the "Seventy Bands" arc, culminating in Tim\'s legendary silent drum solo. Season four adds lasers, a promo reel that applauds itself, and the horn\'s growing jealousy of both.'],
+    ending: ['In "Encore," the horn reveals it was never lost: it was looking for a band good enough to keep it. The six friends could hand it back to the river and become an ordinary band, or keep it and play forever. They choose a third option. They play one last song so good that the horn decides it no longer needs to be magical, because the band already is. The final shot is a crowded dance floor, the lights coming up, and Tim\'s silent kick drum still keeping time.'],
+    about: ['Underneath the chaos, the show is about friendship and the joy of playing music together for people who just want to dance. Every episode ends with the crowd singing the last chorus, and that is the whole point.'],
+    reception: ['The series holds one of the highest episode averages on Season Grid, with every episode above 8.5 and the finale near a perfect 10. Viewers praise Henry\'s range, Eric\'s 88-key chord and the "unbelievably tight" rhythm section. The most common complaint is that each episode is "only 45 minutes, and a wedding set is four hours."',
+      'Fun fact: Unicorn – The Band is not a real TV show. Unicorn is a real band, though. Book them at theunicornband.com.']};
+  return {ID, show, eps, deep, cast: CAST.map(([pid, name, ch]) => [pid, name, ch]), photo: pid => { const c = CAST.find(x => x[0] === pid); return c ? IMG + 'team/' + c[3] + '.jpg' : null; },
+    title: {u: IMG + 'bg/hero.jpg', w: 1600, t: 'background', big: IMG + 'bg/hero.jpg'}, site: SITE, is: id => +id === ID};
+})();
 const TITLE = (function(){
   const mem = {};
   // The widest, sharpest picture of the show: a TVmaze background at least 1280 wide, else a TMDB backdrop
@@ -362,6 +429,7 @@ const TITLE = (function(){
       return b ? {u: 'https://image.tmdb.org/t/p/w1280' + b.file_path, w: 1280, t: 'background'} : null; }catch(e){ return null; }
   }
   async function get(id){
+    if (EGG.is(id)) return EGG.title;
     if (id in mem) return mem[id];
     const k = 'ti2:' + id; const v = await IDB.get(k); if (v !== undefined && v !== null){ mem[id] = v.u ? v : null; return mem[id]; }
     if (!navigator.onLine) return undefined;
@@ -377,7 +445,7 @@ const TITLE = (function(){
   function html(s){
     const hue = (s.id * 47) % 360;
     return '<div class="titlecard" id="titlecard" style="--h:'+hue+'"><div class="tc-pic"><div class="tc-art">'+miniGrid(s)+'</div></div>'+
-      '<div class="tc-txt"><h2>'+esc(s.n)+'</h2><span>'+esc([years(s), s.net].filter(Boolean).join(' · '))+'</span></div></div>';
+      '<div class="tc-txt"><h2>'+esc(s.n)+'</h2><span>'+esc([years(s), s.net].filter(Boolean).join(' · '))+'</span></div>'+(EGG.is(s.id) ? '<button type="button" class="egg-btn" data-egg aria-label="A secret">🦄</button>' : '')+'</div>';
   }
   // Every show picture sits in the same 16:9 frame. Wide pictures fill it; a poster shows whole over a blurred copy of itself.
   function frame(el, p, cls){
@@ -566,6 +634,7 @@ const WATCH = (function(){
   const key = () => LS.get('tmdbKey', '') || SHARED_KEYS.tmdb, country = () => LS.get('tmdbCountry', 'US');
   async function tmdb(path){ const sep = path.includes('?') ? '&' : '?'; return getJSON('https://api.themoviedb.org/3' + path + sep + 'api_key=' + encodeURIComponent(key())); }
   async function tmdbId(s){
+    if (EGG.is(s.id)) return null;
     const k = 'tm:' + s.id; const v = await IDB.get(k); if (v) return v;
     let id = null;
     if (s.imdb){ const f = await tmdb('/find/' + s.imdb + '?external_source=imdb_id'); if (f.tv_results && f.tv_results[0]) id = f.tv_results[0].id; }
@@ -1182,6 +1251,7 @@ const FILL = (function(){
 const EP = (function(){
   const mem = {}, pending = {};
   async function load(id){
+    if (EGG.is(id)) return EGG.eps;
     if (mem[id]) return mem[id];
     const v = await IDB.get('eps:' + id); if (v) mem[id] = v; return v;
   }
@@ -1233,6 +1303,7 @@ const PHOTO = (function(){
   function pick(img){ return img ? (img.medium || img.original || '') : ''; }
   async function remember(pid, url){ mem[pid] = url; await IDB.set('pimg:' + pid, url); }
   async function get(pid){
+    if (EGG.photo(pid)) return EGG.photo(pid);
     if (pid in mem) return mem[pid];
     const v = await IDB.get('pimg:' + pid); if (v != null){ mem[pid] = v; return v; }
     if (!navigator.onLine) return null;
@@ -1253,13 +1324,14 @@ const CAST = (function(){
   function load(){
     if (data) return Promise.resolve(data);
     if (!loading) loading = fetch('cast.json').then(r => r.ok ? r.json() : {}).catch(() => ({})).then(d => {
-      data = d || {}; byPerson = {};
+      data = d || {}; data[EGG.ID] = EGG.cast; byPerson = {};
       Object.entries(data).forEach(([sid, list]) => list.forEach(([pid, name, ch]) => { (byPerson[pid] = byPerson[pid] || {name, roles: []}).roles.push([+sid, ch]); }));
       return data;
     });
     return loading;
   }
   async function credits(pid){
+    if (EGG.photo(pid)) return [];
     const k = 'pc:' + pid; let v = await IDB.get(k);
     if (v || !navigator.onLine) return v;
     try{
@@ -2132,6 +2204,7 @@ const DEEP = (function(){
     return d;
   }
   async function get(s, force){
+    if (EGG.is(s.id)) return EGG.deep;
     const k = 'dd:' + s.id, v = await IDB.get(k);
     if (v && !force && (v.v === DV || !navigator.onLine)) return v;
     if (!navigator.onLine) return v || null;
@@ -2270,6 +2343,13 @@ async function shareApp(){
   catch(e){ window.prompt('Copy this link to share Season Grid:', APP_URL); }
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-share]')){ e.preventDefault(); shareApp(); } });
+// 🦄 The Easter egg reveal.
+document.addEventListener('click', e => { if (!e.target.closest('[data-egg]')) return; e.preventDefault(); e.stopPropagation();
+  const el = $('#wl-sheet'); el.innerHTML = '<div class="sheet-back" data-wlclose></div><div class="sheet wl-sh egg-sh" role="dialog" aria-modal="true"><div class="egg-big">🦄</div><h3>Easter egg!</h3>' +
+    '<p>Unicorn – The Band isn\'t a real TV show (yet). <b>Unicorn is a real band</b>: a six-piece cover band from Minneapolis playing rock, pop, funk, soul and dance hits at clubs, weddings, casinos and fairs across Minnesota, Wisconsin and Iowa.</p>' +
+    '<p>Henry, Rick, Tim, Ben, Chris and Eric have never found a magic horn. As far as we know.</p>' +
+    '<div class="wl-opts"><a class="wl-opt wl-all" href="' + EGG.site + '" target="_blank" rel="noopener">Visit theunicornband.com ›</a><button class="wl-opt wl-cancel" data-wlclose>Back to the Show</button></div></div>';
+  el.hidden = false; document.body.classList.add('noscroll'); }, true);
 
 /* ---------- Intro screen ----------
    Shows on every launch: the logo over a slow crossfade of show pictures this device has already
@@ -3227,7 +3307,7 @@ async function boot(){
   }
   if (!shows){ $('#list').innerHTML = '<div class="empty">Couldn\'t load the show data. Open the app once while online.</div>'; return; }
   await FILL.load();
-  S.shows = shows.map(enrich); index();
+  S.shows = shows.filter(s => !EGG.is(s.id)).concat([EGG.show]).map(enrich); index();
   S.extra = (await IDB.get('extra')) || {};
   S.imported = (await IDB.get('imported')) || [];
   if (base) saveShows();
