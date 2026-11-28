@@ -981,3 +981,11 @@ details.cr-more > summary{cursor:pointer;font-size:13px;font-weight:650;color:va
 .tp-name{position:absolute;z-index:2;top:6px;left:6px;max-width:calc(100% - 12px);display:none;padding:3px 8px;border-radius:7px;background:rgba(10,14,22,.78);color:#fff;font-size:13px;font-weight:750;line-height:1.2;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 1px 4px rgba(0,0,0,.35)}
 .tpic.has-pic .tp-name{display:block}
 .tpic.has-pic ~ b.tname{display:none}
+
+/* 3.15: 🦄 */
+.egg-btn{position:absolute;z-index:3;right:10px;top:10px;width:34px;height:34px;border-radius:50%;border:0;background:rgba(10,14,22,.55);font-size:18px;line-height:34px;padding:0;cursor:pointer;opacity:.55}
+.egg-btn:hover,.egg-btn:focus-visible{opacity:1}
+.egg-sh{text-align:left}
+.egg-big{font-size:54px;text-align:center;line-height:1}
+.egg-sh h3{text-align:center;margin:6px 0 10px}
+.egg-sh a.wl-opt{text-decoration:none;display:flex;align-items:center;justify-content:center}
