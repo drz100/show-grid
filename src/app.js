@@ -2,8 +2,8 @@
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '26', APP_NOTE = 'green Start here resets the list, title cards fit their picture, Nov 28';
-const APP_LABEL = '2.3';
+const APP_VERSION = '27', APP_NOTE = 'Top 25 tab, Series overview pop-out, bigger Start here, Nov 28';
+const APP_LABEL = '2.4';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -690,7 +690,7 @@ function goHome(){
   S.current = null; S.limit = 80; if (typeof closeSheet === 'function' && SHEET) closeSheet();
   buildFilterOptions(); setTab('browse'); renderDetail(); renderList(); window.scrollTo(0, 0);
 }
-function closeShow(){ S.current = null; renderDetail(); renderList(); if (window.innerWidth < 740) window.scrollTo(0, S.scrollY||0); }
+function closeShow(){ OVERVIEW.close(true); S.current = null; renderDetail(); renderList(); if (window.innerWidth < 740) window.scrollTo(0, S.scrollY||0); }
 function renderDetail(){
   const col = $('#detailcol'), s = S.byId[S.current];
   $('#split').classList.toggle('detail-open', !!s);
@@ -702,6 +702,7 @@ function renderDetail(){
     '<button class="btn small back" id="back">‹ Back to shows</button>'+
     '<button class="close-x" id="close-show" aria-label="Close show">✕</button>'+
     TITLE.html(s)+
+    '<button class="btn ov-btn" id="ov-open"><span aria-hidden="true">📖</span> Series overview <small>story, ending &amp; everything about the show</small></button>'+
     '<div class="meta"><span>'+s.s.length+' season'+(s.s.length===1?'':'s')+' · '+s._neps+' episodes</span>'+(s.rt?'<span>'+s.rt+' min</span>':'')+'<span>'+esc(s.st||'')+'</span></div>'+
     '<div class="chips">'+(s.t?'<span class="chip">'+esc(s.t)+'</span>':'')+s._broad.filter(x=>x!==s.t).map(g=>'<span class="chip">'+esc(g)+'</span>').join('')+s._sub.map(g=>'<span class="chip sub">'+esc(g)+'</span>').join('')+'</div>'+
     '<div class="scores">'+
@@ -727,7 +728,6 @@ function renderDetail(){
     EMMY.showHTML(s)+
     '<div id="more-like">'+LIKE.moreHTML(s)+'</div>'+
     '<div class="sectionh"><h3>Where to watch</h3></div><div id="watch" class="watch"></div>'+
-    '<div class="sectionh"><h3>Deep dive</h3></div><div id="deep" class="deep">'+DEEP.closedHTML()+'</div>'+
     '<div class="row" style="margin-top:10px"><button class="btn small" id="save-show">Save pictures for offline</button><span class="progress" id="save-prog" style="margin:0"></span></div>'+
   '</div>';
   EP.prefetchText(s.id);
@@ -1358,6 +1358,9 @@ function wire(){
     const u = e.target.closest('[data-untag]'); if (u){ S.f.tags = (S.f.tags || []).filter(t => t !== u.dataset.untag); renderTagFilter(); fl(); }
   });
   document.addEventListener('click', async e => {
+    const ovr = OVERVIEW.click(e); if (ovr === true) return; if (ovr === 'inside' && !e.target.closest('[data-open],[data-share]')) return;
+    if (ovr === 'inside') OVERVIEW.close(true);
+    if (e.target.closest('#ov-open') && S.current){ OVERVIEW.open(S.byId[S.current]); return; }
     const card = e.target.closest('.card'); if (card){ if (+card.dataset.id === S.current) closeShow(); else openShow(+card.dataset.id); return; }
     const tile = e.target.closest('[data-tile]'); if (tile){ openShow(+tile.dataset.tile); renderList(); return; }
     if (e.target.closest('#shuffle')){ pickTry(); renderList(); if (!S.current) renderDetail(); return; }
@@ -1530,6 +1533,8 @@ function wire(){
   });
   $('#home-btn').addEventListener('click', goHome);
   $('#start-here').addEventListener('click', goHome);
+  $('#top-genre').addEventListener('change', () => { $('#top-sub').value = ''; LS.set('top', {g: $('#top-genre').value, s: ''}); TOP.render(); });
+  $('#top-sub').addEventListener('change', TOP.render);
   $('#mine-add').addEventListener('input', renderMineAdd);
   $('#mine-q').addEventListener('input', renderMine);
   $('#v-mine').addEventListener('click', e => {
@@ -1573,12 +1578,12 @@ function wire(){
 }
 function setTab(t){
   S.tab = t; window.scrollTo(0, 0); $$('nav.tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.tab===t));
-  ['browse','shows','like','binge','critics','mine','emmys','data'].forEach(v => { $('#v-'+v).hidden = v !== t; });
+  ['browse','shows','top','like','binge','critics','mine','emmys','data'].forEach(v => { $('#v-'+v).hidden = v !== t; });
   if (t==='browse' && S.current && S.byId[S.current]) WATCH.fill(S.byId[S.current]);
   if (t==='like') LIKE.renderTab(); if (t==='binge') BINGE.renderTab();
   if (t==='shows') renderIndex();
   if (t==='emmys') EMMY.renderTab();
-  if (t==='critics') renderCritics(); if (t==='mine'){ MINE_ORDER = null; MINE_OPEN = null; renderMine(); } if (t==='data') renderData(); if (t==='browse') renderList();
+  if (t==='top') TOP.render(); if (t==='critics') renderCritics(); if (t==='mine'){ MINE_ORDER = null; MINE_OPEN = null; renderMine(); } if (t==='data') renderData(); if (t==='browse') renderList();
 }
 function openShow(id){
   if (!S.current) S.scrollY = window.scrollY;
@@ -1671,7 +1676,101 @@ const DEEP = (function(){
     async function worker(){ while (i < todo.length){ const s = todo[i++]; await get(s); done++; if (done % 10 === 0) onProgress(done, todo.length); } }
     await Promise.all([worker(), worker(), worker()]); return todo.length;
   }
-  return {open, closedHTML, saveAll};
+  function leadHTML(s, d){
+    const paras = [];
+    if (s.sum) paras.push(s.sum + (s.sum.length >= 258 ? '…' : ''));
+    if (d && d.lead) d.lead.forEach(p => paras.push(p));
+    if (!paras.length) return '<p class="muted">No overview yet.</p>';
+    return paras.map(p => '<p>' + esc(p) + '</p>').join('') + (d && d.title ? '<p class="dd-src">More from Wikipedia\'s article <a href="https://en.wikipedia.org/wiki/' + esc(encodeURIComponent(d.title.replace(/ /g, '_'))) + '" target="_blank" rel="noopener">' + esc(d.title) + '</a>, CC BY-SA 4.0.</p>' : '');
+  }
+  return {open, closedHTML, saveAll, get, html, leadHTML};
+})();
+
+/* ---------- Series overview: a pop-out with everything about the show ----------
+   All the show card's facts, then two sections: an overview with no spoilers, and the full deep dive
+   (story, ending, themes, reception) which asks "Are you sure?" before it opens. */
+const OVERVIEW = (function(){
+  let sid = null;
+  function factsHTML(s){
+    const ex = S.extra[s.id] || {}, em = EMMY.sum(s.id), mine = S.my[s.id];
+    const rows = [['Rating', fmt(s._score) + (s.r ? ' on TVmaze' : '')], ['Episode average', fmt(s._epavg)], ex.imdb != null ? ['IMDb', fmt(ex.imdb)] : null,
+      ex.rt != null ? ['Rotten Tomatoes', ex.rt + '%'] : null, ex.mc != null ? ['Metacritic', ex.mc] : null, mine ? ['Your rating', mine] : null,
+      ['Years', years(s)], ['Network', s.net || '–'], ['Seasons', s.s.length + ' · ' + s._neps + ' episodes'], s.rt ? ['Episode length', s.rt + ' min'] : null,
+      ['Status', s.st || '–'], ['Category', s.t || '–'], em.n ? ['Emmys', em.w + ' won of ' + em.n + ' nominations'] : null,
+      BINGE.score(s) >= 70 ? ['Binge score', '🍿 ' + BINGE.score(s)] : null, s._peak ? ['Best episode', fmt(s._peak)] : null].filter(Boolean);
+    return '<dl class="kv ov-kv">' + rows.map(r => '<dt>' + r[0] + '</dt><dd>' + esc(r[1]) + '</dd>').join('') + '</dl>';
+  }
+  function open(s){
+    close(true); sid = s.id;
+    const tc = $('#titlecard'); let card = '';
+    if (tc){ const c = tc.cloneNode(true); c.id = ''; c.style.width = ''; c.style.margin = ''; card = c.outerHTML; }
+    const genres = '<div class="chips">' + s._broad.concat(s._sub).map(g => '<span class="chip">' + esc(g) + '</span>').join('') + '</div>';
+    const watch = $('#watch') ? $('#watch').innerHTML : '';
+    const ov = document.createElement('div'); ov.id = 'ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', s.n + ' series overview');
+    ov.innerHTML = '<div class="ov-box"><div class="ov-head"><h2>' + esc(s.n) + '</h2><button class="close-x ov-x" id="ov-close" aria-label="Close overview">✕</button></div><div class="ov-body">' +
+      card + '<details class="ov-acc" id="ov-safe" open><summary>Series overview <small>no spoilers</small></summary><div class="ov-in" id="ov-safe-in">' + DEEP.leadHTML(s, null) + '</div></details>' +
+      '<details class="ov-acc spoil" id="ov-spoil"><summary>Spoilers <small>the whole story, the ending, what it means</small></summary><div class="ov-in" id="ov-spoil-in"></div></details>' +
+      '<div class="ov-confirm" id="ov-confirm" hidden><p><b>Are you sure?</b> This reveals major plot points, including how the show ends.</p><div class="row"><button class="btn" id="ov-no">Not now</button><button class="btn primary" id="ov-yes">Show spoilers</button></div></div>' +
+      '<h3 class="ov-h">About the show</h3>' + factsHTML(s) + genres + TAGS.chipsHTML(s).replace('id="tags"', 'id="ov-tags"') +
+      (watch ? '<h3 class="ov-h">Where to watch</h3><div class="watch">' + watch + '</div>' : '') +
+      '</div></div>';
+    document.body.appendChild(ov); document.body.classList.add('ov-on');
+    requestAnimationFrame(() => ov.classList.add('in'));
+    $('#ov-close').focus();
+    DEEP.get(s).then(d => { if (sid === s.id && $('#ov-safe-in')) $('#ov-safe-in').innerHTML = DEEP.leadHTML(s, d); });
+  }
+  function close(now){
+    const ov = $('#ov'); if (!ov) return; sid = null; document.body.classList.remove('ov-on');
+    if (now) ov.remove(); else { ov.classList.remove('in'); setTimeout(() => ov.remove(), 220); }
+  }
+  async function reveal(){
+    const s = S.byId[sid]; if (!s) return;
+    $('#ov-confirm').hidden = true; const d = $('#ov-spoil'); d.open = true; d.dataset.ok = '1';
+    $('#ov-spoil-in').innerHTML = '<p class="muted">Loading…</p>';
+    const data = await DEEP.get(s); if (sid === s.id && $('#ov-spoil-in')) $('#ov-spoil-in').innerHTML = DEEP.html(s, data);
+  }
+  function click(e){
+    if (!$('#ov')) return false;
+    if (e.target.id === 'ov' || e.target.closest('#ov-close')){ close(); return true; }
+    const sum = e.target.closest('#ov-spoil > summary');
+    if (sum){ const d = $('#ov-spoil'); if (!d.open && !d.dataset.ok){ e.preventDefault(); $('#ov-confirm').hidden = false; $('#ov-confirm').scrollIntoView({block: 'nearest'}); } return true; }
+    if (e.target.id === 'ov-yes'){ reveal(); return true; }
+    if (e.target.id === 'ov-no'){ $('#ov-confirm').hidden = true; return true; }
+    const tg = e.target.closest('[data-tag]'); if (tg){ close(true); showTag(tg.dataset.tag); return true; }
+    return e.target.closest('#ov') ? 'inside' : false;
+  }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#ov')){ e.stopImmediatePropagation(); close(); } }, true);
+  return {open, close, click};
+})();
+
+/* ---------- Top 25: the best shows in any genre and sub-genre ----------
+   Shows need at least 8 rated episodes, so a tiny show with a few high scores can't top the list. */
+const TOP = (function(){
+  const MIN_EPS = 8;
+  const gset = s => s._gs || (s._gs = new Set((s.g || []).concat(s._broad, s._sub, s.t ? [s.t] : [])));
+  function counts(filter){ const c = {}; S.shows.forEach(s => { if (filter && !filter(s)) return; gset(s).forEach(g => { c[g] = (c[g] || 0) + 1; }); }); return c; }
+  function fill(sel, label, c, keep){
+    const opts = Object.entries(c).filter(([, n]) => n >= 3).sort((a, b) => a[0].localeCompare(b[0]));
+    sel.innerHTML = '<option value="">' + label + '</option>' + opts.map(([g, n]) => '<option value="' + esc(g) + '">' + esc(g) + ' (' + n + ')</option>').join('');
+    sel.value = opts.some(([g]) => g === keep) ? keep : '';
+  }
+  function render(){
+    const gEl = $('#top-genre'), sEl = $('#top-sub');
+    const st = LS.get('top', {g: 'Drama', s: ''});
+    if (!gEl.options.length) fill(gEl, 'All shows', counts(), st.g);
+    const g = gEl.value;
+    const sc = g ? counts(s => gset(s).has(g)) : counts(); if (g) delete sc[g];
+    fill(sEl, 'Any sub-genre', sc, sEl.options.length ? sEl.value : st.s);
+    const sub = sEl.value; LS.set('top', {g, s: sub});
+    const list = S.shows.filter(s => s._nr >= MIN_EPS && s._score && (!g || gset(s).has(g)) && (!sub || gset(s).has(sub)))
+      .sort((a, b) => b._score - a._score || b._nr - a._nr).slice(0, 25);
+    $('#top-title').textContent = 'Top ' + (list.length < 25 ? list.length : 25) + ' ' + [sub, g].filter(Boolean).join(' ').trim() + (g || sub ? ' shows' : 'shows overall');
+    $('#top-list').innerHTML = list.length ? list.map((s, i) => '<button class="like-row top-row" data-open="' + s.id + '"><span class="lr-n">' + (i + 1) + '</span>' + badge(s._score) +
+      '<span class="lr-t"><b>' + esc(s.n) + '</b> <small>' + esc([years(s), s.net].filter(Boolean).join(' · ')) + '</small>' + (BINGE.score(s) >= 70 ? ' <span class="binge-tag">🍿</span>' : '') +
+      '<span class="lr-why">' + esc((s.g || []).slice(0, 3).join(', ')) + ' · ' + s._nr + ' rated episodes · best ' + fmt(s._peak) + '</span></span></button>').join('')
+      : '<div class="empty">No shows with at least ' + MIN_EPS + ' rated episodes match. Try another sub-genre.</div>';
+  }
+  return {render};
 })();
 
 /* ---------- Share the app: the iPhone/iPad share sheet, or copy the link ---------- */

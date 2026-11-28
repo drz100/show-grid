@@ -7,6 +7,7 @@
     <nav class="tabs" aria-label="Sections">
       <button data-tab="browse" aria-current="true">Browse</button>
       <button data-tab="shows">Shows</button>
+      <button data-tab="top">Top 25</button>
       <button data-tab="like">Like this</button>
       <button data-tab="binge">Binge-worthy</button>
       <button data-tab="critics">Critics</button>
@@ -21,7 +22,7 @@
     <section class="view" id="v-browse">
       <div class="split" id="split">
         <div class="listcol">
-          <p class="start"><button type="button" class="start-btn" id="start-here" aria-label="Start here: show all shows">Start here</button><span>Search for a show below, filter by genre, or tap a show to see its season grid.</span></p>
+          <p class="start"><button type="button" class="start-btn" id="start-here" aria-label="Start here: show all shows">Start here</button><span class="start-hint">Search for a show below, filter by genre, or tap a show to see its season grid.</span></p>
           <div id="home-m" class="home-m"></div>
           <div class="filters">
             <label class="full">Search by name<span class="qwrap"><input type="search" id="f-q" placeholder="Breaking Bad, Severance…" autocomplete="off"><button type="button" class="qclear" id="f-clear" aria-label="Clear search" hidden>✕</button></span></label>
@@ -114,6 +115,18 @@
         <p class="note">Checks the copies saved on this device and, with sync on, every earlier version on GitHub, then lets you bring back any rating that's gone.</p>
         <button class="btn" id="restore-scan">Find missing ratings</button>
         <div id="restore-out"></div>
+      </div>
+    </section>
+
+    <section class="view" id="v-top" hidden>
+      <div class="panel">
+        <h3 id="top-title">Top 25</h3>
+        <p class="note">The 25 highest rated shows in any genre. Pick a sub-genre to narrow it down. Shows need at least 8 rated episodes to qualify.</p>
+        <div class="filters top-filters">
+          <label>Genre<select id="top-genre"></select></label>
+          <label>Sub-genre<select id="top-sub"></select></label>
+        </div>
+        <div id="top-list" class="like-list"></div>
       </div>
     </section>
 
