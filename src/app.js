@@ -2,8 +2,8 @@
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '38', APP_NOTE = 'the intro waits for a big Start button, with pictures cycling until you tap it, Nov 28';
-const APP_LABEL = '2.15';
+const APP_VERSION = '39', APP_NOTE = 'intro uses only high-resolution pictures (at least 1920 by 1080, several in 4K), Nov 28';
+const APP_LABEL = '2.16';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1862,7 +1862,7 @@ document.addEventListener('click', e => { if (e.target.closest('[data-share]')){
 // The service worker saves them when the app installs, so the intro has them offline and with no key.
 // Each: [full-resolution picture, where its subject sits across the width in %]. Fills the screen; the
 // subject point was checked by eye on iPhone and iPad (upright and sideways) so faces stay in frame.
-const INTRO_PICS = [["https://static.tvmaze.com/uploads/images/original_untouched/222/556458.jpg", 55], ["https://static.tvmaze.com/uploads/images/original_untouched/254/635447.jpg", 62], ["https://static.tvmaze.com/uploads/images/original_untouched/404/1011869.jpg", 42], ["https://static.tvmaze.com/uploads/images/original_untouched/213/533549.jpg", 30], ["https://static.tvmaze.com/uploads/images/original_untouched/183/458073.jpg", 75], ["https://static.tvmaze.com/uploads/images/original_untouched/223/558110.jpg", 50], ["https://static.tvmaze.com/uploads/images/original_untouched/223/558001.jpg", 62], ["https://static.tvmaze.com/uploads/images/original_untouched/194/486526.jpg", 48], ["https://static.tvmaze.com/uploads/images/original_untouched/223/558634.jpg", 70], ["https://static.tvmaze.com/uploads/images/original_untouched/219/549382.jpg", 58], ["https://static.tvmaze.com/uploads/images/original_untouched/260/652279.jpg", 55]];
+const INTRO_PICS = [["https://static.tvmaze.com/uploads/images/original_untouched/222/556458.jpg", 55], ["https://static.tvmaze.com/uploads/images/original_untouched/254/635447.jpg", 62], ["https://static.tvmaze.com/uploads/images/original_untouched/404/1011869.jpg", 42], ["https://static.tvmaze.com/uploads/images/original_untouched/213/533549.jpg", 30], ["https://static.tvmaze.com/uploads/images/original_untouched/223/558110.jpg", 50], ["https://static.tvmaze.com/uploads/images/original_untouched/223/558001.jpg", 62], ["https://static.tvmaze.com/uploads/images/original_untouched/223/558634.jpg", 70], ["https://static.tvmaze.com/uploads/images/original_untouched/219/549382.jpg", 58], ["https://static.tvmaze.com/uploads/images/original_untouched/260/652279.jpg", 55], ["https://static.tvmaze.com/uploads/images/original_untouched/405/1013249.jpg", 68], ["https://static.tvmaze.com/uploads/images/original_untouched/280/701367.jpg", 50], ["https://static.tvmaze.com/uploads/images/original_untouched/442/1107101.jpg", 45]];
 const SPLASH = (function(){
   const el = () => $('#splash');
   let gone = false, timer = null;
@@ -1878,7 +1878,8 @@ const SPLASH = (function(){
     return ok.map(([x, u]) => ({u, x}));
   }
   const load = ({u, x}) => new Promise(res => { const im = new Image(); im.alt = ''; im.style.objectPosition = x + '% 40%';
-    im.onload = () => (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(() => res(im)); im.onerror = () => res(null); im.src = u; setTimeout(() => res(null), 4000); });
+    // Quality floor: a picture smaller than 1920 x 1080 is never shown.
+    im.onload = () => (im.naturalWidth < 1920 || im.naturalHeight < 1080) ? res(null) : (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(() => res(im)); im.onerror = () => res(null); im.src = u; setTimeout(() => res(null), 15000); });
   async function start(){
     const s = el(); if (!s) return;
     if (/nosplash/.test(location.search)){ s.remove(); return; }
