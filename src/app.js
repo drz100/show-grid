@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const APP_VERSION = '10', APP_NOTE = 'Emmy awards, Nov 28';
+const APP_VERSION = '11', APP_NOTE = 'home screen, Nov 28';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -251,6 +251,7 @@ function renderList(){
   if (f.sort==='critics'){ const k = list.filter(s => PRED && PRED[s.id] && !S.my[s.id]).length; label += k ? ' · '+k+' with critic picks' : ' · rate shows to get critic picks'; }
   $('#count').textContent = label;
   const shown = list.slice(0, S.limit);
+  const hm = $('#home-m'); if (hm) hm.innerHTML = (!norm(f.q) && !activeFilters().length) ? '<div class="sectionh"><h3>Try one</h3><button class="btn small" id="shuffle">Shuffle</button></div>'+tilesHTML() : '';
   $('#list').innerHTML = shown.map(s => {
     let v = s._score, extra = '';
     if (f.sort==='epavg') v = s._epavg; else if (f.sort==='peak') v = s._peak;
@@ -308,15 +309,49 @@ function extremesBox(s){
     (list.length > 3 ? '<span class="xt-more">and '+(list.length-3)+' more</span>' : '')+'</div>';
   return '<div class="xts">'+item('best', X.best, X.hi)+item('worst', X.worst, X.lo)+'</div>';
 }
+/* ---------- home screen (no show open) ---------- */
+let TRY = null;
+function pickTry(){
+  const pool = S.shows.filter(s => s._nr >= 8 && (s._score||0) >= 7.8).sort((a,b) => (b.w||0) - (a.w||0)).slice(0, 120);
+  const out = []; while (out.length < 4 && pool.length) out.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+  TRY = out.map(s => s.id);
+}
+function miniGrid(s){
+  const maxE = Math.min(26, Math.max.apply(null, s.s.map(se => se.e.length).concat([1])));
+  const cols = Math.max(maxE, 14);
+  return '<div class="mini" style="grid-template-columns:repeat('+cols+',1fr)" aria-hidden="true">'+
+    s.s.slice(0, 12).map(se => Array.from({length: cols}, (_, i) => { const e = se.e[i]; return '<i style="background:'+(e ? color(e[1]/10)[0] : 'transparent')+'"></i>'; }).join('')).join('')+'</div>';
+}
+function tilesHTML(){
+  if (!TRY || TRY.some(id => !S.byId[id])) pickTry();
+  return '<div class="tiles">'+TRY.map(id => { const s = S.byId[id];
+    return '<button class="tile" data-tile="'+s.id+'">'+miniGrid(s)+'<b>'+esc(s.n)+'</b><span>'+esc(years(s))+' · '+fmt(s._score)+'</span></button>'; }).join('')+'</div>';
+}
+function homeHTML(){
+  return '<div class="detail home">'+
+    '<h2>Season Grid</h2>'+
+    '<p class="summary">Look up a TV show and see every episode\'s rating at a glance. Each row is a season and each block is an episode, colored from great (dark green) to bad (red), so you can spot a show\'s best runs and where it lost its way. It all works offline.</p>'+
+    '<div class="sectionh"><h3>Try one</h3><button class="btn small" id="shuffle">Shuffle</button></div>'+
+    tilesHTML()+
+    '<h3 style="margin-top:18px">How to read it</h3>'+
+    '<ul class="howto"><li>Each <b>row</b> is a season and each <b>block</b> is one episode, with its rating out of 10.</li>'+
+    '<li>Gold and purple rings mark the <b>highest</b> and <b>lowest</b> rated episodes.</li>'+
+    '<li>Tap a block for the episode\'s story, picture and cast. Tap a cast member to see their other shows.</li>'+
+    '<li>Use the list to search by name or filter by genre, category, Emmys and rating.</li></ul>'+
+    legend()+
+  '</div>';
+}
+function closeShow(){ S.current = null; renderDetail(); renderList(); if (window.innerWidth < 740) window.scrollTo(0, S.scrollY||0); }
 function renderDetail(){
   const col = $('#detailcol'), s = S.byId[S.current];
   $('#split').classList.toggle('detail-open', !!s);
-  if (!s){ col.innerHTML = '<div class="detail"><div class="empty">Pick a show to see its season grid.</div></div>'; return; }
+  if (!s){ col.innerHTML = homeHTML(); return; }
   const ex = S.extra[s.id] || {};
   const p = (S.f.sort==='critics' && PRED) ? PRED[s.id] : predictions().pred[s.id];
   const mine = S.my[s.id] || 0;
   col.innerHTML = '<div class="detail">'+
     '<button class="btn small back" id="back">‹ Back to shows</button>'+
+    '<button class="close-x" id="close-show" aria-label="Close show">✕</button>'+
     '<h2>'+esc(s.n)+'</h2>'+
     '<div class="meta"><span>'+esc(years(s))+'</span><span>'+esc(s.net)+'</span><span>'+s.s.length+' season'+(s.s.length===1?'':'s')+' · '+s._neps+' episodes</span>'+(s.rt?'<span>'+s.rt+' min</span>':'')+'<span>'+esc(s.st||'')+'</span></div>'+
     '<div class="chips">'+(s.t?'<span class="chip">'+esc(s.t)+'</span>':'')+s._broad.filter(x=>x!==s.t).map(g=>'<span class="chip">'+esc(g)+'</span>').join('')+s._sub.map(g=>'<span class="chip sub">'+esc(g)+'</span>').join('')+'</div>'+
@@ -864,10 +899,13 @@ function wire(){
   ['q','genre','sub','type','status','emmy','min','sort'].forEach(k => $('#f-'+k).addEventListener(k==='q'?'input':'change', e => { S.f[k] = e.target.value; fl(); }));
   $('#f-reset').addEventListener('click', () => { S.f = {q:'',genre:'',sub:'',type:'',status:'',emmy:'',min:'0',sort:'rating'}; buildFilterOptions(); fl(); });
   document.addEventListener('click', async e => {
-    const card = e.target.closest('.card'); if (card){ openShow(+card.dataset.id); return; }
+    const card = e.target.closest('.card'); if (card){ if (+card.dataset.id === S.current) closeShow(); else openShow(+card.dataset.id); return; }
+    const tile = e.target.closest('[data-tile]'); if (tile){ openShow(+tile.dataset.tile); renderList(); return; }
+    if (e.target.closest('#shuffle')){ pickTry(); renderList(); if (!S.current) renderDetail(); return; }
+    if (e.target.closest('#close-show')){ closeShow(); return; }
     const op = e.target.closest('[data-open]'); if (op){ setTab('browse'); openShow(+op.dataset.open); return; }
     if (e.target.id === 'more'){ S.limit += 120; renderList(); return; }
-    if (e.target.id === 'back'){ S.current = null; renderDetail(); renderList(); window.scrollTo(0, S.scrollY||0); return; }
+    if (e.target.id === 'back'){ closeShow(); return; }
     if (e.target.id === 'flip'){ S.gridMode = S.gridMode==='cols'?'rows':'cols'; LS.set('gridMode', S.gridMode); renderDetail(); return; }
     if (e.target.id === 'auto-pick'){ S.picked = null; LS.set('picked', null); renderCritics(); return; }
     const hb = e.target.closest('table.heat button[data-s], .xt-ep'); if (hb){ epDetail(hb.dataset.s, hb.dataset.e); return; }
@@ -985,7 +1023,8 @@ function wire(){
     renderData();
   });
   const net = () => { const on = navigator.onLine; const el = $('#net'); el.textContent = on ? 'Online' : 'Offline'; el.classList.toggle('off', !on); };
-  document.addEventListener('keydown', e => { if (!SHEET || (SHEET.person && e.key !== 'Escape')) return; if (e.key === 'Escape') closeSheet(); else if (e.key === 'ArrowRight') stepSheet(1); else if (e.key === 'ArrowLeft') stepSheet(-1); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !SHEET && S.current && !/INPUT|SELECT|TEXTAREA/.test((e.target.tagName||''))){ closeShow(); return; }
+    if (!SHEET || (SHEET.person && e.key !== 'Escape')) return; if (e.key === 'Escape') closeSheet(); else if (e.key === 'ArrowRight') stepSheet(1); else if (e.key === 'ArrowLeft') stepSheet(-1); });
   (function(){ let x0 = null, y0 = 0; const el = $('#ep-sheet');
     el.addEventListener('touchstart', e => { const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; }, {passive: true});
     el.addEventListener('touchend', e => { if (x0 == null) return; const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
@@ -1048,7 +1087,6 @@ async function boot(){
   if (base) saveShows();
   buildFilterOptions(); renderList(); renderDetail(); renderSyncPanel(); Sync.run(); CAST.load(); checkForUpdate();
   EMMY.load().then(() => { buildFilterOptions(); renderList(); renderDetail(); if (S.tab === 'emmys') EMMY.renderTab(); });
-  if (window.innerWidth >= 740 && !S.current){ const first = filtered()[0]; if (first){ S.current = first.id; renderDetail(); renderList(); } }
 }
 /* ---------- updates ----------
    version.json is fetched straight from the server (no cache). When it names a newer version,
