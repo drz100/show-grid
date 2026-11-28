@@ -2,8 +2,8 @@
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '23', APP_NOTE = 'search by tags and an intro screen, Nov 28';
-const APP_LABEL = '2.0';
+const APP_VERSION = '24', APP_NOTE = 'share the app with a link, Nov 28';
+const APP_LABEL = '2.1';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -671,6 +671,7 @@ function homeHTML(){
     '<p class="summary">Look up a TV show and see every episode\'s rating at a glance. Each row is a season and each block is an episode, colored from great (dark green) to bad (red), so you can spot a show\'s best runs and where it lost its way. It all works offline.</p>'+
     '<div class="sectionh"><h3>Try one</h3><button class="btn small" id="shuffle">Shuffle</button></div>'+
     tilesHTML()+
+    '<p style="margin:14px 0 0"><button class="btn" data-share>Share Season Grid</button></p>'+
     '<h3 style="margin-top:18px">How to read it</h3>'+
     '<ul class="howto"><li>Each <b>row</b> is a season and each <b>block</b> is one episode, with its rating out of 10.</li>'+
     '<li>Gold and purple rings mark the <b>highest</b> and <b>lowest</b> rated episodes.</li>'+
@@ -1571,6 +1572,16 @@ function openShow(id){
 
 /* ---------- boot ---------- */
 let SW_OK = false;
+/* ---------- Share the app: the iPhone/iPad share sheet, or copy the link ---------- */
+const APP_URL = 'https://drz100.github.io/show-grid/';
+async function shareApp(){
+  const data = {title: 'Season Grid', text: 'Every TV show\'s episodes rated, season by season, at a glance.', url: APP_URL};
+  if (navigator.share){ try{ await navigator.share(data); return; }catch(e){ if (e && e.name === 'AbortError') return; } }
+  try{ await navigator.clipboard.writeText(APP_URL); toast('Link copied: ' + APP_URL); }
+  catch(e){ window.prompt('Copy this link to share Season Grid:', APP_URL); }
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-share]')){ e.preventDefault(); shareApp(); } });
+
 /* ---------- Intro screen ----------
    Shows on every launch: the logo over a slow crossfade of show pictures this device has already
    saved (so it works offline), or an animated episode grid when there are none yet. Goes away after

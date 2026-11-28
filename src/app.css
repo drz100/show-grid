@@ -386,3 +386,6 @@ button.brand:active{opacity:.7}
 .wl-dots i{width:7px;height:7px;border-radius:50%;background:var(--line)}
 .wl-dots i.on{background:var(--accent)}
 .wl-btns{display:flex;justify-content:space-between;padding:0 20px}
+
+/* Share */
+.sharebtn{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:999px;padding:5px 11px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
