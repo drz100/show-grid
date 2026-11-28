@@ -1365,8 +1365,8 @@ details.cr-more > summary{cursor:pointer;font-size:13px;font-weight:650;color:va
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '62', APP_NOTE = 'A new highly rated series has arrived. Search for it';
-const APP_LABEL = '3.15';
+const APP_VERSION = '63', APP_NOTE = 'Unicorn – The Band is now set entirely in Minnesota';
+const APP_LABEL = '3.15.1';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1720,34 +1720,34 @@ const EGG = (function(){
       ['I Believe in a Thing Called Love', 92, 'Henry attempts the high note. Every mirror ball in Hennepin County spins at once. Ben insists the bass line was the real hero, and the bass line agrees.'],
       ['Adventure of a Lifetime', 91, 'A wedding planner books Unicorn for "one song." Nine hours later the band is still playing, the cake has started dancing, and Chris has invented a guitar solo with no ending.'],
       ['The Wedding Gig', 89, 'The bride requests a song that doesn\'t exist yet. Eric writes it on the keys during the toast, and it immediately goes platinum in an alternate universe.'],
-      ['Midnight Rider', 93, 'Rick takes the van alone through a Wisconsin snowstorm to deliver one missing cable. He is guided by the horn, a moose and the faint smell of fried cheese curds.'],
-      ['Thinking Out Loud', 90, 'The band discovers the horn can read minds, but only song requests. The crowd finally gets exactly what it wants. Chaos ensues.'],
+      ['Midnight Rider', 93, 'Rick takes the van alone up I-35 in an Iron Range blizzard to deliver one missing cable to a gig in Duluth. He is guided by the horn, a moose and the faint smell of a hotdish left cooling on a windowsill in Two Harbors.'],
+      ['Thinking Out Loud', 90, 'At a church basement fundraiser in Edina, the band discovers the horn can read minds, but only song requests. Every request is "something by Prince." Nobody minds. The tater tot hotdish runs out by the second set.'],
       ['The Quinceañera Gambit', 94, 'Two parties, one ballroom, one band. Unicorn plays both events at once by splitting the set list down the middle and the dance floor in half. Season finale.'],
     ]],
     ['2020-09-04', [
-      ['Minnesota, Wisconsin, Iowa', 90, 'A three-state tour, one van, six people and a horn that insists on navigating. Iowa is located. Briefly lost again. Located.'],
-      ['The State Fair', 93, 'Unicorn plays the Great Minnesota Get-Together and accidentally hypnotizes the butter sculptures. The sculptures request an encore.'],
-      ['Mystic Lake', 91, 'The casino\'s slot machines begin chiming in key with the band. Tim keeps time for 4,000 machines at once.'],
-      ['Daft Punk Is Playing at My House', 90, 'The band tries performing in helmets. Nobody can find the stage. The horn, wearing a tiny helmet of its own, saves the night.'],
+      ['10,000 Lakes', 90, 'A statewide tour, one van, six people and a horn that insists on playing a gig at every lake in Minnesota. By lake 4,112 the band has a pontoon stage, a loon backup choir and a sunburn that only Minnesotans can get in October.'],
+      ['The State Fair', 93, 'Unicorn plays the Great Minnesota Get-Together in Falcon Heights and accidentally hypnotizes the butter-sculpture heads of Princess Kay of the Milky Way. The butter heads request an encore. Ben eats his weight in Sweet Martha\'s cookies and loses a bet to a Pronto Pup.'],
+      ['Mystic Lake', 91, 'At the casino in Prior Lake, the slot machines begin chiming in key with the band. Tim keeps time for 4,000 machines at once. A tornado siren goes off in perfect harmony and the whole room takes it as a key change.'],
+      ['Daft Punk Is Playing at My House', 90, 'The band tries performing in helmets for a Mall of America grand opening. Nobody can find the stage, or the exit, or the parking ramp. The horn, wearing a tiny helmet of its own, leads 4,000 shoppers out through Nickelodeon Universe.'],
       ['Mama Mia, Here We Go Again', 92, 'An ABBA medley triggers a time loop. Every loop the crowd gets bigger. In loop seven, Ben finally meets himself and they swap basses.'],
       ['Bohemian Rhapsody', 95, 'Henry sings all of the parts. All of them. Including the ones that aren\'t written down. Scientists are baffled.'],
-      ['The Corporate Retreat', 89, 'A team-building weekend goes off the rails when Unicorn turns the trust fall into a stage dive. Quarterly earnings soar.'],
+      ['The Ice Palace', 89, 'The St. Paul Winter Carnival hires Unicorn to play inside the Ice Palace at 20 below. Henry\'s high note cracks a wall. The Vulcans and King Boreas call a truce just to dance. Nobody says it\'s cold. They say it\'s "a little nippy."'],
       ['The Rider and the Stage Plot', 96, 'The legendary rider is finally revealed: room-temperature water, one unicorn-shaped ice sculpture and "absolutely no amps." Season finale.'],
     ]],
     ['2021-09-03', [
       ['Seventy Bands, One Set', 93, 'Unicorn attempts to cover all seventy of its favorite bands in a single night. The horn overheats. Chris\'s guitar sprouts a second neck.'],
       ['Jump', 92, 'Eric hits the opening synth chord and the whole room leaves the ground. The FAA is notified. The FAA requests "Panama."'],
-      ['Shake It Off', 91, 'A rival band tries to steal the horn. Unicorn, unbothered, simply shakes it off. The rivals end up as roadies.'],
-      ['Upstream', 90, 'A soul night so smooth the Mississippi briefly flows backward to get closer to the stage.'],
-      ['Uptown Funk', 92, 'Ben discovers a bass note so low it can only be felt by the floor. The floor files for a union.'],
+      ['Shake It Off', 91, 'A rival band from Fargo tries to steal the horn. Unicorn, unbothered, simply shakes it off. The rivals end up as roadies and apologize so politely that everyone apologizes back for forty minutes. Uff da.'],
+      ['Headwaters', 90, 'The band hikes to Lake Itasca, where the Mississippi begins, to ask the river where the horn came from. A soul set so smooth the river briefly flows backward to get closer to the stage. Hikers step across the headwaters in time.'],
+      ['Uptown Funk', 92, 'On a lakeside patio at Bde Maka Ska, Ben discovers a bass note so low it can only be felt by the lake. The walleye begin to dance. The DNR issues a very confused fishing advisory.'],
       ['Prince of Minneapolis', 97, 'A purple fog rolls in off the river. Something in the city approves. The band plays the best show of its life and never speaks of it again.'],
       ['Bat Mitzvah at Midnight', 93, 'The hora reaches escape velocity. Tim plays the fastest silent beat ever recorded.'],
       ['The Silent Drum Solo', 98, 'Tim finally performs the solo that the whole series has been building to. No one hears a thing. Everyone cries. Season finale.'],
     ]],
     ['2022-09-02', [
-      ['Lasers', 94, 'The band upgrades to colored laser beams. The horn becomes jealous. A light show for the ages begins.'],
+      ['Northern Lights', 94, 'The band upgrades to colored laser beams for a show in the Boundary Waters. The horn becomes jealous and summons the actual aurora. The sky and the lasers battle across the lakes until a mosquito the size of a canoe settles it.'],
       ['The Promo Reel', 92, 'A camera crew follows Unicorn for one week to make the perfect promo video. The footage is so good it gives itself a standing ovation.'],
-      ['Grand Casino', 93, 'Double booked with a magician, the band agrees to share the stage. By the second set, the magician is on tambourine.'],
+      ['Babe the Blue Ox', 93, 'In Bemidji, the giant statues of Paul Bunyan and Babe the Blue Ox wake up for exactly one song. Paul requests "Jump." Babe stamps out the beat and creates three new lakes. Minnesota officially has 10,003.'],
       ['Every Key at Once', 95, 'Eric attempts to play all 88 keys at the same time. Physics, out of respect, makes an exception.'],
       ['Adventure of a Lifetime (Reprise)', 96, 'The original wedding couple invites the band back for their anniversary. The dancing cake also returns, older and wiser.'],
       ['Encore', 99, 'The horn reveals the truth about where it came from. Six friends make a choice. The lights go down, the crowd sings the last chorus, and somewhere a silent drum keeps time. Series high.'],
@@ -1758,7 +1758,7 @@ const EGG = (function(){
   const pic = n => IMG + 'gallery/g' + String(n).padStart(2, '0') + '.jpg';
   const addWeeks = (d, w) => { const t = new Date(d + 'T12:00:00'); t.setDate(t.getDate() + 7 * w); return t.toISOString().slice(0, 10); };
   const show = {id: ID, n: 'Unicorn – The Band', q: 'Unicorn The Band', y: '2019', e: '', g: ['Music', 'Comedy', 'Adventure'], t: 'Scripted', l: 'English', st: 'Running', net: 'Minneapolis Public Access (allegedly)', c: 'US', r: 9.4, w: 60, rt: 45, egg: true,
-    sum: 'Six musicians from Minneapolis pull a glowing, perfectly tuned unicorn horn out of the Mississippi and become the most unstoppable cover band in the Upper Midwest. No amps. Silent drums. Seventy bands in a single set. Every wedding, casino and state fair from here to Iowa is about to get weird.',
+    sum: 'Six musicians from Minneapolis pull a glowing, perfectly tuned unicorn horn out of the Mississippi below Stone Arch Bridge and become the most unstoppable cover band in Minnesota. No amps. Silent drums. Seventy bands in a single set. Every wedding, lake cabin, casino and church basement from Duluth to the State Fair is about to get weird. You betcha.',
     s: SEASONS.map(([start, eps], i) => ({n: i + 1, e: eps.map(([t, r], k) => [k + 1, r, t, addWeeks(start, k)])}))};
   let gi = 0;
   const eps = {}; SEASONS.forEach(([start, list], i) => list.forEach(([t, r, sum], k) => { gi++; eps[(i + 1) + '-' + (k + 1)] = {id: 0, img: pic(gi), thumb: pic(gi), sum, rt: 45, at: '21:00', d: addWeeks(start, k), n: t}; }));
@@ -1767,7 +1767,7 @@ const EGG = (function(){
     story: [
       'Season one opens on a foggy night on the Mississippi, when Henry, Rick, Tim, Ben, Chris and Eric each, separately, reel in the same glowing horn. It turns out to be the lost tuning fork of the original unicorn, and it chooses all six of them. Their first gig is that same morning. Nobody remembers booking it.',
       'The horn gives the band its signature "silent stage": no amplifiers, no live drum noise, every note delivered straight to the audience. It also makes them dangerously versatile. Over four seasons they cover seventy bands, from Van Halen to Taylor Swift, and play weddings, bat mitzvahs, quinceañeras, corporate retreats, casinos and the Minnesota State Fair, often at the same time.',
-      'Season two takes them on the road across Minnesota, Wisconsin and Iowa, where the horn insists on navigating. Season three is the "Seventy Bands" arc, culminating in Tim\'s legendary silent drum solo. Season four adds lasers, a promo reel that applauds itself, and the horn\'s growing jealousy of both.'],
+      'Season two takes them on the road across all 10,000 lakes, from the State Fair to the Ice Palace, where the horn insists on navigating and every stop ends with a casserole. Season three is the "Seventy Bands" arc, culminating in Tim\'s legendary silent drum solo. Season four adds the northern lights, a waking Paul Bunyan, a promo reel that applauds itself, and the horn\'s growing jealousy of both.'],
     ending: ['In "Encore," the horn reveals it was never lost: it was looking for a band good enough to keep it. The six friends could hand it back to the river and become an ordinary band, or keep it and play forever. They choose a third option. They play one last song so good that the horn decides it no longer needs to be magical, because the band already is. The final shot is a crowded dance floor, the lights coming up, and Tim\'s silent kick drum still keeping time.'],
     about: ['Underneath the chaos, the show is about friendship and the joy of playing music together for people who just want to dance. Every episode ends with the crowd singing the last chorus, and that is the whole point.'],
     reception: ['The series holds one of the highest episode averages on Season Grid, with every episode above 8.5 and the finale near a perfect 10. Viewers praise Henry\'s range, Eric\'s 88-key chord and the "unbelievably tight" rhythm section. The most common complaint is that each episode is "only 45 minutes, and a wedding set is four hours."',
