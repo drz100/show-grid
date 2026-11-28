@@ -368,7 +368,7 @@ table.heat td button.imdb::after{content:"";position:absolute;top:3px;right:3px;
 
 <script>(function(){
 'use strict';
-const APP_VERSION = '8', APP_NOTE = 'missing episode ratings, Nov 28';
+const APP_VERSION = '9', APP_NOTE = 'search finds every show, Nov 28';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -568,16 +568,27 @@ function buildFilterOptions(){
   ['q','genre','sub','type','status','min','sort'].forEach(k => { const el = $('#f-'+k); if (el) el.value = S.f[k] || (k==='min'?'0':k==='sort'?'rating':''); });
 }
 let PRED = null;
+// Filters other than the name search, as readable labels (for the "filters on" note).
+function activeFilters(){
+  const f = S.f, out = [];
+  if (f.genre) out.push(f.genre); if (f.sub) out.push(f.sub); if (f.type) out.push(f.type);
+  if (f.status) out.push(f.status); if (+f.min) out.push(f.min + '+');
+  return out;
+}
 function filtered(){
   const f = S.f, q = norm(f.q), min = +f.min || 0;
   if (f.sort === 'critics') PRED = predictions().pred;
+  // A name search looks through every show, so a leftover genre or rating filter can't hide it.
+  if (q) { const list = S.shows.filter(s => s._key.includes(q) || norm(s.net).includes(q)); return sortList(list, f); }
   let list = S.shows.filter(s =>
-    (!q || s._key.includes(q) || norm(s.net).includes(q)) &&
     (!f.genre || s._broad.includes(f.genre) || (s.g||[]).includes(f.genre)) &&
     (!f.sub || s._sub.includes(f.sub)) &&
     (!f.type || s.t === f.type) &&
     (!f.status || s.st === f.status) &&
     (!min || (s._score||0) >= min));
+  return sortList(list, f);
+}
+function sortList(list, f){
   const by = {
     rating: s => s._score, epavg: s => s._epavg, peak: s => s._peak,
     steady: s => s._sd==null || s._nr < 6 ? null : -s._sd,
@@ -600,6 +611,9 @@ function renderList(){
   const list = filtered();
   const f = S.f;
   let label = list.length + ' show' + (list.length===1?'':'s');
+  const af = activeFilters();
+  if (af.length) label += norm(f.q) ? ' · searching all shows' : ' · filtered by ' + af.join(', ');
+  $('#f-reset').classList.toggle('primary', af.length > 0 && !norm(f.q));
   if (f.sort==='critics'){ const k = list.filter(s => PRED && PRED[s.id] && !S.my[s.id]).length; label += k ? ' · '+k+' with critic picks' : ' · rate shows to get critic picks'; }
   $('#count').textContent = label;
   const shown = list.slice(0, S.limit);
@@ -613,7 +627,7 @@ function renderList(){
     return '<button class="card" role="option" data-id="'+s.id+'" aria-selected="'+(S.current===s.id)+'">'+badge(v)+
       '<div style="min-width:0"><div class="t">'+esc(s.n)+'</div><div class="m">'+esc([years(s), s.net, (s.g||[]).slice(0,3).join(', ')].filter(Boolean).join(' · '))+esc(mine+extra)+'</div>'+strip(s)+'</div></button>';
   }).join('') + (list.length > S.limit ? '<button class="btn more" id="more">Show more ('+(list.length-S.limit)+' left)</button>' : '') +
-    (list.length ? '' : '<div class="empty">No shows match these filters.</div>');
+    (list.length ? '' : '<div class="empty">'+(norm(f.q) ? 'No show called “'+esc(f.q)+'” on this device yet. You can add it from the Data tab when online.' : 'No shows match these filters. Tap Reset to clear them.')+'</div>');
 }
 
 /* ---------- detail ---------- */
@@ -1318,7 +1332,11 @@ async function boot(){
     const ids = new Set(base.shows.map(s=>s.id));
     shows = base.shows.concat((shows||[]).filter(s => !ids.has(s.id)));
     META = {fetched: base.fetched};
-  } else META = meta || {};
+  } else {
+    META = meta || {};
+    // Even when this device's copy is newer, pick up any bundled show it doesn't have.
+    if (base && shows){ const have = new Set(shows.map(s => s.id)); const add = base.shows.filter(s => !have.has(s.id)); if (add.length) shows = shows.concat(add); }
+  }
   if (!shows){ $('#list').innerHTML = '<div class="empty">Couldn\'t load the show data. Open the app once while online.</div>'; return; }
   await FILL.load();
   S.shows = shows.map(enrich); index();
