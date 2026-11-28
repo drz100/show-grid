@@ -1,5 +1,5 @@
 // Season Grid offline cache. Bump VERSION when files change.
-const VERSION = 'sg-v16';
+const VERSION = 'sg-v18';
 const IMG = 'sg-img'; // episode pictures; kept across app updates
 const FILES = ['./', 'index.html', 'data.json', 'cast.json', 'emmy.json', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
@@ -8,7 +8,7 @@ self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET') return;
   // Episode pictures from TVmaze: cache first, so anything viewed or saved shows up offline.
-  if (url.hostname === 'static.tvmaze.com') {
+  if (url.hostname === 'static.tvmaze.com' || url.hostname === 'image.tmdb.org') {
     e.respondWith(caches.open(IMG).then(c => c.match(e.request.url).then(hit => hit || fetch(e.request.url, {mode: 'no-cors'}).then(r => { c.put(e.request.url, r.clone()); return r; }))));
     return;
   }
