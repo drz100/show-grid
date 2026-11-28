@@ -4,6 +4,7 @@
     <span class="net" id="net">Online</span>
     <nav class="tabs" aria-label="Sections">
       <button data-tab="browse" aria-current="true">Browse</button>
+      <button data-tab="shows">Shows</button>
       <button data-tab="critics">Critics</button>
       <button data-tab="mine">My ratings</button>
       <button data-tab="emmys">Emmys</button>
@@ -43,6 +44,14 @@
           <div class="list" id="list" role="listbox" aria-label="Shows"></div>
         </div>
         <div class="detailcol" id="detailcol"></div>
+      </div>
+    </section>
+
+    <section class="view" id="v-shows" hidden>
+      <div class="panel">
+        <div class="sectionh" style="margin-top:0"><h3>All shows</h3>
+          <div class="seg" id="ix-mode" role="group" aria-label="List shows"><button data-mode="cat">By category</button><button data-mode="az">A to Z</button></div></div>
+        <div id="index-out"></div>
       </div>
     </section>
 

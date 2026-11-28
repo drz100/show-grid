@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const APP_VERSION = '13', APP_NOTE = 'show title cards, Nov 28';
+const APP_VERSION = '14', APP_NOTE = 'Shows tab by category and A to Z, Nov 28';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -338,6 +338,28 @@ const TITLE = (function(){
   }
   return {html, fill};
 })();
+/* ---------- Shows tab: every show by category, or A to Z ---------- */
+function sortKey(n){ return n.replace(/^(the|a|an) /i, '').toLowerCase(); }
+function idxLink(s){ const c = color(s._score); return '<button class="ix" data-open="'+s.id+'"><i style="background:'+c[0]+'"></i>'+esc(s.n)+'</button>'; }
+function renderIndex(){
+  const el = $('#index-out'); if (!el) return;
+  const mode = S.ixMode || 'cat';
+  $$('#ix-mode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === mode));
+  const byName = (a, b) => sortKey(a.n).localeCompare(sortKey(b.n));
+  let groups = [];
+  if (mode === 'az'){
+    const m = {}; S.shows.forEach(s => { let k = sortKey(s.n)[0] || '#'; k = /[a-z]/.test(k) ? k.toUpperCase() : '#'; (m[k] = m[k] || []).push(s); });
+    groups = Object.keys(m).sort((a, b) => a === '#' ? -1 : b === '#' ? 1 : a.localeCompare(b)).map(k => [k, m[k]]);
+  } else {
+    const m = {}; const add = (k, s) => { if (k) (m[k] = m[k] || []).push(s); };
+    S.shows.forEach(s => { (s.g || []).forEach(g => add(g, s)); if (s.t && s.t !== 'Scripted') add(s.t, s); if (s._sub.includes('Dramedy')) add('Dramedy', s); });
+    groups = Object.keys(m).sort().map(k => [k, m[k]]);
+  }
+  groups.forEach(g => g[1].sort(byName));
+  const anchor = k => 'ix-' + k.replace(/[^a-z0-9]/gi, '');
+  el.innerHTML = '<nav class="ix-jump" aria-label="Jump to">'+groups.map(([k, l]) => '<a href="#'+anchor(k)+'" data-jump="'+anchor(k)+'">'+esc(k)+(mode==='cat'?' <small>'+l.length+'</small>':'')+'</a>').join('')+'</nav>'+
+    groups.map(([k, l]) => '<section class="ix-g" id="'+anchor(k)+'"><h3>'+esc(k)+' <small>'+l.length+' show'+(l.length===1?'':'s')+'</small></h3><div class="ix-list">'+l.map(idxLink).join('')+'</div></section>').join('');
+}
 /* ---------- home screen (no show open) ---------- */
 let TRY = null;
 function pickTry(){
@@ -1068,6 +1090,9 @@ function wire(){
   $('#sync-now').addEventListener('click', () => Sync.run(true));
   $('#sync-off').addEventListener('click', () => Sync.disconnect());
   window.addEventListener('online', net); window.addEventListener('offline', net); net();
+  $('#ix-mode').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b){ S.ixMode = b.dataset.mode; LS.set('ixMode', S.ixMode); renderIndex(); window.scrollTo(0, 0); } });
+  $('#v-shows').addEventListener('click', e => { const a = e.target.closest('[data-jump]'); if (a){ e.preventDefault(); const t = document.getElementById(a.dataset.jump); if (t) window.scrollTo({top: t.getBoundingClientRect().top + window.scrollY - $('header.top').offsetHeight - 8}); } });
+  S.ixMode = LS.get('ixMode', 'cat');
   ['em-year','em-group','em-won'].forEach(id => $('#'+id).addEventListener('change', () => { S.emLimit = 0; EMMY.renderTab(); }));
   $('#em-q').addEventListener('input', () => { S.emLimit = 0; EMMY.renderTab(); });
   $('#v-emmys').addEventListener('click', e => {
@@ -1081,7 +1106,8 @@ function wire(){
 }
 function setTab(t){
   S.tab = t; window.scrollTo(0, 0); $$('nav.tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.tab===t));
-  ['browse','critics','mine','emmys','data'].forEach(v => { $('#v-'+v).hidden = v !== t; });
+  ['browse','shows','critics','mine','emmys','data'].forEach(v => { $('#v-'+v).hidden = v !== t; });
+  if (t==='shows') renderIndex();
   if (t==='emmys') EMMY.renderTab();
   if (t==='critics') renderCritics(); if (t==='mine') renderMine(); if (t==='data') renderData(); if (t==='browse') renderList();
 }
