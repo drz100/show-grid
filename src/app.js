@@ -2,8 +2,8 @@
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '47', APP_NOTE = 'Like This matches on the feel of a show, with title pictures, clearer Best and Low episode tags, centered tips you can turn off, and Watched badges in the list, Nov 28';
-const APP_LABEL = '3.5';
+const APP_VERSION = '48', APP_NOTE = 'A Home view with How It Works, Find an Episode, tappable show names on the intro, and a rating range slider, Nov 28';
+const APP_LABEL = '3.6';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -211,7 +211,7 @@ function buildFilterOptions(){
   fillSelect($('#f-genre'), 'Any genre', Array.from(b).sort());
   fillSelect($('#f-sub'), 'Any sub-genre', Array.from(sub).sort());
   fillSelect($('#f-type'), 'Any category', Array.from(t).sort());
-  ['q','genre','sub','type','status','emmy','binge','hidew','min','sort'].forEach(k => { const el = $('#f-'+k); if (el) el.value = S.f[k] || (k==='min'?'0':k==='sort'?'rating':''); });
+  ['q','genre','sub','type','status','emmy','binge','hidew','min','max','sort'].forEach(k => { const el = $('#f-'+k); if (el) el.value = S.f[k] || (k==='min'?'0':k==='max'?'10':k==='sort'?'rating':''); }); rangeShow();
   if (!Array.isArray(S.f.tags)) S.f.tags = []; if ($('#f-tags-sel')) renderTagFilter();
 }
 let PRED = null;
@@ -219,11 +219,17 @@ let PRED = null;
 function activeFilters(){
   const f = S.f, out = [];
   if (f.genre) out.push(f.genre); if (f.sub) out.push(f.sub); if (f.type) out.push(f.type);
-  if (f.status) out.push(f.status); if (f.emmy) out.push(f.emmy === 'won' ? 'Emmy winners' : 'Emmy nominated'); if (f.binge) out.push('Binge-worthy'); if (f.hidew) out.push('hiding watched'); if (+f.min) out.push(f.min + '+'); (f.tags || []).forEach(t => out.push(t));
+  if (f.status) out.push(f.status); if (f.emmy) out.push(f.emmy === 'won' ? 'Emmy winners' : 'Emmy nominated'); if (f.binge) out.push('Binge-worthy'); if (f.hidew) out.push('hiding watched'); if (+f.min || (f.max !== undefined && f.max !== '' && +f.max < 10)) out.push(rangeLabel()); (f.tags || []).forEach(t => out.push(t));
   return out;
 }
+function rangeLabel(){ const lo = +S.f.min || 0, hi = S.f.max === undefined || S.f.max === '' ? 10 : +S.f.max;
+  return lo <= 0 && hi >= 10 ? 'Any' : lo === hi ? 'Exactly ' + lo.toFixed(1) : hi >= 10 ? lo.toFixed(1) + ' and up' : lo <= 0 ? 'Up to ' + hi.toFixed(1) : lo.toFixed(1) + ' to ' + hi.toFixed(1); }
+function rangeShow(){ const l = $('#f-rng-l'), fill = $('#f-rng-fill'); if (!l) return; l.textContent = rangeLabel();
+  const lo = +$('#f-min').value, hi = +$('#f-max').value; fill.style.left = 'calc(' + (lo * 10) + '% + ' + (14 - lo * 2.8) + 'px)'; fill.style.right = 'calc(' + (100 - hi * 10) + '% + ' + (14 - (10 - hi) * 2.8) + 'px)';
+  // When both handles sit at the top, the low handle must stay grabbable.
+  $('#f-min').style.zIndex = lo >= 9.5 ? 3 : ''; }
 function filtered(){
-  const f = S.f, q = norm(f.q), min = +f.min || 0;
+  const f = S.f, q = norm(f.q), min = +f.min || 0, max = f.max === undefined || f.max === '' ? 10 : +f.max;
   if (f.sort === 'critics') PRED = predictions().pred;
   // A name search looks through every show, so a leftover genre or rating filter can't hide it.
   if (q) { const list = S.shows.filter(s => s._key.includes(q) || norm(s.net).includes(q)); return sortList(list, f); }
@@ -236,7 +242,7 @@ function filtered(){
     (!f.hidew || WL.get(s.id) !== 'watched') &&
     (!(f.tags && f.tags.length) || f.tags.every(t => TAGS.of(s).has(t))) &&
     (!f.emmy || (f.emmy === 'won' ? EMMY.sum(s.id).w > 0 : EMMY.sum(s.id).n > 0)) &&
-    (!min || (s._score||0) >= min));
+    (!min || (s._score||0) >= min) && (max >= 10 || (s._score && s._score <= max + 0.049)));
   return sortList(list, f);
 }
 function sortList(list, f){
@@ -273,7 +279,8 @@ function renderList(){
   if (f.sort==='critics'){ const k = list.filter(s => PRED && PRED[s.id] && !S.my[s.id]).length; label += k ? ' · '+k+' with critic picks' : ' · rate shows to get critic picks'; }
   $('#count').textContent = label;
   const shown = list.slice(0, S.limit);
-  const hm = $('#home-m'); if (hm) hm.innerHTML = (!norm(f.q) && !activeFilters().length) ? '<div class="sectionh"><h3>Try one</h3><button class="btn small" id="shuffle">Shuffle</button></div>'+tilesHTML() : '';
+  const hm = $('#home-m'); if (hm) hm.innerHTML = (!norm(f.q) && !activeFilters().length) ? '<div class="sectionh"><h3>Popular Picks</h3><button class="btn small" id="shuffle">Shuffle</button></div>'+tilesHTML()+'<button type="button" class="how-link" data-how>❓ Season Grid: How It Works</button>' : '';
+  if (hm && hm.innerHTML) LIKE.pics();
   $('#list').innerHTML = shown.map(s => {
     let v = s._score, extra = '';
     if (f.sort==='epavg') v = s._epavg; else if (f.sort==='peak') v = s._peak;
@@ -311,14 +318,14 @@ function heatGrid(s){
     const k = [e[1] === X.hi ? 'best' : e[1] === X.lo ? 'worst' : '', e[4] ? 'imdb' : ''].filter(Boolean).join(' ');
     const tag = e[1] === X.hi ? ', highest rated episode' : e[1] === X.lo ? ', lowest rated episode' : '';
     return '<td><button'+(k?' class="'+k+'"':'')+' data-s="'+se.n+'" data-e="'+e[0]+'" style="background:'+c[0]+';color:'+c[1]+'" aria-label="'+lab+', rated '+fmt(r)+(e[4]?' on IMDb':'')+tag+'">'+fmt(r)+'</button></td>'; };
-  const avgCell = se => { const a = seasonAvg(se), c = color(a); return '<td><button data-avg="'+se.n+'" style="background:'+c[0]+';color:'+c[1]+'">'+fmt(a)+'</button></td>'; };
+  const avgCell = se => { const a = seasonAvg(se), c = color(a); return '<td class="avg-c"><button data-avg="'+se.n+'" style="background:'+c[0]+';color:'+c[1]+'">'+fmt(a)+'</button></td>'; };
   let h = '<table class="heat">';
   if (S.gridMode === 'cols'){
     h += '<tr><th></th>'+seasons.map(se=>'<th>S'+se.n+'</th>').join('')+'</tr>';
     for (let i=0;i<maxE;i++) h += '<tr><th>E'+(i+1)+'</th>'+seasons.map(se=>cell(se, se.e[i])).join('')+'</tr>';
     h += '<tr class="avg"><th>Avg</th>'+seasons.map(avgCell).join('')+'</tr>';
   } else {
-    h += '<tr><th></th>'+Array.from({length:maxE},(_,i)=>'<th>E'+(i+1)+'</th>').join('')+'<th>Avg</th></tr>';
+    h += '<tr><th></th>'+Array.from({length:maxE},(_,i)=>'<th>E'+(i+1)+'</th>').join('')+'<th class="avg-c">Avg</th></tr>';
     seasons.forEach(se => { h += '<tr><th>S'+se.n+'</th>'; for (let i=0;i<maxE;i++) h += cell(se, se.e[i]); h += avgCell(se)+'</tr>'; });
   }
   return h + '</table>';
@@ -335,40 +342,55 @@ function extremesBox(s){
    The picture URL is kept in IndexedDB and the picture itself by the service worker, so it works offline once seen. */
 const TITLE = (function(){
   const mem = {};
+  // The widest, sharpest picture of the show: a TVmaze background at least 1280 wide, else a TMDB backdrop
+  // (1280 wide), else the biggest TVmaze background, else the poster (shown whole inside the same frame).
+  const wide = i => (i.resolutions.original && i.resolutions.original.width) || 0;
   function pick(list){
-    const by = t => list.filter(i => i.type === t && i.resolutions).sort((a, b) => (b.main ? 1 : 0) - (a.main ? 1 : 0));
-    for (const t of ['background', 'poster', 'banner']){ const i = by(t)[0]; if (i){ const r = i.resolutions; return {u: (r.medium || r.original).url, big: r.original && r.original.url, t}; } }
-    return null;
+    const bg = list.filter(i => i.type === 'background' && i.resolutions && i.resolutions.original).sort((a, b) => wide(b) - wide(a) || (b.main ? 1 : 0) - (a.main ? 1 : 0));
+    const poster = list.filter(i => i.type === 'poster' && i.resolutions && i.resolutions.original).sort((a, b) => (b.main ? 1 : 0) - (a.main ? 1 : 0))[0];
+    return {bg: bg[0] ? {u: bg[0].resolutions.original.url, w: wide(bg[0]), t: 'background'} : null, poster: poster ? {u: poster.resolutions.original.url, w: wide(poster), t: 'poster'} : null};
+  }
+  async function tmdbBackdrop(s){
+    try{ const id = await WATCH.tmdbId(s); if (!id) return null;
+      const j = await WATCH.tmdb('/tv/' + id + '/images?include_image_language=en,null');
+      const b = (j.backdrops || []).filter(x => x.width >= 1280).sort((a, b) => (b.iso_639_1 === null) - (a.iso_639_1 === null) || b.vote_average - a.vote_average)[0];
+      return b ? {u: 'https://image.tmdb.org/t/p/w1280' + b.file_path, w: 1280, t: 'background'} : null; }catch(e){ return null; }
   }
   async function get(id){
     if (id in mem) return mem[id];
-    const k = 'ti:' + id; const v = await IDB.get(k); if (v !== undefined && v !== null){ mem[id] = v.u ? v : null; return mem[id]; }
+    const k = 'ti2:' + id; const v = await IDB.get(k); if (v !== undefined && v !== null){ mem[id] = v.u ? v : null; return mem[id]; }
     if (!navigator.onLine) return undefined;
-    try{ const list = await getJSON(TVMAZE + '/shows/' + id + '/images'); const p = pick(list || []); mem[id] = p; await IDB.set(k, p || {}); return p; }catch(e){ return undefined; }
+    try{
+      const list = await getJSON(TVMAZE + '/shows/' + id + '/images'); const p = pick(list || []);
+      let best = p.bg && p.bg.w >= 1280 ? p.bg : null;
+      if (!best && S.byId[id]) best = await tmdbBackdrop(S.byId[id]);
+      if (!best) best = p.bg || p.poster;
+      if (best) best.big = best.u;
+      mem[id] = best; await IDB.set(k, best || {}); return best;
+    }catch(e){ return undefined; }
   }
   function html(s){
     const hue = (s.id * 47) % 360;
     return '<div class="titlecard" id="titlecard" style="--h:'+hue+'"><div class="tc-pic"><div class="tc-art">'+miniGrid(s)+'</div></div>'+
       '<div class="tc-txt"><h2>'+esc(s.n)+'</h2><span>'+esc([years(s), s.net].filter(Boolean).join(' · '))+'</span></div></div>';
   }
+  // Every show picture sits in the same 16:9 frame. Wide pictures fill it; a poster shows whole over a blurred copy of itself.
+  function frame(el, p, cls){
+    const img = new Image(); img.alt = ''; img.className = cls + (p.t === 'poster' ? ' tall' : '');
+    img.onload = () => { if (!el.isConnected) return;
+      if (p.t === 'poster'){ const bl = new Image(); bl.alt = ''; bl.className = 'pic-blur'; bl.src = p.u; el.appendChild(bl); }
+      el.appendChild(img); el.classList.add('has-pic'); };
+    img.src = p.u; return img;
+  }
   async function fill(s){
     const p = await get(s.id); if (!p || S.current !== s.id) return;
     const el = $('#titlecard'); if (!el || el.classList.contains('has-img')) return;
-    // The frame takes the picture's own shape, so the whole picture shows (never cropped) with no empty space.
-    const src = p.t === 'poster' ? p.u : (p.big || p.u);
-    const img = new Image(); img.alt = ''; img.className = 'tc-img';
-    img.onload = () => { if (S.current !== s.id || !el.isConnected) return;
-      const pic = el.querySelector('.tc-pic');
-      const nw = img.naturalWidth, nh = img.naturalHeight;
-      if (nw && nh){ pic.style.aspectRatio = nw + ' / ' + nh;
-        // Very tall pictures (posters) are capped in height; the frame narrows to match instead of leaving gaps inside it.
-        const cap = Math.min(440, window.innerHeight * 0.62), w = pic.clientWidth || el.clientWidth;
-        if (w * nh / nw > cap){ const pw = Math.round(cap * nw / nh) + 'px'; pic.style.width = pw; el.style.width = pw; el.style.marginLeft = el.style.marginRight = 'auto'; } }
-      pic.appendChild(img); el.classList.add('has-img');
-      if (p.t === 'background'){ const seen = LS.get('tiSeen', []).filter(x => x[0] !== s.id); seen.unshift([s.id, src]); LS.set('tiSeen', seen.slice(0, 60)); } };
-    img.src = src;
+    const pic = el.querySelector('.tc-pic');
+    const img = frame(pic, p, 'tc-img'); const done = img.onload;
+    img.onload = () => { if (S.current !== s.id) return; done(); el.classList.add('has-img');
+      if (p.t === 'background'){ const seen = LS.get('tiSeen', []).filter(x => x[0] !== s.id); seen.unshift([s.id, p.u]); LS.set('tiSeen', seen.slice(0, 60)); } };
   }
-  return {html, fill, get};
+  return {html, fill, get, frame};
 })();
 /* ---------- Like this: offline recommendations ----------
    Similarity blends genres, summary keywords, shared cast, network, country, era, tone and rating level.
@@ -454,8 +476,7 @@ const LIKE = (function(){
   let picQ = [], picBusy = 0, picIO = null;
   function picNext(){
     while (picBusy < 3 && picQ.length){ const el = picQ.shift(); picBusy++;
-      TITLE.get(+el.dataset.tpic).then(p => { if (p && p.u && el.isConnected){ const img = new Image(); img.alt = ''; img.loading = 'lazy'; if (p.t === 'poster') img.className = 'tall';
-        img.onload = () => { el.classList.add('has-pic'); el.appendChild(img); }; img.src = p.t === 'poster' ? p.u : (p.big && p.t !== 'background' ? p.big : p.u); } })
+      TITLE.get(+el.dataset.tpic).then(p => { if (p && p.u && el.isConnected) TITLE.frame(el, p, 'tp-img'); })
         .catch(() => {}).then(() => { picBusy--; picNext(); }); } }
   function pics(){
     const els = $$('[data-tpic]:not([data-tq])'); if (!els.length) return;
@@ -464,7 +485,7 @@ const LIKE = (function(){
     els.forEach(el => { el.dataset.tq = '1'; if (picIO) picIO.observe(el.parentNode); else picQ.push(el); }); picNext();
   }
   function tile(r){ const s = r.s;
-    return '<button class="tile" data-open="'+s.id+'">'+pic(s)+'<b>'+WL.tag(s.id)+esc(s.n)+'</b><span>'+esc(years(s))+' · '+fmt(s._score)+'</span></button>'; }
+    return '<button class="tile" data-open="'+s.id+'">'+tileBody(s)+'</button>'; }
   function moreHTML(s){
     const recs = recommend([s.id], 6);
     return '<div class="sectionh"><h3>More like this</h3><button class="btn small" data-likefrom="'+s.id+'">See more</button></div>'+
@@ -714,23 +735,49 @@ function miniGrid(s){
   return '<div class="mini" style="grid-template-columns:repeat('+cols+',1fr)" aria-hidden="true">'+
     s.s.slice(0, 12).map(se => Array.from({length: cols}, (_, i) => { const e = se.e[i]; return '<i style="background:'+(e ? color(e[1]/10)[0] : 'transparent')+'"></i>'; }).join('')).join('')+'</div>';
 }
+// Inside every show tile: a small title card picture, the season grid with the series rating block beside it, then name and run dates.
+function tileBody(s){
+  const c = color(s._score);
+  return '<span class="tpic" data-tpic="'+s.id+'"></span><span class="tile-g">'+miniGrid(s)+
+    '<span class="badge tb" style="background:'+(s._score ? c[0] : 'var(--panel)')+';color:'+(s._score ? c[1] : 'var(--muted)')+'" aria-label="Series rating '+fmt(s._score)+'">'+fmt(s._score)+'</span></span>'+
+    '<b>'+WL.tag(s.id)+esc(s.n)+'</b><span>'+esc(years(s))+'</span>';
+}
+function tileHTML(s){ return '<button class="tile" data-tile="'+s.id+'">'+tileBody(s)+'</button>'; }
 function tilesHTML(){
   if (!TRY || TRY.some(id => !S.byId[id])) pickTry();
-  return '<div class="tiles">'+TRY.map(id => { const s = S.byId[id];
-    return '<button class="tile" data-tile="'+s.id+'">'+miniGrid(s)+'<b>'+WL.tag(s.id)+esc(s.n)+'</b><span>'+esc(years(s))+' · '+fmt(s._score)+'</span></button>'; }).join('')+'</div>';
+  return '<div class="tiles">'+TRY.map(id => tileHTML(S.byId[id])).join('')+'</div>';
+}
+const HOW = [
+  ['🟩', 'The color grid', 'Each row is a season and each block is one episode, colored from dark green (great) to red (rough), so you can see where a show peaks or falls off. The number at the end of a row is that season\'s average. A gold <b>BEST</b> tag marks the top episode and a purple <b>LOW</b> tag the lowest. Tap any block for the episode\'s story, picture and cast.'],
+  ['❤️', 'Ratings and quick reactions', 'On a show, tap <b>Loved It</b>, <b>Liked It</b> or <b>Didn\'t Like It</b> for a quick reaction, or give it a score from 1 to 10 on <b>Mine › My Ratings</b>. Every rating tunes your recommendations, and a score always replaces a quick reaction.'],
+  ['🔖', 'Your Watchlist', 'Tap <b>＋ Add to Watchlist</b> on any show. It goes under <b>Not Yet</b>, and you move it to <b>Watched</b> when you finish. Your top Not Yet show appears on the intro as Next to Watch, with where it streams. Turn on sync to keep your phone and iPad in step.'],
+  ['🎬', 'Critics who agree with you', 'Once you rate a few shows, <b>Mine › Critics</b> ranks critics by how often they agree with you (\u201cAgrees with you on 7 of 9\u201d) and suggests shows they loved. For now these are simulated example critics, each with a different taste, not real people.'],
+  ['🔎', 'Find an Episode', 'Remember a moment but not the episode? Go to <b>Discover › Find an Episode</b> and describe it, like \u201cPicard playing a flute\u201d. It searches the episode write-ups on Wikipedia, so it needs a connection and works best for well-known shows. Searches you have done before also work offline.'],
+  ['📺', 'TV shows only', 'Season Grid is just for TV: series, miniseries, animation and documentaries. There are no movies. Ratings come from TVmaze, and everything except Find an Episode and streaming info works offline.']
+];
+function howHTML(open){
+  return '<div class="how" id="how"><h3>Season Grid: How It Works</h3>' + HOW.map(([i, h, p], k) => '<details' + (open === k ? ' open' : '') + '><summary><span aria-hidden="true">' + i + '</span>' + h + '</summary><p>' + p + '</p></details>').join('') + '</div>';
+}
+function openHow(){
+  let w = $('#how-sheet'); if (w) w.remove();
+  w = document.createElement('div'); w.id = 'how-sheet'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', 'How Season Grid works');
+  w.innerHTML = '<div class="how-box"><button class="btn small how-x" type="button" aria-label="Close">✕ Close</button>' + howHTML(0) + '</div>';
+  document.body.appendChild(w);
+  const close = () => { w.remove(); document.removeEventListener('keydown', esc1); }; const esc1 = e => { if (e.key === 'Escape') close(); };
+  w.addEventListener('click', e => { if (e.target === w || e.target.closest('.how-x')) close(); }); document.addEventListener('keydown', esc1);
+  w.querySelector('.how-x').focus();
 }
 function homeHTML(){
+  const next = WL.list ? WL.list('next').slice(0, 4) : [];
   return '<div class="detail home">'+
-    '<h2>Season Grid</h2>'+
-    '<p class="summary">Look up a TV show and see every episode\'s rating at a glance. Each row is a season and each block is an episode, colored from great (dark green) to bad (red), so you can spot a show\'s best runs and where it lost its way. It all works offline.</p>'+
-    '<div class="sectionh"><h3>Try one</h3><button class="btn small" id="shuffle">Shuffle</button></div>'+
+    '<h2>Season Grid</h2><p class="tagline">TV Show Ratings &amp; Discovery</p>'+
+    '<p class="summary">Look up a TV series and see every episode\'s rating at a glance. Season Grid is just for TV shows, not movies. It all works offline.</p>'+
+    (next.length ? '<div class="sectionh"><h3>Watch This Next</h3></div><div class="tiles">'+next.map(tileHTML).join('')+'</div>' : '')+
+    '<div class="sectionh"><h3>Popular Picks</h3><button class="btn small" id="shuffle">Shuffle</button></div>'+
     tilesHTML()+
+    '<p class="home-tip">Search or scroll the list, then tap any TV show to open its card. Tap <b>Done</b> on a show, or <b>⌂ Home</b>, to come back here.</p>'+
+    howHTML()+
     '<p style="margin:14px 0 0"><button class="btn" data-share>Share Season Grid</button></p>'+
-    '<h3 style="margin-top:18px">How to read it</h3>'+
-    '<ul class="howto"><li>Each <b>row</b> is a season and each <b>block</b> is one episode, with its rating out of 10.</li>'+
-    '<li>A gold <b>BEST</b> tag marks the highest rated episode and a purple <b>LOW</b> tag the lowest.</li>'+
-    '<li>Tap a block for the episode\'s story, picture and cast. Tap a cast member to see their other shows.</li>'+
-    '<li>Use the list to search by name or filter by genre, category, Emmys and rating.</li></ul>'+
     legend()+
   '</div>';
 }
@@ -744,13 +791,13 @@ function closeShow(){ OVERVIEW.close(true); S.current = null; renderDetail(); re
 function renderDetail(){
   const col = $('#detailcol'), s = S.byId[S.current];
   $('#split').classList.toggle('detail-open', !!s);
-  if (!s){ col.innerHTML = homeHTML(); return; }
+  if (!s){ col.innerHTML = homeHTML(); LIKE.pics(); return; }
   const ex = S.extra[s.id] || {};
   const p = (S.f.sort==='critics' && PRED) ? PRED[s.id] : predictions().pred[s.id];
   const mine = S.myQ[s.id] ? 0 : (S.my[s.id] || 0);
   col.innerHTML = '<div class="detail">'+
     '<button class="btn small back" id="back">‹ Back to shows</button>'+
-    '<button class="close-x" id="close-show" aria-label="Close show">✕</button>'+
+    '<button class="close-x" id="close-show" aria-label="Done with this show">✕ Done</button>'+
     TITLE.html(s)+
     '<div id="wl-ctl">'+WL.control(s.id)+'</div>'+
     '<button class="btn ov-btn" id="ov-open"><span aria-hidden="true">📖</span> Series overview <small>story, ending &amp; everything about the show</small></button>'+TIPS.html('ov')+
@@ -781,6 +828,7 @@ function renderDetail(){
     '<div id="more-like">'+LIKE.moreHTML(s)+'</div>'+
     '<div class="sectionh"><h3>Where to watch</h3></div><div id="watch" class="watch"></div>'+
     '<div class="row" style="margin-top:10px"><button class="btn small" id="save-show">Save pictures for offline</button><span class="progress" id="save-prog" style="margin:0"></span></div>'+
+    '<button class="btn done-show" id="done-show">✓ Done With This Show</button>'+
   '</div>';
   EP.prefetchText(s.id);
   FILL.auto(s);
@@ -1004,7 +1052,7 @@ const CAST = (function(){
       await IDB.set(k, v); return v;
     }catch(e){ return null; }
   }
-  return {load, show: id => (data && data[id]) || [], person: pid => (byPerson && byPerson[pid]) || null, credits};
+  return {load, raw: () => data, show: id => (data && data[id]) || [], person: pid => (byPerson && byPerson[pid]) || null, credits};
 })();
 let SHEET = null;
 function allEps(s){ const out = []; s.s.forEach(se => se.e.forEach(e => out.push([se.n, e]))); return out; }
@@ -1023,9 +1071,8 @@ async function epDetail(sn, en){
 async function showPicFallback(cover){
   if (!cover || !SHEET) return; const id = SHEET.id, p = await TITLE.get(id);
   if (!p || !p.u || !SHEET || SHEET.id !== id || !cover.isConnected || !cover.classList.contains('noimg')) return;
-  const img = new Image(); img.alt = ''; img.className = 'show-pic' + (p.t === 'poster' ? ' tall' : '');
-  img.onload = () => { if (!cover.isConnected || !cover.classList.contains('noimg')) return; cover.classList.remove('noimg'); cover.classList.add('fallback'); cover.insertBefore(img, cover.firstChild); };
-  img.src = p.t === 'poster' ? p.u : (p.big || p.u);
+  cover.classList.add('fallback'); const img = TITLE.frame(cover, p, 'show-pic'); const done = img.onload;
+  img.onload = () => { if (!cover.isConnected || !cover.classList.contains('noimg')) return; cover.classList.remove('noimg'); done(); };
 }
 function renderSheet(map, loading){
   const el = $('#ep-sheet'), s = S.byId[SHEET.id], [sn, e] = SHEET.list[SHEET.idx];
@@ -1034,7 +1081,7 @@ function renderSheet(map, loading){
   const flag = e[1] && e[1] === X.hi ? '<span class="flag flag-best">★ Highest rated episode</span>' : e[1] && e[1] === X.lo ? '<span class="flag flag-worst">↓ Lowest rated episode</span>' : '';
   const se = s.s.find(x => x.n == sn), avg = se ? seasonAvg(se) : null;
   const vsAvg = r != null && avg != null ? (r - avg >= 0 ? '+' : '') + (r - avg).toFixed(1) + ' vs season ' + sn + ' average' : '';
-  const pic = d && d.img ? '<img src="'+esc(d.img)+'" alt="" onerror="const c=this.parentNode;c.classList.add(\'noimg\');this.remove();showPicFallback(c)">' : '';
+  const pic = d && d.img ? '<img src="'+esc(d.img)+'" alt="">' : '';
   const noPicText = loading ? 'Loading…' : !map ? (navigator.onLine ? 'No details available.' : 'Connect to the internet once to load this episode\'s picture and summary.') : 'No picture for this episode.';
   el.innerHTML = '<div class="sheet-back" data-close="1"></div>'+
     '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ep-title">'+
@@ -1062,6 +1109,10 @@ function renderSheet(map, loading){
   const shEl = el.querySelector('.sheet'); if (shEl) shEl.scrollTop = 0;
   if (!loading) fillCast(s, d);
   if (!pic && !loading){ const cv = el.querySelector('.cover'); if (cv && !el.querySelector('.sheet.person-mode')) showPicFallback(cv); }
+  const epImg = el.querySelector('.cover > img');
+  if (epImg){ const drop = () => { const c = epImg.parentNode; if (!c) return; c.classList.add('noimg'); epImg.remove(); showPicFallback(c); };
+    epImg.onerror = drop; const chk = () => { if (epImg.naturalWidth && epImg.naturalWidth < 720) drop(); };
+    if (epImg.complete) chk(); else epImg.addEventListener('load', chk); }
 }
 function personBtn(pid, name, ch){ return '<button class="person" data-person="'+pid+'"><b>'+esc(name)+'</b>'+(ch?'<span>as '+esc(ch)+'</span>':'')+'</button>'; }
 function castHTML(s, d, guests, pendingGuests){
@@ -1444,10 +1495,14 @@ async function fetchShow(id, q){
 async function saveShows(){ await IDB.set('shows', S.shows.map(s => { const o = {}; for (const k in s) if (k[0] !== '_') o[k] = s[k]; return o; })); await IDB.set('meta', META); }
 function offlineMsg(el){ el.textContent = 'You\'re offline. Connect to the internet to use this.'; }
 function wire(){
-  MENU.wire(); WL.wire();
+  MENU.wire(); WL.wire(); FIND.wire();
   const fl = () => { S.limit = 80; LS.set('filters', S.f); renderList(); };
-  ['q','genre','sub','type','status','emmy','binge','hidew','min','sort'].forEach(k => $('#f-'+k).addEventListener(k==='q'?'input':'change', e => { S.f[k] = e.target.value; fl(); }));
-  $('#f-reset').addEventListener('click', () => { S.f = {q:'',genre:'',sub:'',type:'',status:'',emmy:'',binge:'',hidew:'',min:'0',sort:'rating',tags:[]}; $('#f-tag').value = ''; buildFilterOptions(); fl(); });
+  ['q','genre','sub','type','status','emmy','binge','hidew','sort'].forEach(k => $('#f-'+k).addEventListener(k==='q'?'input':'change', e => { S.f[k] = e.target.value; fl(); }));
+  // Rating range: two handles on one track. The handles can't pass each other.
+  ['min', 'max'].forEach(k => $('#f-'+k).addEventListener('input', e => { let lo = +$('#f-min').value, hi = +$('#f-max').value;
+    if (lo > hi){ if (k === 'min') lo = hi; else hi = lo; $('#f-min').value = lo; $('#f-max').value = hi; }
+    S.f.min = String(lo); S.f.max = String(hi); rangeShow(); fl(); }));
+  $('#f-reset').addEventListener('click', () => { S.f = {q:'',genre:'',sub:'',type:'',status:'',emmy:'',binge:'',hidew:'',min:'0',max:'10',sort:'rating',tags:[]}; $('#f-tag').value = ''; buildFilterOptions(); fl(); });
   $('#f-tag').addEventListener('input', renderTagFilter); $('#f-tag').addEventListener('focus', renderTagFilter);
   $('#f-tag').addEventListener('blur', () => setTimeout(renderTagFilter, 200));
   $('#f-tag').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); const s = TAGS.suggest($('#f-tag').value, 1)[0]; if (s){ S.f.tags = (S.f.tags || []).concat([s[0]]); $('#f-tag').value = ''; renderTagFilter(); fl(); } } });
@@ -1463,7 +1518,7 @@ function wire(){
     const card = e.target.closest('.card'); if (card){ if (+card.dataset.id === S.current) closeShow(); else openShow(+card.dataset.id); return; }
     const tile = e.target.closest('[data-tile]'); if (tile){ openShow(+tile.dataset.tile); renderList(); return; }
     if (e.target.closest('#shuffle')){ pickTry(); renderList(); if (!S.current) renderDetail(); return; }
-    if (e.target.closest('#close-show')){ closeShow(); return; }
+    if (e.target.closest('#close-show') || e.target.closest('#done-show')){ closeShow(); return; }
     const tg = e.target.closest('[data-tag]'); if (tg){ showTag(tg.dataset.tag); return; }
     if (e.target.id === 'dd-open' && S.current){ DEEP.open(S.byId[S.current]); return; }
     if (e.target.id === 'dd-close'){ $('#deep').innerHTML = DEEP.closedHTML(); $('#deep').previousElementSibling.scrollIntoView({block: 'nearest'}); return; }
@@ -1645,6 +1700,7 @@ function wire(){
   const hdr = $('header.top'); const setHdr = () => document.documentElement.style.setProperty('--hdr', hdr.offsetHeight + 'px');
   setHdr(); if (window.ResizeObserver) new ResizeObserver(setHdr).observe(hdr); window.addEventListener('resize', setHdr);
   $('#start-here').addEventListener('click', goHome);
+  document.addEventListener('click', e => { if (e.target.closest('[data-how]')){ $$('.dd-m').forEach(m => { m.hidden = true; }); $$('.dd-b').forEach(b => b.setAttribute('aria-expanded', 'false')); openHow(); } });
   document.addEventListener('click', e => {
     const tp = e.target.closest('[data-tip]'); if (tp){ TIPS.done(tp.dataset.tip); return; }
     if (e.target.closest('[data-gk]')){ LS.set('gridKey', true); const g = $('#gk'); if (g) g.remove(); return; }
@@ -1705,7 +1761,8 @@ function wire(){
 function setTab(t){
   if (t === 'shows') t = 'browse';
   S.tab = t; window.scrollTo(0, 0); MENU.mark(t);
-  ['browse','wl','top','like','binge','critics','mine','emmys','data'].forEach(v => { $('#v-'+v).hidden = v !== t; });
+  ['browse','wl','top','like','find','binge','critics','mine','emmys','data'].forEach(v => { $('#v-'+v).hidden = v !== t; });
+  if (t==='find'){ const q = $('#fe-q'); if (q && !q.value && window.innerWidth >= 740) q.focus(); }
   if (t==='wl') WL.render();
   if (t==='browse' && S.current && S.byId[S.current]) WATCH.fill(S.byId[S.current]);
   if (t==='like') LIKE.renderTab(); if (t==='binge') BINGE.renderTab();
@@ -1717,7 +1774,10 @@ function openShow(id){
   if (!S.current) S.scrollY = window.scrollY;
   S.current = id; renderDetail();
   $$('.card').forEach(c => c.setAttribute('aria-selected', +c.dataset.id===id));
-  if (window.innerWidth < 740) window.scrollTo(0, 0); else { const d = $('#detailcol'); if (d) d.scrollTop = 0; }
+  if (window.innerWidth < 740) window.scrollTo(0, 0); else { const d = $('#detailcol'); if (d){ d.scrollTop = 0;
+    // Near the end of a long list the panel can't stay pinned and slides up under the header: scroll back until its top shows.
+    const h = $('header'), hb = h ? h.getBoundingClientRect().bottom : 0, top = d.getBoundingClientRect().top;
+    if (top < hb + 8) window.scrollBy(0, top - hb - 12); } }
   POP.check();
 }
 
@@ -1963,7 +2023,7 @@ document.addEventListener('click', e => { if (e.target.closest('[data-share]')){
 const INTRO_PICS = [["https://static.tvmaze.com/uploads/images/original_untouched/222/556458.jpg", 55, "Firefly"], ["https://static.tvmaze.com/uploads/images/original_untouched/254/635447.jpg", 62, "Band of Brothers"], ["https://static.tvmaze.com/uploads/images/original_untouched/404/1011869.jpg", 42, "Blue Planet II"], ["https://static.tvmaze.com/uploads/images/original_untouched/213/533549.jpg", 30, "Game of Thrones"], ["https://static.tvmaze.com/uploads/images/original_untouched/223/558110.jpg", 50, "Stargate SG-1"], ["https://static.tvmaze.com/uploads/images/original_untouched/223/558001.jpg", 62, "Gravity Falls"], ["https://static.tvmaze.com/uploads/images/original_untouched/223/558634.jpg", 70, "Planet Earth"], ["https://static.tvmaze.com/uploads/images/original_untouched/219/549382.jpg", 58, "Avatar: The Last Airbender"], ["https://static.tvmaze.com/uploads/images/original_untouched/405/1013249.jpg", 68, "Better Call Saul"], ["https://static.tvmaze.com/uploads/images/original_untouched/280/701367.jpg", 50, "The Mandalorian"], ["https://static.tvmaze.com/uploads/images/original_untouched/442/1107101.jpg", 45, "Arcane"], ["https://static.tvmaze.com/uploads/images/original_untouched/219/547904.jpg", 42, "Breaking Bad"], ["https://static.tvmaze.com/uploads/images/original_untouched/410/1025702.jpg", 55, "Stranger Things"], ["https://static.tvmaze.com/uploads/images/original_untouched/271/678653.jpg", 48, "The Office"], ["https://static.tvmaze.com/uploads/images/original_untouched/443/1108600.jpg", 62, "The Last of Us"], ["https://static.tvmaze.com/uploads/images/original_untouched/397/992687.jpg", 47, "Severance"], ["https://static.tvmaze.com/uploads/images/original_untouched/265/663172.jpg", 72, "Ted Lasso"], ["https://static.tvmaze.com/uploads/images/original_untouched/570/1425945.jpg", 74, "Twin Peaks"], ["https://static.tvmaze.com/uploads/images/original_untouched/522/1306902.jpg", 56, "Nathan for You"], ["https://static.tvmaze.com/uploads/images/original_untouched/241/603287.jpg", 38, "Detectorists"], ["https://static.tvmaze.com/uploads/images/original_untouched/219/547866.jpg", 50, "Dark"], ["https://static.tvmaze.com/uploads/images/original_untouched/72/180303.jpg", 55, "Halt and Catch Fire"], ["https://static.tvmaze.com/uploads/images/original_untouched/414/1037105.jpg", 48, "What We Do in the Shadows"]];
 const SPLASH = (function(){
   const el = () => $('#splash');
-  let gone = false, timer = null;
+  let gone = false, timer = null, relabel = () => {};
   async function pictures(){
     // Only pictures already saved on this device are used, so the intro never shows a blank or half-loaded picture.
     const all = INTRO_PICS.map(([u, x, n]) => [x, u, n]);
@@ -1988,8 +2048,15 @@ const SPLASH = (function(){
     const bg = s.querySelector('.sp-bg'), shown = [];
     // Show each picture only once it has fully loaded, so nothing ever appears half drawn.
     // The show's name sits in the top corner, clear of faces and the title, and crossfades with its picture.
-    const caps = [0, 1].map(() => { const c = document.createElement('div'); c.className = 'sp-cap'; c.setAttribute('aria-hidden', 'true'); s.appendChild(c); return c; }); let ci = 0;
-    const caption = n => { const a = caps[ci], b2 = caps[1 - ci]; b2.textContent = n || ''; a.classList.remove('on'); if (n) b2.classList.add('on'); ci = 1 - ci; };
+    // Tapping the name leaves the intro and opens that show's card.
+    const caps = [0, 1].map(() => { const c = document.createElement('button'); c.type = 'button'; c.className = 'sp-cap'; c.tabIndex = -1; s.appendChild(c);
+      c.addEventListener('click', e => { e.stopPropagation(); const sh = showNamed(c.dataset.n); if (!sh || !c.classList.contains('on')) return; done(); setTab('browse'); openShow(sh.id); }); return c; }); let ci = 0;
+    const label = (b2, n) => { const sh = showNamed(n); b2.dataset.n = n || '';
+      b2.innerHTML = n ? '<b>' + esc(sh ? sh.n : n) + '</b>' + (sh ? '<span>' + esc([years(sh), catOf(sh)].filter(Boolean).join(' · ')) + '</span>' : '') + '<i aria-hidden="true">›</i>' : '';
+      b2.setAttribute('aria-label', 'Open ' + (sh ? sh.n : n)); b2.tabIndex = 0; };
+    relabel = () => caps.forEach(c => { if (c.dataset.n) label(c, c.dataset.n); });
+    const caption = n => { const a = caps[ci], b2 = caps[1 - ci]; label(b2, n);
+      a.classList.remove('on'); a.tabIndex = -1; if (n) b2.classList.add('on'); ci = 1 - ci; };
     const add = im => { if (!im || gone) return; bg.appendChild(im); shown.push(im); if (shown.length === 1){ s.classList.add('has-pics'); requestAnimationFrame(() => requestAnimationFrame(() => { im.classList.add('top'); caption(im.dataset.n); })); } };
     add(await load(pics[0]));
     (async () => { for (const p of pics.slice(1)){ if (gone) return; add(await load(p)); } })();
@@ -2010,7 +2077,11 @@ const SPLASH = (function(){
     };
     timer = setTimeout(step, HOLD);
   }
-  function key(e){ if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape'){ e.preventDefault(); done(); } }
+  function key(e){ if (e.target && e.target.classList && e.target.classList.contains('sp-cap')) return; if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape'){ e.preventDefault(); done(); } }
+  const nm = t => (t || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  // The show's category for the intro label: Animation or Documentary, else a named kind like Crime Drama or Sitcom, else its main genre.
+  const catOf = s => (s.t && !/^(Scripted|Reality|Talk Show)$/.test(s.t) ? s.t : '') || (s._sub || []).find(x => / Drama$|Dramedy|Sitcom/.test(x)) || (s._broad || [])[0] || (s.g || [])[0] || '';
+  function showNamed(n){ if (!n || !S.shows) return null; const k = nm(n); const by = f => S.shows.filter(f).sort((a, b) => (b.w || 0) - (a.w || 0))[0]; return by(s => nm(s.n) === k) || by(s => nm(s.n).startsWith(k + ' ')) || null; }
   // The top show on your watchlist, with where it streams (from this device's saved copy, refreshed when online).
   async function upNext(){
     const s = el(), s0 = WL.top(); if (!s || gone || !s0) return;
@@ -2077,7 +2148,7 @@ const SPLASH = (function(){
       }
     }catch(e){}
   }
-  return {start, warm, upNext};
+  return {relabel: () => relabel(), start, warm, upNext};
 })();
 
 /* ---------- Setup links: share your TMDB and OMDb keys with people you choose ----------
@@ -2192,7 +2263,7 @@ const FAV = (function(){
     if (!active()){ el.innerHTML = ''; return; }
     if (!$('#fav-q')){
       el.innerHTML = '<div class="fav"><h3>New here? Pick 3 shows you love</h3><p class="fav-p">We\'ll use them to find shows like them and critics who share your taste.</p>' +
-        '<input type="search" id="fav-q" placeholder="Search for a show you love" autocomplete="off" aria-label="Search for a show you love"><div class="fav-list" id="fav-list"></div><div class="fav-bar" id="fav-bar"></div></div>';
+        '<input type="search" id="fav-q" placeholder="Search TV shows you love" autocomplete="off" aria-label="Search for a show you love"><div class="fav-list" id="fav-list"></div><div class="fav-bar" id="fav-bar"></div></div>';
     }
     update();
   }
@@ -2256,6 +2327,107 @@ const SCORES = (function(){
   return {auto};
 })();
 
+/* ---------- Find an Episode: search full episode plots from a half-remembered moment ----------
+   Uses Wikipedia's search across its episode articles (full plot write-ups, so small details like "a flute" are there),
+   then matches each article to the show, season and episode in Season Grid. Needs a connection; results are kept on
+   this device, so a search you have done before also works offline. */
+const FIND = (function(){
+  const API = 'https://en.wikipedia.org/w/api.php?format=json&origin=*&formatversion=2&';
+  const TPL = ' hastemplate:"Infobox television episode|Infobox Simpsons episode|Infobox Doctor Who episode"';
+  const QSTOP = new Set('a an the and or but of to in on at for with by from as is are was were be his her their its this that who what when where he she they him them it i you we my your so then there do does did not all some just very can get gets got has have had episode show season scene part one guy girl man woman thing remember something someone time way where while about into out up says say said goes go'.split(' '));
+  const norm = t => (t || '').toLowerCase().replace(/\(.*?\)/g, '').replace(/&/g, 'and').replace(/[^a-z0-9]+/g, ' ').replace(/^the /, '').trim();
+  let byName = null;
+  function names(){
+    if (byName) return byName; byName = new Map();
+    S.shows.forEach(s => [s.n, s.q].forEach(n => { const k = norm(n); if (!k) return; const a = byName.get(k) || []; if (!a.includes(s)) a.push(s); byName.set(k, a); }));
+    return byName;
+  }
+  const clean = t => (t || '').replace(/<ref[\s\S]*?(<\/ref>|\/>)/g, '').replace(/\{\{[^{}]*\}\}/g, '').replace(/\[\[(?:[^|\]]*\|)?([^\]]*)\]\]/g, '$1').replace(/'{2,}/g, '').replace(/<[^>]+>/g, '').trim();
+  const param = (txt, k) => { const m = new RegExp('\\|\\s*' + k + '\\s*=\\s*([^\\n]*)').exec(txt); return m ? m[1] : ''; };
+  // Which show, season and episode an article is about, from its infobox.
+  function place(title, txt){
+    const seriesRaw = param(txt, 'series') || (/\{\{\s*Infobox Simpsons episode/i.test(txt) ? 'The Simpsons' : /\{\{\s*Infobox Doctor Who episode/i.test(txt) ? 'Doctor Who' : ''), link = (/\[\[([^|\]]+)/.exec(seriesRaw) || [])[1] || '';
+    const year = +((/\b(19|20)\d\d\b/.exec(param(txt, 'airdate') || param(txt, 'released') || param(txt, 'date') || '') || [])[0] || 0);
+    let cands = names().get(norm(clean(seriesRaw))) || names().get(norm(link)) || [];
+    if (cands.length > 1){
+      const hint = (/\(([^)]*)\)/.exec(link) || [])[1] || '';
+      const pick = cands.filter(s => { const y0 = +s.y || 0, y1 = +s.e || 2100; return (!year || (year >= y0 && year <= y1)) && (!/american|u\.s\./i.test(hint) || s.c === 'US') && (!/british|uk/i.test(hint) || s.c === 'GB'); });
+      if (pick.length) cands = pick.concat(cands.filter(s => !pick.includes(s)));
+    }
+    if (!cands.length) return null;
+    const sn = +(param(txt, 'season').match(/\d+/) || [0])[0], en = +(param(txt, 'episode').match(/\d+/) || [0])[0];
+    const want = norm(title);
+    // Prefer the episode whose title matches; season and episode numbers from the article are the fallback.
+    for (const s of cands){ let hit = null; s.s.forEach(se => se.e.forEach(e => { if (!hit && norm(e[2]) === want) hit = [se.n, e[0], e[2]]; })); if (hit) return {s, sn: hit[0], en: hit[1], t: hit[2]}; }
+    const s = cands[0];
+    if (sn && en){ const se = s.s.find(x => x.n === sn); const e = se && se.e.find(x => x[0] === en); if (e) return {s, sn, en, t: e[2]}; }
+    return null;
+  }
+  const stem = w => w.replace(/'s$/, '').slice(0, 5);
+  async function getJ(u){ const r = await fetch(u); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }
+  async function search(q){
+    const key = 'fe:' + q.toLowerCase().replace(/\s+/g, ' ').trim();
+    const saved = async () => { const v = await IDB.get(key); if (v) return v.map(x => Object.assign(x, {s: S.byId[x.sid]})).filter(x => x.s); throw new Error('offline'); };
+    if (!navigator.onLine) return saved();
+    try{ return await live(q, key); }catch(e){ return saved(); }
+  }
+  async function live(q, key){
+    // Every word first, then any of the telling words, so a memory with one wrong or missing word still finds the episode.
+    const kw = [...new Set(q.toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/).filter(w => w.length > 2 && !QSTOP.has(w)))];
+    const ask = s => getJ(API + 'action=query&list=search&srlimit=20&srprop=snippet&srsearch=' + encodeURIComponent(s + TPL)).then(j => (j.query && j.query.search) || []);
+    const [all, any] = await Promise.all([ask(q), kw.length > 1 ? ask(kw.join(' OR ')) : Promise.resolve([])]);
+    const hits = [], had = new Set(); all.concat(any).forEach(h => { if (!had.has(h.title) && hits.length < 25){ had.add(h.title); hits.push(h); } });
+    if (!hits.length) return [];
+    const info = {}, red = {};
+    const r = await getJ(API + 'action=query&prop=revisions&rvprop=content&rvslots=main&rvsection=0&redirects=1&titles=' + encodeURIComponent(hits.map(h => h.title).join('|')));
+    ((r.query && r.query.redirects) || []).forEach(x => { red[x.from] = x.to; });
+    ((r.query && r.query.pages) || []).forEach(p => { if (p.revisions) info[p.title] = p.revisions[0].slots.main.content; });
+    // Rank by how many of the telling words the article's opening and the matched lines share, with Wikipedia's own order as the tie-break.
+    const ks = kw.map(stem), scored = [];
+    hits.forEach((h, i) => { const tt = red[h.title] || h.title, txt = info[tt]; const p = txt && place(tt, txt); if (!p) return;
+      const body = (tt + ' ' + clean(txt.replace(/\{\{Infobox[\s\S]*?\n\}\}/, '')) + ' ' + (h.snippet || '').replace(/<[^>]+>/g, '')).toLowerCase().replace(/[^a-z0-9]+/g, ' ');
+      const ws = new Set(body.split(' ').map(stem));
+      scored.push({p, h, sc: ks.filter(k => ws.has(k)).length / (ks.length || 1) + (i < all.length ? 0.35 : 0) - i * 0.01}); });
+    scored.sort((a, b) => b.sc - a.sc);
+    const out = [], seen = new Set();
+    scored.forEach(({p, h}) => { const k = p.s.id + '-' + p.sn + '-' + p.en; if (seen.has(k)) return; seen.add(k);
+      out.push({sid: p.s.id, s: p.s, sn: p.sn, en: p.en, t: p.t, snip: h.snippet || ''}); });
+    IDB.set(key, out.map(x => ({sid: x.sid, sn: x.sn, en: x.en, t: x.t, snip: x.snip})));
+    return out;
+  }
+  // Wikipedia's matching words come marked; keep those marks and nothing else from its markup.
+  function snippet(html){
+    const d = document.createElement('div'); d.innerHTML = html; let out = '';
+    d.childNodes.forEach(n => { const t = n.textContent; out += n.nodeType === 1 && n.classList.contains('searchmatch') ? '<mark>' + esc(t) + '</mark>' : esc(t); });
+    return out ? '…' + out.trim() + '…' : '';
+  }
+  let runN = 0;
+  async function run(){
+    const q = $('#fe-q').value.trim(), out = $('#fe-out'); if (!out) return;
+    if (q.length < 3){ out.innerHTML = ''; return; }
+    const my = ++runN; out.innerHTML = '<p class="muted">Looking…</p>';
+    let res;
+    try{ res = await search(q); }
+    catch(e){ if (my === runN) out.innerHTML = '<p class="muted">Finding an episode needs an internet connection. Searches you have already done work offline.</p>'; return; }
+    if (my !== runN) return;
+    out.innerHTML = res.length ? '<p class="note">Best match first. Tap one to open the episode.</p><div class="fe-list">' + res.map(x =>
+      '<button class="fe-row" data-fe="' + x.s.id + '-' + x.sn + '-' + x.en + '"><span class="fe-h"><b>' + WL.tag(x.s.id) + esc(x.s.n) + '</b> <small>Season ' + x.sn + ', Episode ' + x.en + '</small></span>' +
+        '<span class="fe-t">' + esc(x.t) + '</span><span class="fe-s">' + snippet(x.snip) + '</span></button>').join('') + '</div>' +
+        '<p class="muted fe-src">Searches the full episode write-ups on Wikipedia, so the best-known shows have the most detail.</p>'
+      : '<p class="muted">Nothing matched. Try other words for the moment, a character\'s name, or the show\'s name.</p>';
+  }
+  let timer = 0;
+  function wire(){
+    const q = $('#fe-q'); if (!q) return;
+    q.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 500); });
+    q.addEventListener('keydown', e => { if (e.key === 'Enter'){ clearTimeout(timer); run(); q.blur(); } });
+    $$('[data-fex]').forEach(b => b.addEventListener('click', () => { q.value = b.dataset.fex; run(); }));
+    $('#fe-out').addEventListener('click', e => { const r = e.target.closest('[data-fe]'); if (!r) return; e.stopPropagation(); const [sid, sn, en] = r.dataset.fe.split('-').map(Number);
+      setTab('browse'); openShow(sid); setTimeout(() => epDetail(sn, en), 50); });
+  }
+  return {wire, search, run, place};
+})();
+
 /* ---------- Watchlist: Not Yet and Watched ----------
    (Older lists may hold 'watching'; it reads as Not Yet.)
    Stored per show as {st, t, p}: st is next / watching / watched ('' once removed, kept so removals sync),
@@ -2288,7 +2460,7 @@ const WL = (function(){
   function plus(id){ const st = get(id), lab = st === 'watched' ? 'Watched' : st ? 'Not Yet' : 'Watchlist';
     return '<span class="wl-add' + (st ? ' in' : '') + (st === 'watched' ? ' done' : '') + '" role="button" tabindex="0" data-wl="' + id + '" aria-label="' + (st ? NAME[st] + ' on your watchlist: change' : 'Add to watchlist') + '"><b aria-hidden="true">' + (st === 'watched' ? '✓' : st ? '🔖' : '＋') + '</b><small>' + lab + '</small></span>'; }
   function control(id){ const st = get(id);
-    if (!st) return '<div class="wl-ctl"><button class="btn primary wl-big" data-wlset="next" data-id="' + id + '">＋ Add to Watchlist</button></div>';
+    if (!st) return '<div class="wl-ctl"><button class="btn wl-big" data-wlset="next" data-id="' + id + '">＋ Add to Watchlist</button></div>';
     return '<div class="wl-ctl" role="group" aria-label="Watchlist">' + ['next', 'watched'].map(k => '<button class="wl-seg" data-wlset="' + k + '" data-id="' + id + '" aria-pressed="' + (st === k) + '">' + (k === 'watched' ? '✓ ' : '🔖 ') + NAME[k] + '</button>').join('') +
       '<button class="wl-seg wl-x" data-wlset="" data-id="' + id + '" aria-label="Remove from watchlist">✕</button></div>'; }
   // Sheets: change the status, then a quick 1 to 10 rating in the grid colors once watched.
@@ -2391,12 +2563,12 @@ const WL = (function(){
     $('#wl-q').addEventListener('input', search);
     $('#wl-more').addEventListener('click', () => { seed++; render(); });
   }
-  return {get, tag, plus, control, render, count, top, data, merge, fromLink, wire, set, empty};
+  return {get, tag, plus, control, render, count, top, list, data, merge, fromLink, wire, set, empty};
 })();
 
 /* ---------- Menu: All Shows, Discover, Mine and Settings, always on one line ---------- */
 const MENU = (function(){
-  const GROUP = {top: 'discover', binge: 'discover', like: 'discover', emmys: 'discover', mine: 'mine', critics: 'mine', data: 'more'};
+  const GROUP = {top: 'discover', binge: 'discover', like: 'discover', find: 'discover', emmys: 'discover', mine: 'mine', critics: 'mine', data: 'more'};
   let open = null;
   function close(){ if (!open) return; $('#dd-' + open).hidden = true; $('[data-dd="' + open + '"]').setAttribute('aria-expanded', 'false'); open = null; }
   function toggle(k){ const was = open; close(); if (was === k) return; open = k; $('#dd-' + k).hidden = false; $('[data-dd="' + k + '"]').setAttribute('aria-expanded', 'true'); }
@@ -2463,7 +2635,7 @@ async function boot(){
   S.extra = (await IDB.get('extra')) || {};
   S.imported = (await IDB.get('imported')) || [];
   if (base) saveShows();
-  buildFilterOptions(); renderList(); renderDetail(); renderSyncPanel(); Sync.run(); FAV.render(); WL.count(); SPLASH.upNext(); WL.fromLink(); setTimeout(SPLASH.warm, 5000); CAST.load().then(() => { if (S.current) renderDetail(); }); checkForUpdate();
+  buildFilterOptions(); renderList(); renderDetail(); renderSyncPanel(); Sync.run(); FAV.render(); WL.count(); SPLASH.upNext(); SPLASH.relabel(); WL.fromLink(); setTimeout(SPLASH.warm, 5000); CAST.load().then(() => { if (S.current) renderDetail(); }); checkForUpdate();
   EMMY.load().then(() => TAGS.load()).then(() => { buildFilterOptions(); renderList(); renderDetail(); if (S.tab === 'emmys') EMMY.renderTab(); });
 }
 /* ---------- updates ----------
@@ -2497,5 +2669,7 @@ async function applyUpdate(){
 if ('serviceWorker' in navigator){
   try{ navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).then(reg => { SW_OK = true; SW_REG = reg; }, () => {}); }catch(e){}
 }
+// Test runs (?nosplash) can reach the search directly.
+if (/nosplash/.test(location.search)) window.SG = {FIND, S};
 boot();
 })();

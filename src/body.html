@@ -1,7 +1,7 @@
-<div id="splash" role="dialog" aria-label="Season Grid intro"><div class="sp-bg"></div><div class="sp-c"><div class="sp-grid"><b style="--d:0"></b><b style="--d:7"></b><b style="--d:14"></b><b style="--d:1"></b><b style="--d:8"></b><b style="--d:15"></b><b style="--d:2"></b><b style="--d:9"></b><b style="--d:16"></b><b style="--d:3"></b><b style="--d:10"></b><b style="--d:17"></b><b style="--d:4"></b><b style="--d:11"></b><b style="--d:18"></b><b style="--d:5"></b><b style="--d:12"></b><b style="--d:19"></b><b style="--d:6"></b><b style="--d:13"></b></div><h1>Season Grid</h1><p>Every Season, Every Episode, at a Glance</p><button type="button" class="sp-start" id="sp-start">Start</button></div></div>
+<div id="splash" role="dialog" aria-label="Season Grid intro"><div class="sp-bg"></div><div class="sp-c"><div class="sp-grid"><b style="--d:0"></b><b style="--d:7"></b><b style="--d:14"></b><b style="--d:1"></b><b style="--d:8"></b><b style="--d:15"></b><b style="--d:2"></b><b style="--d:9"></b><b style="--d:16"></b><b style="--d:3"></b><b style="--d:10"></b><b style="--d:17"></b><b style="--d:4"></b><b style="--d:11"></b><b style="--d:18"></b><b style="--d:5"></b><b style="--d:12"></b><b style="--d:19"></b><b style="--d:6"></b><b style="--d:13"></b></div><h1>Season Grid</h1><p class="sp-tag">TV Show Ratings &amp; Discovery</p><p>Every Season, Every Episode, at a Glance</p><button type="button" class="sp-start" id="sp-start">Start</button></div></div>
 <div class="app">
   <header class="top">
-    <button class="brand" id="home-btn" aria-label="Season Grid home: show all shows"><i aria-hidden="true"><b style="background:#1a7f37"></b><b style="background:#7cc24a"></b><b style="background:#f2c94c"></b><b style="background:#f2994a"></b><b style="background:#1a7f37"></b><b style="background:#e05252"></b></i>Season Grid</button>
+    <button class="brand" id="home-btn" aria-label="Season Grid home: show all shows"><i aria-hidden="true"><b style="background:#1a7f37"></b><b style="background:#7cc24a"></b><b style="background:#f2c94c"></b><b style="background:#f2994a"></b><b style="background:#1a7f37"></b><b style="background:#e05252"></b></i><span class="brand-t">Season Grid<small>TV Show Ratings &amp; Discovery</small></span></button>
     <span class="net" id="net">Online</span>
     <nav class="menu" aria-label="Sections">
       <button data-tab="browse" aria-current="true">All Shows</button>
@@ -11,6 +11,7 @@
           <button data-tab="top">🏆 Top 25</button>
           <button data-tab="binge">🍿 Binge-Worthy</button>
           <button data-tab="like">💡 Like This</button>
+          <button data-tab="find">🔎 Find an Episode</button>
           <button data-tab="emmys">🏅 Emmys</button>
           <button data-qk="gems">💎 Hidden Gems</button>
           <button data-qk="surprise">🎲 Surprise Me</button>
@@ -26,6 +27,7 @@
           <button data-tab="data">🔑 Data &amp; Keys</button>
           <button data-share><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Share Season Grid</button>
           <button id="theme-btn" type="button">Light Mode</button>
+          <button type="button" data-how>❓ How It Works</button>
           <button id="tips-btn" type="button">💡 Tips: On</button>
         </div></div>
     </nav>
@@ -36,7 +38,7 @@
     <section class="view" id="v-browse">
       <div class="split" id="split">
         <div class="listcol">
-          <p class="start"><button type="button" class="start-btn" id="start-here" aria-label="Start here: show all shows">Start here</button><span class="start-hint">Find a show and see how every episode rated, season by season. Pick a way to begin:</span></p>
+          <p class="start"><button type="button" class="start-btn" id="start-here" aria-label="Home: back to the start"><span aria-hidden="true">⌂</span> Home</button><span class="start-hint">Find a TV show and see how every episode rated, season by season. Pick a way to begin:</span></p>
           <div class="start-ways">
             <button type="button" class="sw-btn" id="sw-search"><span aria-hidden="true">🔍</span><b>Search for a show</b><small>Type a name you know</small></button>
             <button type="button" class="sw-btn" id="sw-scroll"><span aria-hidden="true">⬇️</span><b>Scroll and browse</b><small>Best rated shows first</small></button>
@@ -59,7 +61,7 @@
           <div id="fav"></div>
           <div id="home-m" class="home-m"></div>
           <div class="filters">
-            <label class="full">Search by name<span class="qwrap"><input type="search" id="f-q" placeholder="Breaking Bad, Severance…" autocomplete="off"><button type="button" class="qclear" id="f-clear" aria-label="Clear search" hidden>✕</button></span></label>
+            <label class="full">Search by name<span class="qwrap"><input type="search" id="f-q" placeholder="Search TV shows…" autocomplete="off"><button type="button" class="qclear" id="f-clear" aria-label="Clear search" hidden>✕</button></span></label>
             <label>Genre<select id="f-genre"></select></label>
             <label>Sub-genre<select id="f-sub"></select></label>
             <label>Category<select id="f-type"></select></label>
@@ -68,7 +70,7 @@
             <label>Binge-worthy<select id="f-binge"><option value="">Any</option><option value="1">Binge-worthy only</option></select></label>
             <label>Watched<select id="f-hidew"><option value="">Show all</option><option value="1">Hide watched</option></select></label>
             <label>Emmys<select id="f-emmy"><option value="">Any</option><option value="won">Emmy winners</option><option value="nom">Nominated</option></select></label>
-            <label>Minimum rating<select id="f-min"><option value="0">Any</option><option value="7">7+</option><option value="7.5">7.5+</option><option value="8">8+</option><option value="8.5">8.5+</option><option value="9">9+</option></select></label>
+            <div class="rng-f"><span class="rng-h">Rating <b id="f-rng-l">Any</b></span><div class="rng"><i class="rng-fill" id="f-rng-fill"></i><input type="range" id="f-min" min="0" max="10" step="0.5" value="0" aria-label="Lowest rating"><input type="range" id="f-max" min="0" max="10" step="0.5" value="10" aria-label="Highest rating"></div></div>
             <label>Sort by<select id="f-sort">
               <option value="rating">Highest rated</option>
               <option value="epavg">Best episode average</option>
@@ -91,10 +93,20 @@
     </section>
 
 
+    <section class="view" id="v-find" hidden>
+      <div class="panel">
+        <h3>🔎 Find an Episode</h3>
+        <p class="note">Remember a moment but not the episode? Describe it in a few words, like you would to a friend. Add a character's name or the show if you know it.</p>
+        <input type="search" id="fe-q" placeholder="e.g. Picard playing a flute" autocomplete="off" aria-label="Describe the moment">
+        <div class="chips fe-ex"><span class="muted">Try:</span><button class="chip" data-fex="Picard playing a flute">Picard playing a flute</button><button class="chip" data-fex="Homer goes to space">Homer goes to space</button><button class="chip" data-fex="Walter White fly in the lab">Walter White fly in the lab</button></div>
+        <div id="fe-out"></div>
+      </div>
+    </section>
+
     <section class="view" id="v-like" hidden>
       <div class="panel">
         <h3>If You Like These, You Might Like…</h3>
-        <div class="row"><input type="search" id="like-q" placeholder="Add a show you love" autocomplete="off"><button class="btn" id="like-mine">Use my top rated</button><button class="btn" id="like-clear">Clear</button></div>
+        <div class="row"><input type="search" id="like-q" placeholder="Add a TV show you love" autocomplete="off"><button class="btn" id="like-mine">Use my top rated</button><button class="btn" id="like-clear">Clear</button></div>
         <div class="chips" id="like-sugg" style="margin-top:6px"></div>
         <div class="chips" id="like-seeds" style="margin-top:8px"></div>
         <div id="like-out"></div>
@@ -139,7 +151,7 @@
       <div class="panel">
         <div class="sectionh" style="margin-top:0"><h3 id="wl-title">🔖 Your Watchlist</h3><button class="btn small" id="wl-share">Share My Watchlist</button></div>
         <p class="note" id="wl-intro">Tap <b>＋ Watchlist</b> on any show to save it. Tap <b>✓ Watched</b> once you have seen it and say how you liked it.</p>
-        <label class="full wl-find"><span id="wl-find-l">Add a show</span><input type="search" id="wl-q" placeholder="Search for a show to add…" autocomplete="off"></label>
+        <label class="full wl-find"><span id="wl-find-l">Add a show</span><input type="search" id="wl-q" placeholder="Search TV shows to add…" autocomplete="off"></label>
         <div id="wl-sres"></div>
         <div id="wl-lists"></div>
       </div>
@@ -156,7 +168,7 @@
         <p class="note">Tap ❤️ 👍 or 👎 for a quick read on your taste, or rate 1 to 10 for more detail.</p>
         <div id="mine-taste"></div>
         <div id="mine-wlcta"></div>
-        <label class="full">Add a show<input type="search" id="mine-add" placeholder="Search any show to rate it" autocomplete="off"></label>
+        <label class="full">Add a show<input type="search" id="mine-add" placeholder="Search any TV show to rate it" autocomplete="off"></label>
         <div id="mine-add-res"></div>
       </div>
       <div class="panel">
