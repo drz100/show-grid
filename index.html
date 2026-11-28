@@ -1382,8 +1382,8 @@ details.cr-more > summary{cursor:pointer;font-size:13px;font-weight:650;color:va
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '66', APP_NOTE = 'Pick your favorite shows any time in Discover › Tune My Picks';
-const APP_LABEL = '3.16';
+const APP_VERSION = '67', APP_NOTE = 'Pressing Search on the keyboard now closes it';
+const APP_LABEL = '3.16.1';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -3472,6 +3472,11 @@ function wire(){
     if (e.target.closest('#go-emmys')){ const ed = $('details[data-acc="emmys"]'); if (ed) ed.open = true; const x = $('#emmys-sec'); if (x) x.scrollIntoView({behavior: 'smooth', block: 'start'}); }
   });
 }
+/* Every search box: the keyboard key reads Search, and pressing it runs the search and closes the keyboard.
+   If Enter moved on to another box on purpose (Find an Episode's show box), the keyboard stays. */
+document.addEventListener('focusin', e => { const t = e.target; if (t && t.matches && t.matches('input[type="search"]:not([enterkeyhint])')) t.setAttribute('enterkeyhint', 'search'); });
+document.addEventListener('keydown', e => { const t = e.target; if (e.key !== 'Enter' || e.isComposing || !t || !t.matches || !t.matches('input:not([type="checkbox"]):not([type="radio"])')) return;
+  setTimeout(() => { if (document.activeElement === t) t.blur(); }, 0); });
 function setTab(t){
   if (t === 'shows') t = 'browse';
   S.tab = t; window.scrollTo(0, 0); MENU.mark(t);
