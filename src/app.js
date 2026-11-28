@@ -2,8 +2,8 @@
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '34', APP_NOTE = 'intro always has pictures, bigger start instructions with 3 ways in, Nov 28';
-const APP_LABEL = '2.11';
+const APP_VERSION = '35', APP_NOTE = 'easier start for new people, dark by default, easier to read, Nov 28';
+const APP_LABEL = '2.12';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -705,7 +705,7 @@ function renderDetail(){
     '<button class="btn small back" id="back">‹ Back to shows</button>'+
     '<button class="close-x" id="close-show" aria-label="Close show">✕</button>'+
     TITLE.html(s)+
-    '<button class="btn ov-btn" id="ov-open"><span aria-hidden="true">📖</span> Series overview <small>story, ending &amp; everything about the show</small></button>'+
+    '<button class="btn ov-btn" id="ov-open"><span aria-hidden="true">📖</span> Series overview <small>story, ending &amp; everything about the show</small></button>'+TIPS.html('ov')+
     '<div class="meta"><span>'+s.s.length+' season'+(s.s.length===1?'':'s')+' · '+s._neps+' episodes</span>'+(s.rt?'<span>'+s.rt+' min</span>':'')+'<span>'+esc(s.st||'')+'</span></div>'+
     '<div class="chips">'+(s.t?'<span class="chip">'+esc(s.t)+'</span>':'')+s._broad.filter(x=>x!==s.t).map(g=>'<span class="chip">'+esc(g)+'</span>').join('')+s._sub.map(g=>'<span class="chip sub">'+esc(g)+'</span>').join('')+'</div>'+
     '<div class="scores">'+
@@ -724,7 +724,7 @@ function renderDetail(){
       Array.from({length:10},(_,i)=>'<button data-rate="'+(i+1)+'" aria-pressed="'+(mine===i+1)+'">'+(i+1)+'</button>').join('')+
       (mine?'<button data-rate="0" style="width:auto;padding:0 10px">Clear</button>':'')+'</div>'+
     '<div class="sectionh"><h3>Episode ratings by season</h3><button class="btn small" id="flip">'+(S.gridMode==='cols'?'Seasons as rows':'Seasons as columns')+'</button></div>'+
-    extremesBox(s)+
+    gridKeyHTML()+extremesBox(s)+
     '<div class="gridwrap">'+heatGrid(s)+'</div>'+legend()+
     '<div class="epinfo" id="epinfo">Tap any block for the episode\'s details.</div>'+
     '<div class="progress" id="fill-prog">'+FILL.note(s)+'</div>'+
@@ -1550,6 +1550,16 @@ function wire(){
   const hdr = $('header.top'); const setHdr = () => document.documentElement.style.setProperty('--hdr', hdr.offsetHeight + 'px');
   setHdr(); if (window.ResizeObserver) new ResizeObserver(setHdr).observe(hdr); window.addEventListener('resize', setHdr);
   $('#start-here').addEventListener('click', goHome);
+  document.addEventListener('click', e => {
+    const tp = e.target.closest('[data-tip]'); if (tp){ TIPS.done(tp.dataset.tip); return; }
+    if (e.target.closest('[data-gk]')){ LS.set('gridKey', true); const g = $('#gk'); if (g) g.remove(); return; }
+    const qk = e.target.closest('[data-quick]'); if (qk){ QUICK.show(qk.dataset.quick); return; }
+    const fv = e.target.closest('[data-fav]'); if (fv){ FAV.toggle(+fv.dataset.fav); return; }
+    if (e.target.closest('[data-fav-go]')){ FAV.finish(); return; }
+    if (e.target.closest('[data-fav-skip]')){ FAV.skip(); return; }
+  });
+  document.addEventListener('input', e => { if (e.target.id === 'fav-q') FAV.update(); });
+  TIPS.fill(); CLAMP.start();
   $('#sw-search').addEventListener('click', () => { const q = $('#f-q'); q.scrollIntoView({block: 'center', behavior: 'smooth'}); q.focus({preventScroll: true}); });
   $('#sw-scroll').addEventListener('click', () => { $('.count').scrollIntoView({block: 'start', behavior: 'smooth'}); });
   $('#sw-more').addEventListener('click', e => { const m = $('#sw-ways'), open = m.hidden; m.hidden = !open; e.currentTarget.setAttribute('aria-expanded', open); });
@@ -1976,18 +1986,103 @@ const SETUP = (function(){
   return {fromURL, apply, send};
 })();
 
+/* ---------- Getting started: one-time tips, the grid key, quick picks and "pick 3 favorites" ---------- */
+const TIPS = (function(){
+  const T = {ov: 'Tap <b>Series overview</b> for the story, how it ends (behind a spoiler warning) and everything about the show in one place.',
+    top: 'Pick a genre, then a sub-genre to narrow it, like Drama and Crime. Tap any show to open it.',
+    mine: 'Rate shows you\'ve seen. Your ratings power <b>Like this</b>, <b>Critics</b> and the predicted score on each show.'};
+  const seen = k => LS.get('tip_' + k, false);
+  function html(k){ return seen(k) ? '' : '<div class="tip" data-tipbox="' + k + '"><span aria-hidden="true">💡</span><p>' + T[k] + '</p><button class="btn small" data-tip="' + k + '">Got it</button></div>'; }
+  function fill(){ $$('.tip-slot').forEach(el => { el.innerHTML = html(el.dataset.slot); }); }
+  function done(k){ LS.set('tip_' + k, true); $$('[data-tipbox="' + k + '"]').forEach(e => e.remove()); }
+  return {html, fill, done};
+})();
+function gridKeyHTML(){
+  if (LS.get('gridKey', false)) return '';
+  return '<div class="gk" id="gk"><b>How to read the grid</b><p>Each block is one episode and its rating, colored from best to worst:</p><div class="gk-row">' +
+    BINS.map(b => '<span><i class="gk-c" style="background:' + b[1] + '"></i>' + esc(b[3]) + '</span>').join('') +
+    '</div><p>A gold ring marks the best episode, a purple ring the worst, and <b>?</b> means no rating yet. Tap any block for the episode\'s details.</p><button class="btn small" data-gk="1">Got it</button></div>';
+}
+const QUICK = (function(){
+  const ok = s => s._nr >= 8 && s._score;
+  const by = (a, b) => b._score - a._score;
+  const hours = s => s._neps * (s.rt || 30) / 60;
+  const SETS = {
+    dramas: ['Best dramas', 'The highest rated dramas.', () => S.shows.filter(s => ok(s) && s._broad.includes('Drama')).sort(by)],
+    weekend: ['Binge in a weekend', 'Great, gripping and short: under 16 hours in total.', () => S.shows.filter(s => ok(s) && BINGE.score(s) >= 65 && hours(s) <= 16 && s._score >= 7.5).sort(by)],
+    gems: ['Hidden gems', 'Highly rated shows fewer people know.', () => S.shows.filter(s => ok(s) && s._score >= 7.9 && (s.w || 100) < 93).sort(by)]};
+  let open = null;
+  function show(k){
+    const el = $('#quick-out');
+    if (k === 'surprise'){ const pool = S.shows.filter(s => ok(s) && s._score >= 8); const s = pool[Math.floor(Math.random() * pool.length)]; if (s){ setTab('browse'); openShow(s.id); } return; }
+    $$('[data-quick]').forEach(b => b.setAttribute('aria-pressed', b.dataset.quick === k && open !== k));
+    if (open === k){ open = null; el.innerHTML = ''; return; }
+    open = k; const [title, note, f] = SETS[k], list = f().slice(0, 12);
+    el.innerHTML = '<p class="quick-note"><b>' + title + ':</b> ' + note + '</p><div class="quick-list">' + list.map(s => '<button class="qp" data-open="' + s.id + '">' + badge(s._score) + '<span><b>' + esc(s.n) + '</b><small>' + esc([years(s), s.net, s._broad.concat(s._sub).slice(0, 2).join(', ')].filter(Boolean).join(' · ')) + '</small></span></button>').join('') + '</div>';
+  }
+  return {show};
+})();
+const FAV = (function(){
+  const picks = () => LS.get('favPicks', []).filter(id => S.byId[id]);
+  const active = () => !LS.get('favDone', false) && Object.keys(S.my).length < 3;
+  function pool(){ return S.shows.filter(s => s._nr >= 8 && (s.w || 0) >= 96 && s._score >= 8).sort((a, b) => b._score - a._score).slice(0, 12); }
+  function render(){
+    const el = $('#fav'); if (!el) return;
+    if (!active()){ el.innerHTML = ''; return; }
+    if (!$('#fav-q')){
+      el.innerHTML = '<div class="fav"><h3>New here? Pick 3 shows you love</h3><p class="fav-p">We\'ll use them to find shows like them and critics who share your taste.</p>' +
+        '<input type="search" id="fav-q" placeholder="Search for a show you love" autocomplete="off" aria-label="Search for a show you love"><div class="fav-list" id="fav-list"></div><div class="fav-bar" id="fav-bar"></div></div>';
+    }
+    update();
+  }
+  function update(){
+    const q = norm($('#fav-q').value), p = picks();
+    const list = q ? S.shows.filter(s => norm(s.n).includes(q)).sort((a, b) => (b._score || 0) - (a._score || 0)).slice(0, 12) : pool();
+    const shown = p.map(id => S.byId[id]).concat(list.filter(s => !p.includes(s.id)));
+    $('#fav-list').innerHTML = shown.map(s => '<button class="fav-chip" data-fav="' + s.id + '" aria-pressed="' + p.includes(s.id) + '">' + (p.includes(s.id) ? '✓ ' : '') + esc(s.n) + '</button>').join('') || '<p class="note">No show by that name.</p>';
+    $('#fav-bar').innerHTML = '<span>' + Math.min(p.length, 3) + ' of 3 picked</span><button class="btn small" data-fav-skip="1">Not now</button><button class="btn primary" data-fav-go="1"' + (p.length >= 3 ? '' : ' disabled') + '>Show my recommendations</button>';
+  }
+  function toggle(id){ let p = picks(); p = p.includes(id) ? p.filter(x => x !== id) : p.concat(id).slice(-5); LS.set('favPicks', p); update(); }
+  function finish(){
+    const p = picks(); if (p.length < 3) return;
+    p.forEach(id => { if (!S.my[id]) setRating(id, 9, true); }); LS.set('my', S.my); LS.set('myT', S.myT); Sync.soon();
+    S.likeSeeds = p.slice(); LS.set('likeSeeds', S.likeSeeds); LS.set('favDone', true); render(); renderList(); setTab('like');
+    toast('Rated your favorites 9 out of 10. Here are shows like them.');
+  }
+  function skip(){ LS.set('favDone', true); render(); }
+  return {render, update, toggle, finish, skip};
+})();
+
+/* ---------- Easier reading: long text shows a short snippet with "More" ---------- */
+const CLAMP = (function(){
+  const RULES = [['.summary, .sheet-sum', 3, 200], ['.ov-in > p, .dd-lead > p', 4, 280], ['.dd-g > p', 4, 320], ['.panel > .note, .view .note', 2, 150]];
+  function one(el, lines, min){
+    if (el.dataset.clp || el.closest('.tip, .fav, .gk, .quick-note')) return; el.dataset.clp = '1';
+    if (el.textContent.length < min) return;
+    el.classList.add('clp'); el.style.setProperty('--lines', lines);
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'more-btn'; b.textContent = 'More';
+    b.addEventListener('click', e => { e.stopPropagation(); const o = el.classList.toggle('clp-open'); b.textContent = o ? 'Less' : 'More'; });
+    el.after(b);
+  }
+  function scan(root){ if (!root.querySelectorAll) return; RULES.forEach(([sel, lines, min]) => { if (root.matches(sel)) one(root, lines, min); root.querySelectorAll(sel).forEach(el => one(el, lines, min)); }); }
+  function start(){ scan(document.body); new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) scan(n); }))).observe(document.body, {childList: true, subtree: true}); }
+  return {start};
+})();
+
 /* ---------- Light and dark mode: Auto follows the device; tap the header button to switch ---------- */
 const THEME = (function(){
-  const ORDER = ['auto', 'light', 'dark'], LABEL = {auto: 'Auto', light: 'Light', dark: 'Dark'}, ICON = {auto: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor"/></svg>', light: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>', dark: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>'};
+  const ORDER = ['dark', 'light'], LABEL = {auto: 'Dark', light: 'Light', dark: 'Dark'}, ICON = {auto: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor"/></svg>', light: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>', dark: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>'};
   const mq = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+  // Starts dark; one tap switches between dark and light.
+  const mode = () => LS.get('theme', 'dark') === 'light' ? 'light' : 'dark';
   function apply(){
-    const m = LS.get('theme', 'auto'), root = document.documentElement;
-    if (m === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', m);
-    const dark = m === 'dark' || (m === 'auto' && mq && mq.matches);
+    const m = mode(), root = document.documentElement;
+    root.setAttribute('data-theme', m);
+    const dark = m === 'dark';
     const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.setAttribute('content', dark ? '#171a21' : '#ffffff');
-    const b = $('#theme-btn'); if (b){ b.innerHTML = '<span aria-hidden="true">' + ICON[m] + '</span><em>' + LABEL[m] + '</em>'; b.setAttribute('aria-label', 'Appearance: ' + LABEL[m] + '. Tap to change.'); }
+    const b = $('#theme-btn'); if (b){ b.innerHTML = '<span aria-hidden="true">' + ICON[m] + '</span><em>' + LABEL[m] + '</em>'; b.setAttribute('aria-label', LABEL[m] + ' mode. Tap for ' + (m === 'dark' ? 'light' : 'dark') + ' mode.'); }
   }
-  function next(){ const m = LS.get('theme', 'auto'); const n = ORDER[(ORDER.indexOf(m) + 1) % ORDER.length]; LS.set('theme', n); apply(); toast(n === 'auto' ? 'Appearance follows your device' : LABEL[n] + ' mode'); }
+  function next(){ const n = mode() === 'dark' ? 'light' : 'dark'; LS.set('theme', n); apply(); }
   if (mq && mq.addEventListener) mq.addEventListener('change', apply);
   return {apply, next};
 })();
@@ -2015,7 +2110,7 @@ async function boot(){
   S.extra = (await IDB.get('extra')) || {};
   S.imported = (await IDB.get('imported')) || [];
   if (base) saveShows();
-  buildFilterOptions(); renderList(); renderDetail(); renderSyncPanel(); Sync.run(); setTimeout(SPLASH.warm, 5000); CAST.load().then(() => { if (S.current) renderDetail(); }); checkForUpdate();
+  buildFilterOptions(); renderList(); renderDetail(); renderSyncPanel(); Sync.run(); FAV.render(); setTimeout(SPLASH.warm, 5000); CAST.load().then(() => { if (S.current) renderDetail(); }); checkForUpdate();
   EMMY.load().then(() => TAGS.load()).then(() => { buildFilterOptions(); renderList(); renderDetail(); if (S.tab === 'emmys') EMMY.renderTab(); });
 }
 /* ---------- updates ----------
