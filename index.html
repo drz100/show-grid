@@ -705,8 +705,8 @@ body.ov-on{overflow:hidden}
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '28', APP_NOTE = 'show panel stays in place while the list scrolls, Nov 28';
-const APP_LABEL = '2.5';
+const APP_VERSION = '29', APP_NOTE = 'spoilers no longer cut off, and include the finale when Wikipedia has a separate article for it, Nov 28';
+const APP_LABEL = '2.6';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2305,6 +2305,7 @@ let SW_OK = false;
    the first time it's opened online, then kept in IndexedDB so it works offline. CC BY-SA, credited. */
 const DEEP = (function(){
   const W = 'https://en.wikipedia.org/w/api.php?format=json&origin=*&', WD = 'https://www.wikidata.org/w/api.php?format=json&origin=*&';
+  const DV = 2; // saved deep dives older than this are fetched again (2.6: full paragraphs, finale articles)
   const GROUPS = [['story', 'The whole story'], ['ending', 'The ending'], ['about', 'What it\'s really about'], ['reception', 'How people took it']];
   async function findTitle(s){
     if (s.imdb){ try{
@@ -2313,15 +2314,24 @@ const DEEP = (function(){
       if (q){ const e = await getJSON(WD + 'action=wbgetentities&props=sitelinks&sitefilter=enwiki&ids=' + q); const sl = e.entities && e.entities[q] && e.entities[q].sitelinks.enwiki; if (sl) return sl.title; }
     }catch(e){} }
     // Try the usual article names first, skipping disambiguation pages, then a search.
-    const names = [s.n + ' (TV series)', s.n + ' (American TV series)', s.n + ' (British TV series)', s.y ? s.n + ' (' + s.y + ' TV series)' : null, s.n].filter(Boolean);
+    // Without an IMDb id, a name alone can land on a film, song or another show with the same name, so the
+    // article's opening must describe a TV series, and one that mentions the show's start year is preferred.
+    const names = [s.y ? s.n + ' (' + s.y + ' TV series)' : null, s.n + ' (TV series)', s.n + ' (American TV series)', s.n + ' (British TV series)', s.n].filter(Boolean);
+    const TV = /\btelevision\b|\bTV (series|show|programme|program|special|serial)|\b(web|streaming|animated|anime|documentary|nature|comedy|drama|sketch|reality|mockumentary) (series|serial)\b|\bbroadcast on\b|\baired on\b|\bminiseries\b|\bsitcom\b|\banime\b/i;
+    const yearOK = async titles => { titles = titles.filter(t => !/\(/.test(t) || /\((\d{4} )?([\w-]+ )?(TV series|television series|TV programme|miniseries|web series|sitcom)\)$/.test(t)); if (!titles.length) return titles;
+      const q = await getJSON(W + 'action=query&prop=extracts&exintro=1&explaintext=1&exlimit=20&redirects=1&titles=' + encodeURIComponent(titles.join('|')));
+      const pages = Object.values((q.query && q.query.pages) || {}), ex = t => { const pg = pages.find(x => x.title === t); return (pg && pg.extract) || ''; };
+      const tv = titles.filter(t => TV.test(ex(t)));
+      return s.y ? tv.filter(t => ex(t).includes(String(s.y))).concat(tv.filter(t => !ex(t).includes(String(s.y)))) : tv; };
     try{ const q = await getJSON(W + 'action=query&prop=pageprops&ppprop=disambiguation&redirects=1&titles=' + encodeURIComponent(names.join('|')));
-      const pages = Object.values((q.query && q.query.pages) || {}), map = {};
+      const pages = Object.values((q.query && q.query.pages) || {}), map = {}, found = [];
       ((q.query && q.query.normalized) || []).concat((q.query && q.query.redirects) || []).forEach(x => { map[x.from] = x.to; });
-      for (const n of names){ let tt = n; while (map[tt]) tt = map[tt]; const pg = pages.find(x => x.title === tt); if (pg && !('missing' in pg) && !(pg.pageprops && 'disambiguation' in pg.pageprops)) return pg.title; }
+      for (const n of names){ let tt = n; while (map[tt]) tt = map[tt]; const pg = pages.find(x => x.title === tt); if (pg && !('missing' in pg) && !(pg.pageprops && 'disambiguation' in pg.pageprops) && !found.includes(pg.title)) found.push(pg.title); }
+      const ok = await yearOK(found); if (ok.length) return ok[0];
     }catch(e){}
-    const r = await getJSON(W + 'action=query&list=search&srlimit=5&srsearch=' + encodeURIComponent('"' + s.n + '" television series'));
-    const key = norm(s.n), hit = ((r.query && r.query.search) || []).find(x => norm(x.title.replace(/\s*\(.*\)$/, '')) === key);
-    return hit ? hit.title : null;
+    const r = await getJSON(W + 'action=query&list=search&srlimit=5&srsearch=' + encodeURIComponent('"' + s.n + '" television series' + (s.y ? ' ' + s.y : '')));
+    const key = norm(s.n), hits = ((r.query && r.query.search) || []).map(x => x.title).filter(t => norm(t.replace(/\s*\(.*\)$/, '')) === key);
+    const ok = await yearOK(hits); return ok.length ? ok[0] : null;
   }
   function extract(html){
     const doc = new DOMParser().parseFromString(html, 'text/html');
@@ -2342,18 +2352,48 @@ const DEEP = (function(){
       out[cur].push(t);
     }
     for (const k of ['reception', 'about']) out[k] = out[k].filter(p => { if (/\b(series finale|final episode|the ending|ending of the series|last episode)\b/i.test(p)){ out.ending.push(p); return false; } return true; });
-    const cap = (a, n) => a.slice(0, n).map(p => p.length > 1100 ? p.slice(0, 1100).replace(/\s\S*$/, '') + '…' : p);
-    return {lead: cap(out.lead, 2), story: cap(out.story, 12), ending: cap(out.ending, 5), about: cap(out.about, 6), reception: cap(out.reception, 4)};
+    const cap = (a, n) => a.slice(0, n);
+    return {lead: cap(out.lead, 2), story: cap(out.story, 20), ending: cap(out.ending, 8), about: cap(out.about, 8), reception: cap(out.reception, 5)};
+  }
+  // Many shows keep their ending in a separate article about the final episode (House: "Everybody Dies").
+  // Only an article whose first sentence says it is the series finale of this exact show is used.
+  async function findFinale(name){
+    const r = await getJSON(W + 'action=query&list=search&srlimit=6&srsearch=' + encodeURIComponent('"series finale" "' + name + '" episode'));
+    const cands = ((r.query && r.query.search) || []).map(x => x.title).filter(x => x !== name && !/^(series finale|list of )/i.test(x));
+    if (!cands.length) return null;
+    const q = await getJSON(W + 'action=query&prop=extracts&exintro=1&explaintext=1&exsentences=2&redirects=1&titles=' + encodeURIComponent(cands.join('|')));
+    const pages = Object.values((q.query && q.query.pages) || {});
+    const re = new RegExp('\\bseries finale of (the )?[^.;,()"“”]{0,90}?\\b' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\w\'’-])', 'i');
+    for (const c of cands){ const pg = pages.find(x => x.title === c); if (pg && pg.extract && re.test(pg.extract.split(/\.\s/)[0] + '.')) return c; }
+    return null;
+  }
+  function finalePlot(html){
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    doc.querySelectorAll('sup, .reference, .mw-editsection, table, .navbox, .hatnote, .thumb, figure, style, .mw-empty-elt, .infobox, .sidebar').forEach(n => n.remove());
+    const root = doc.querySelector('.mw-parser-output') || doc.body, out = []; let on = false;
+    for (const el of Array.from(root.children)){
+      const h = el.matches('h2') ? el : el.matches('.mw-heading2') ? el.querySelector('h2') : null;
+      if (h){ on = /^(plot|synopsis|summary|story)/i.test(h.textContent.trim()); continue; }
+      if (on && el.tagName === 'P'){ const t = el.textContent.replace(/\s+/g, ' ').replace(/\[\d+\]/g, '').trim(); if (t.length >= 60) out.push(t); }
+    }
+    return out.slice(0, 10);
   }
   async function fetchOne(s){
-    const title = await findTitle(s); if (!title) return {t: Date.now(), none: true};
+    const title = await findTitle(s); if (!title) return {v: DV, t: Date.now(), none: true};
     const p = await getJSON(W + 'action=parse&prop=text&redirects=1&disableeditsection=1&disabletoc=1&page=' + encodeURIComponent(title));
-    if (!p.parse) return {t: Date.now(), none: true};
-    return Object.assign({t: Date.now(), title: p.parse.title}, extract(p.parse.text['*']));
+    if (!p.parse) return {v: DV, t: Date.now(), none: true};
+    const d = Object.assign({v: DV, t: Date.now(), title: p.parse.title}, extract(p.parse.text['*']));
+    if (!/running|development/i.test(s.st || '')){ try{
+      const fin = await findFinale(p.parse.title.replace(/\s*\(.*\)$/, ''));
+      if (fin){ const fp = await getJSON(W + 'action=parse&prop=text&redirects=1&disableeditsection=1&disabletoc=1&page=' + encodeURIComponent(fin));
+        const plot = fp.parse ? finalePlot(fp.parse.text['*']) : [];
+        if (plot.length){ d.ending = plot.concat(d.ending || []).slice(0, 12); d.finale = fin; } }
+    }catch(e){} }
+    return d;
   }
   async function get(s, force){
     const k = 'dd:' + s.id, v = await IDB.get(k);
-    if (v && !force) return v;
+    if (v && !force && (v.v === DV || !navigator.onLine)) return v;
     if (!navigator.onLine) return v || null;
     try{ const d = await fetchOne(s); await IDB.set(k, d); return d; }catch(e){ return v || null; }
   }
@@ -2361,7 +2401,7 @@ const DEEP = (function(){
   function html(s, d){
     if (!d) return '<p class="muted">' + (navigator.onLine ? 'Couldn\'t load the deep dive right now. Try again in a moment.' : 'Connect to the internet once to load this show\'s deep dive. After that it works offline.') + '</p>';
     const link = d.title ? 'https://en.wikipedia.org/wiki/' + encodeURIComponent(d.title.replace(/ /g, '_')) : '';
-    const src = '<p class="dd-src">' + (d.title ? 'From Wikipedia\'s article <a href="' + esc(link) + '" target="_blank" rel="noopener">' + esc(d.title) + '</a>, CC BY-SA 4.0. ' : '') + 'Saved ' + new Date(d.t).toLocaleDateString() + '.</p>';
+    const src = '<p class="dd-src">' + (d.title ? 'From Wikipedia\'s article <a href="' + esc(link) + '" target="_blank" rel="noopener">' + esc(d.title) + '</a>, CC BY-SA 4.0. ' : '') + (d.finale ? 'The ending is from the article <a href="https://en.wikipedia.org/wiki/' + esc(encodeURIComponent(d.finale.replace(/ /g, '_'))) + '" target="_blank" rel="noopener">' + esc(d.finale) + '</a>. ' : '') + 'Saved ' + new Date(d.t).toLocaleDateString() + '.</p>';
     if (d.none || size(d) < 400){
       return '<p class="muted">Not much has been written about this one yet.</p>' + (d.lead && d.lead.length ? '<div class="dd-lead">' + d.lead.map(p => '<p>' + esc(p) + '</p>').join('') + '</div>' : '') + src;
     }
@@ -2377,7 +2417,7 @@ const DEEP = (function(){
   }
   function closedHTML(){ return '<p class="note">The whole story start to finish, how it ends, what it\'s really about, and how critics and fans took it. <b>Contains spoilers.</b></p><button class="btn" id="dd-open">Show spoilers</button>'; }
   async function saveAll(onProgress){
-    const todo = []; for (const s of S.shows){ if (!(await IDB.get('dd:' + s.id))) todo.push(s); }
+    const todo = []; for (const s of S.shows){ const v = await IDB.get('dd:' + s.id); if (!v || v.v !== DV) todo.push(s); }
     let i = 0, done = 0;
     async function worker(){ while (i < todo.length){ const s = todo[i++]; await get(s); done++; if (done % 10 === 0) onProgress(done, todo.length); } }
     await Promise.all([worker(), worker(), worker()]); return todo.length;
