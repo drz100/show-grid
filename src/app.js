@@ -2,8 +2,8 @@
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '60', APP_NOTE = 'Friends and family as critics: share your taste with a link and see who agrees with you';
-const APP_LABEL = '3.14';
+const APP_VERSION = '61', APP_NOTE = 'Show names now sit on the picture of each mini title card';
+const APP_LABEL = '3.14.1';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -872,9 +872,9 @@ function miniGrid(s){
 // Inside every show tile: a small title card picture, the season grid with the series rating block beside it, then name and run dates.
 function tileBody(s){
   const c = color(s._score);
-  return '<span class="tpic" data-tpic="'+s.id+'"></span><span class="tile-g">'+miniGrid(s)+
+  return '<span class="tpic" data-tpic="'+s.id+'"><span class="tp-name">'+WL.tag(s.id)+esc(s.n)+'</span></span><span class="tile-g">'+miniGrid(s)+
     '<span class="badge tb" style="background:'+(s._score ? c[0] : 'var(--panel)')+';color:'+(s._score ? c[1] : 'var(--muted)')+'" aria-label="Series rating '+fmt(s._score)+'">'+fmt(s._score)+'</span></span>'+
-    '<b>'+WL.tag(s.id)+esc(s.n)+'</b><span>'+esc(years(s))+'</span>';
+    '<b class="tname">'+WL.tag(s.id)+esc(s.n)+'</b><span>'+esc(years(s))+'</span>';
 }
 function tileHTML(s){ return '<button class="tile" data-tile="'+s.id+'">'+tileBody(s)+'</button>'; }
 function tilesHTML(){

@@ -990,6 +990,11 @@ details.cr-more > summary{cursor:pointer;font-size:13px;font-weight:650;color:va
 .fr-x{margin-left:8px;border:0;background:transparent;color:var(--muted);font:inherit;font-size:12px;text-decoration:underline;cursor:pointer}
 .fr-thin{margin-top:10px;font-size:14px}
 .fr-thin p{margin:6px 0}
+
+/* 3.14.1: show name on the mini title card picture (top left), not below it once the picture is in */
+.tp-name{position:absolute;z-index:2;top:6px;left:6px;max-width:calc(100% - 12px);display:none;padding:3px 8px;border-radius:7px;background:rgba(10,14,22,.78);color:#fff;font-size:13px;font-weight:750;line-height:1.2;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.tpic.has-pic .tp-name{display:block}
+.tpic.has-pic ~ b.tname{display:none}
 </style>
 </head><body>
 <div id="splash" role="dialog" aria-label="Season Grid intro"><div class="sp-bg"></div><div class="sp-c"><div class="sp-grid"><b style="--d:0"></b><b style="--d:7"></b><b style="--d:14"></b><b style="--d:1"></b><b style="--d:8"></b><b style="--d:15"></b><b style="--d:2"></b><b style="--d:9"></b><b style="--d:16"></b><b style="--d:3"></b><b style="--d:10"></b><b style="--d:17"></b><b style="--d:4"></b><b style="--d:11"></b><b style="--d:18"></b><b style="--d:5"></b><b style="--d:12"></b><b style="--d:19"></b><b style="--d:6"></b><b style="--d:13"></b></div><h1>Season Grid</h1><p class="sp-tag">TV Show Ratings &amp; Discovery</p><p>Every Season, Every Episode, at a Glance</p><button type="button" class="sp-start" id="sp-start">Start</button></div></div>
@@ -1352,8 +1357,8 @@ details.cr-more > summary{cursor:pointer;font-size:13px;font-weight:650;color:va
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '60', APP_NOTE = 'Friends and family as critics: share your taste with a link and see who agrees with you';
-const APP_LABEL = '3.14';
+const APP_VERSION = '61', APP_NOTE = 'Show names now sit on the picture of each mini title card';
+const APP_LABEL = '3.14.1';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2222,9 +2227,9 @@ function miniGrid(s){
 // Inside every show tile: a small title card picture, the season grid with the series rating block beside it, then name and run dates.
 function tileBody(s){
   const c = color(s._score);
-  return '<span class="tpic" data-tpic="'+s.id+'"></span><span class="tile-g">'+miniGrid(s)+
+  return '<span class="tpic" data-tpic="'+s.id+'"><span class="tp-name">'+WL.tag(s.id)+esc(s.n)+'</span></span><span class="tile-g">'+miniGrid(s)+
     '<span class="badge tb" style="background:'+(s._score ? c[0] : 'var(--panel)')+';color:'+(s._score ? c[1] : 'var(--muted)')+'" aria-label="Series rating '+fmt(s._score)+'">'+fmt(s._score)+'</span></span>'+
-    '<b>'+WL.tag(s.id)+esc(s.n)+'</b><span>'+esc(years(s))+'</span>';
+    '<b class="tname">'+WL.tag(s.id)+esc(s.n)+'</b><span>'+esc(years(s))+'</span>';
 }
 function tileHTML(s){ return '<button class="tile" data-tile="'+s.id+'">'+tileBody(s)+'</button>'; }
 function tilesHTML(){
