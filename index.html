@@ -1253,8 +1253,8 @@ details.acc[open] > summary::after{content:"－"}
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '51', APP_NOTE = 'The episode grid now sits right under the title card and is in the Series Overview pop-out too, Nov 28';
-const APP_LABEL = '3.9';
+const APP_VERSION = '52', APP_NOTE = 'A Cast section on the show card with links to each actor, Nov 28';
+const APP_LABEL = '3.9.1';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2162,6 +2162,8 @@ function renderDetail(){
       '</div>'+
       (s.sum?'<p class="summary">'+esc(s.sum)+(s.sum.length>=258?'…':'')+'</p>':'')+
       TAGS.chipsHTML(s))+
+    acc('cast', '🎭', 'Cast', CAST.show(s.id).length ? CAST.show(s.id).slice(0, 3).map(c => c[1]).join(', ') + (CAST.show(s.id).length > 3 ? ' and more' : '') : 'Who is in it',
+      CAST.show(s.id).length ? '<div class="people">'+CAST.show(s.id).map(c => personBtn(c[0], c[1], c[2])).join('')+'</div><p class="muted cl-note">Tap anyone to see their other shows. Guest stars are on each episode.</p>' : '<p class="muted">No cast list for this show yet.</p>')+
     acc('like', '💡', 'Shows Like This', 'Similar vibe, with the reasons', '<div id="more-like">'+LIKE.moreHTML(s)+'</div>')+
     acc('watch', '📺', 'Where to Watch', 'Streaming, rent or buy', '<div id="watch" class="watch"></div>')+
     acc('critics', '🎬', 'Critics Who Loved It', 'Simulated example critics', criticsLovedHTML(s))+
@@ -2485,7 +2487,7 @@ async function openPerson(pid){
     if (credits) credits.forEach(c => { if (S.byId[c[0]] && !(c[0] in inApp)) inApp[c[0]] = c[3]; });
     const rows = Object.entries(inApp).map(([sid, ch]) => [S.byId[sid], ch]).sort((a,b) => (b[0]._score||0) - (a[0]._score||0));
     const others = (credits || []).filter(c => !S.byId[c[0]]).sort((a,b) => (b[2]||'').localeCompare(a[2]||''));
-    body.innerHTML = '<button class="btn small" data-unperson="1">‹ Back to episode</button>'+
+    body.innerHTML = (SHEET && SHEET.fromShow ? '<button class="btn small" data-close="1">‹ Back to the show</button>' : '<button class="btn small" data-unperson="1">‹ Back to episode</button>')+
       '<div class="actor"><div class="actor-photo" id="actor-photo">'+photoHTML(name, photo)+'</div>'+
       '<div class="actor-name"><div class="sheet-show">Actor</div><h3>'+esc(name)+'</h3>'+
       '<span class="muted">'+rows.length+' show'+(rows.length===1?'':'s')+' in your Season Grid</span></div></div>'+
@@ -2872,7 +2874,9 @@ function wire(){
     if (e.target.id === 'auto-pick'){ S.picked = null; LS.set('picked', null); renderCritics(); return; }
     const hb = e.target.closest('table.heat button[data-s], .xt-ep'); if (hb){ epDetail(hb.dataset.s, hb.dataset.e); return; }
     if (e.target.closest('[data-close]')){ closeSheet(); return; }
-    const pb = e.target.closest('[data-person]'); if (pb){ openPerson(+pb.dataset.person); return; }
+    const pb = e.target.closest('[data-person]'); if (pb){
+      if (!SHEET && S.current){ const s0 = S.byId[S.current]; SHEET = {id: s0.id, idx: 0, list: allEps(s0), fromShow: true}; renderSheet(null, true); }
+      openPerson(+pb.dataset.person); return; }
     if (e.target.closest('[data-unperson]')){ if (SHEET){ SHEET.person = null; renderSheet(await EP.load(SHEET.id), false); } return; }
     const gs = e.target.closest('[data-goshow]'); if (gs){ closeSheet(); setTab('browse'); openShow(+gs.dataset.goshow); return; }
     const st = e.target.closest('[data-step]'); if (st){ stepSheet(+st.dataset.step); return; }
