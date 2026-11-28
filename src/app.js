@@ -2,8 +2,8 @@
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '49', APP_NOTE = 'Find an Episode now takes a show and several details and shows episode pictures, plus direct links in How It Works, Nov 28';
-const APP_LABEL = '3.7';
+const APP_VERSION = '50', APP_NOTE = 'Tap a streaming service to open the show there, find episodes by actor director or writer, and a clearer Series Overview button, Nov 28';
+const APP_LABEL = '3.8';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -270,14 +270,17 @@ function renderList(){
   const list = filtered();
   const f = S.f;
   const narrowed = !!norm(f.q) || activeFilters().length > 0;
-  let label = narrowed ? list.length + ' of ' + S.shows.length.toLocaleString() + ' shows' : S.shows.length.toLocaleString() + ' shows';
+  // A plain line saying why these shows are listed: how many, what narrows them, and the order.
+  const sortName = ($('#f-sort') && $('#f-sort').selectedOptions[0] || {}).textContent || 'Highest rated';
+  let label = narrowed ? 'Showing ' + list.length.toLocaleString() + ' of ' + S.shows.length.toLocaleString() + ' TV shows' : 'Showing all ' + S.shows.length.toLocaleString() + ' TV shows';
   const af = activeFilters();
-  if (af.length) label += norm(f.q) ? ' · searching all shows' : ' · filtered by ' + af.join(', ');
+  if (norm(f.q)) label += ' matching \u201c' + f.q.trim() + '\u201d';
+  if (af.length) label += ' · ' + af.join(', ');
   $('#f-reset').classList.toggle('primary', narrowed);
   $('#f-reset').textContent = narrowed ? 'Show all' : 'Reset';
   $('#f-clear').hidden = !f.q;
   if (f.sort==='critics'){ const k = list.filter(s => PRED && PRED[s.id] && !S.my[s.id]).length; label += k ? ' · '+k+' with critic picks' : ' · rate shows to get critic picks'; }
-  $('#count').textContent = label;
+  $('#count').innerHTML = esc(label) + ' · <span class="lb-s">Sorted by ' + esc(sortName) + '</span>';
   const shown = list.slice(0, S.limit);
   const hm = $('#home-m'); if (hm) hm.innerHTML = (!norm(f.q) && !activeFilters().length) ? '<div class="sectionh"><h3>Popular Picks</h3><button class="btn small" id="shuffle">Shuffle</button></div>'+tilesHTML()+'<button type="button" class="how-link" data-how>❓ Season Grid: How It Works</button>' : '';
   if (hm && hm.innerHTML) LIKE.pics();
@@ -579,19 +582,34 @@ const WATCH = (function(){
       await IDB.set(k, v); return v;
     }catch(e){ return v; }
   }
+  // Each service opens on a search for the show. These are the services' own web addresses, which iPhone and iPad
+  // hand to the service's app when it is installed; otherwise the website opens (and offers its app).
+  // TMDB doesn't give each service's exact page for a show, so services not listed here use the JustWatch page.
+  const SVC = [
+    [/netflix/i, 'https://www.netflix.com/search?q='], [/hulu/i, 'https://www.hulu.com/search?q='], [/disney/i, 'https://www.disneyplus.com/search?q='],
+    [/^(hbo )?max\b|hbo max/i, 'https://play.max.com/search?q='], [/prime video|amazon video|amazon/i, 'https://www.primevideo.com/search?phrase='],
+    [/apple tv/i, 'https://tv.apple.com/search?term='], [/peacock/i, 'https://www.peacocktv.com/search?q='], [/paramount/i, 'https://www.paramountplus.com/search/?q='],
+    [/youtube/i, 'https://www.youtube.com/results?search_query='], [/tubi/i, 'https://tubitv.com/search/'], [/crunchyroll/i, 'https://www.crunchyroll.com/search?q='],
+    [/google play/i, 'https://play.google.com/store/search?c=movies&q='], [/starz/i, 'https://www.starz.com/us/en/search?q='], [/amc\+|amc plus/i, 'https://www.amcplus.com/search?q='],
+    [/britbox/i, 'https://www.britbox.com/us/search?q='], [/pluto/i, 'https://pluto.tv/search/details?query='], [/fubo/i, 'https://www.fubo.tv/search?q='],
+  ];
+  let NOW = null;
+  function linkFor(n){ const s = NOW && S.byId[NOW.id]; const hit = SVC.find(([re]) => re.test(n));
+    if (hit && s) return hit[1] + encodeURIComponent(s.n); return NOW && NOW.link || ''; }
   function row(label, list){ if (!list || !list.length) return '';
-    return '<div class="wp-row"><span class="wp-k">'+label+'</span><span class="wp-l">'+list.map(([n, logo]) => '<span class="wp-p">'+(logo ? '<img src="'+IMG+logo+'" alt="" loading="lazy">' : '')+esc(n)+'</span>').join('')+'</span></div>'; }
+    return '<div class="wp-row"><span class="wp-k">'+label+'</span><span class="wp-l">'+list.map(([n, logo]) => { const u = linkFor(n), inner = (logo ? '<img src="'+IMG+logo+'" alt="" loading="lazy">' : '')+esc(n);
+      return u ? '<a class="wp-p" href="'+esc(u)+'" target="_blank" rel="noopener" aria-label="Open '+esc(n)+'">'+inner+'<i aria-hidden="true">↗</i></a>' : '<span class="wp-p">'+inner+'</span>'; }).join('')+'</span></div>'; }
   function html(v){
     if (!key()) return '<p class="muted">Add your free TMDB key in Data & Keys (⚙ menu) to see where this show is streaming.</p>';
     if (!v) return '<p class="muted">'+(navigator.onLine ? 'Loading…' : 'Connect to the internet once to see where this show is streaming.')+'</p>';
     const rows = row('Stream', v.sub) + row('Free', v.free) + row('Rent', v.rent) + row('Buy', v.buy);
-    return (rows || '<p class="muted">Not streaming anywhere in '+esc(v.c)+' right now.</p>')+
+    return (rows ? '<p class="wp-tip">Tap a service to open the show there. It opens in the app if you have it.</p>' + rows : '<p class="muted">Not streaming anywhere in '+esc(v.c)+' right now.</p>')+
       '<p class="wp-src">'+(v.link ? '<a href="'+esc(v.link)+'" target="_blank" rel="noopener">See all options</a> · ' : '')+'Checked '+new Date(v.t).toLocaleDateString()+' for '+esc(v.c)+'. Data by JustWatch via TMDB.</p>';
   }
   async function fill(s){
     const el = $('#watch'); if (!el) return;
-    el.innerHTML = html(await IDB.get('wp:' + s.id));
-    const v = await load(s); if (S.current === s.id && $('#watch')) $('#watch').innerHTML = html(v);
+    const c0 = await IDB.get('wp:' + s.id); NOW = {id: s.id, link: c0 && c0.link}; el.innerHTML = html(c0);
+    const v = await load(s); NOW = {id: s.id, link: v && v.link}; if (S.current === s.id && $('#watch')) $('#watch').innerHTML = html(v);
   }
   return {fill, key, tmdb, tmdbId, load};
 })();
@@ -756,8 +774,27 @@ const HOW = [
   ['📺', 'TV shows only', 'Season Grid is just for TV: series, miniseries, animation and documentaries. There are no movies. Ratings come from TVmaze, and everything except Find an Episode and streaming info works offline.']
 ];
 const HOW_GO = [['example', 'See an Example Grid ›'], ['mine', 'Open My Ratings ›'], ['wl', 'Go to My Watchlist ›'], ['critics', 'Open Critics ›'], ['find', 'Open Find an Episode ›'], ['search', 'Search TV Shows ›']];
+// A real show's grid as a worked example: its title card picture, series rating block, one row per season
+// with the BEST and LOW episodes marked, and each season's average at the end.
+function exampleGridHTML(){
+  const s = S.byId && (S.byId[169] || (TRY && S.byId[TRY[0]])); if (!s) return '';
+  const rated = []; s.s.forEach(se => se.e.forEach(e => { if (e[1]) rated.push(e); }));
+  const hi = rated.reduce((a, e) => !a || e[1] > a[1] ? e : a, null), lo = rated.reduce((a, e) => !a || e[1] < a[1] ? e : a, null);
+  const cols = Math.min(20, Math.max.apply(null, s.s.map(se => se.e.length)));
+  const c = color(s._score);
+  const rows = s.s.slice(0, 8).map(se => { const r = se.e.filter(e => e[1]), avg = r.length ? r.reduce((a, e) => a + e[1], 0) / r.length / 10 : null, ca = color(avg);
+    return '<tr><th>S' + se.n + '</th>' + Array.from({length: cols}, (_, i) => { const e = se.e[i]; if (!e) return '<td></td>';
+      const k = e === hi ? ' best' : e === lo ? ' worst' : '';
+      return '<td><i class="' + k.trim() + '" style="background:' + color(e[1] ? e[1] / 10 : null)[0] + '"></i></td>'; }).join('') +
+      '<td class="exg-avg"><span style="background:' + ca[0] + ';color:' + ca[1] + '">' + (avg ? avg.toFixed(1) : '?') + '</span></td></tr>'; }).join('');
+  return '<div class="exg" aria-label="Example grid for ' + esc(s.n) + '"><div class="exg-top"><span class="exg-pic"><span class="tpic" data-tpic="' + s.id + '"></span>' + miniGrid(s) + '</span>' +
+    '<span class="exg-h"><b>' + esc(s.n) + '</b><small>' + esc([years(s), s.net].filter(Boolean).join(' · ')) + '</small><small>Series rating</small></span>' +
+    '<span class="badge tb" style="background:' + c[0] + ';color:' + c[1] + '">' + fmt(s._score) + '</span></div>' +
+    '<table class="exg-t"><tbody>' + rows + '</tbody></table>' +
+    '<p class="exg-k">Example: ' + esc(s.n) + '. Each row is a season, each block an episode. <span class="exg-b">BEST</span> and <span class="exg-l">LOW</span> mark the top and bottom episodes, and the last number is the season average.</p></div>';
+}
 function howHTML(open){
-  return '<div class="how" id="how"><h3>Season Grid: How It Works</h3>' + HOW.map(([i, h, p], k) => '<details' + (open === k ? ' open' : '') + '><summary><span aria-hidden="true">' + i + '</span>' + h + '</summary><p>' + p + '</p>' +
+  return '<div class="how" id="how"><h3>Season Grid: How It Works</h3>' + HOW.map(([i, h, p], k) => '<details' + (open === k ? ' open' : '') + '><summary><span aria-hidden="true">' + i + '</span>' + h + '</summary><p>' + p + '</p>' + (k === 0 ? exampleGridHTML() : '') +
     '<p class="how-go"><button type="button" class="btn small primary" data-howgo="' + HOW_GO[k][0] + '">' + HOW_GO[k][1] + '</button></p></details>').join('') + '</div>';
 }
 // Each How It Works topic links straight to the feature it describes.
@@ -772,7 +809,7 @@ function openHow(){
   let w = $('#how-sheet'); if (w) w.remove();
   w = document.createElement('div'); w.id = 'how-sheet'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', 'How Season Grid works');
   w.innerHTML = '<div class="how-box"><button class="btn small how-x" type="button" aria-label="Close">✕ Close</button>' + howHTML(0) + '</div>';
-  document.body.appendChild(w);
+  document.body.appendChild(w); LIKE.pics();
   const close = () => { w.remove(); document.removeEventListener('keydown', esc1); }; const esc1 = e => { if (e.key === 'Escape') close(); };
   w.addEventListener('click', e => { if (e.target === w || e.target.closest('.how-x')) close(); }); document.addEventListener('keydown', esc1);
   w.querySelector('.how-x').focus();
@@ -792,10 +829,17 @@ function homeHTML(){
   '</div>';
 }
 // Back to the start: all shows, no search or filters, no show open, Browse tab.
+// Home from anywhere: close every pop-out, sheet, menu and open show, reset the list, and show the Home panel.
 function goHome(){
+  if (typeof OVERVIEW !== 'undefined') OVERVIEW.close(true);
+  ['#how-sheet', '#pop', '#welcome'].forEach(k => { const el = $(k); if (el) el.remove(); });
+  const ws = $('#wl-sheet'); if (ws && !ws.hidden){ ws.hidden = true; ws.innerHTML = ''; }
+  document.body.classList.remove('noscroll'); MENU.close(); QUICK.reset();
+  if ($('#f-q')) $('#f-q').value = '';
   S.f = {q:'',genre:'',sub:'',type:'',status:'',emmy:'',binge:'',hidew:'',min:'0',sort:S.f.sort || 'rating',tags:[]}; LS.set('filters', S.f); if ($('#f-tag')) $('#f-tag').value = '';
   S.current = null; S.limit = 80; if (typeof closeSheet === 'function' && SHEET) closeSheet();
   buildFilterOptions(); setTab('browse'); renderDetail(); renderList(); window.scrollTo(0, 0);
+  const dc = $('#detailcol'); if (dc) dc.scrollTop = 0;
 }
 function closeShow(){ OVERVIEW.close(true); S.current = null; renderDetail(); renderList(); if (window.innerWidth < 740) window.scrollTo(0, S.scrollY||0); }
 function renderDetail(){
@@ -810,7 +854,7 @@ function renderDetail(){
     '<button class="close-x" id="close-show" aria-label="Done with this show">✕ Done</button>'+
     TITLE.html(s)+
     '<div id="wl-ctl">'+WL.control(s.id)+'</div>'+
-    '<button class="btn ov-btn" id="ov-open"><span aria-hidden="true">📖</span> Series overview <small>story, ending &amp; everything about the show</small></button>'+TIPS.html('ov')+
+    '<button class="ov-btn" id="ov-open" aria-label="Open the series overview"><span class="ov-ic" aria-hidden="true">📖</span><span class="ov-tx"><b>Series Overview</b><small>Story, ending and everything about the show</small></span><span class="ov-go" aria-hidden="true">Open ›</span></button>'+TIPS.html('ov')+
     '<div class="meta"><span>'+s.s.length+' season'+(s.s.length===1?'':'s')+' · '+s._neps+' episodes</span>'+(s.rt?'<span>'+s.rt+' min</span>':'')+'<span>'+esc(s.st||'')+'</span></div>'+
     '<div class="chips">'+(s.t?'<span class="chip">'+esc(s.t)+'</span>':'')+s._broad.filter(x=>x!==s.t).map(g=>'<span class="chip">'+esc(g)+'</span>').join('')+s._sub.map(g=>'<span class="chip sub">'+esc(g)+'</span>').join('')+'</div>'+
     '<div class="scores">'+
@@ -2243,7 +2287,7 @@ function gridKeyHTML(){
   if (LS.get('gridKey', false)) return '';
   return '<div class="gk" id="gk"><b>How to read the grid</b><p>Each block is one episode and its rating, colored from best to worst:</p><div class="gk-row">' +
     BINS.map(b => '<span><i class="gk-c" style="background:' + b[1] + '"></i>' + esc(b[3]) + '</span>').join('') +
-    '</div><p>A gold <b>BEST</b> tag marks the highest rated episode, a purple <b>LOW</b> tag the lowest, and <b>?</b> means no rating yet. Tap any block for the episode\'s details.</p><button class="btn small" data-gk="1">Got it</button></div>';
+    '</div><p>A gold <b>BEST</b> tag marks the highest rated episode, a purple <b>LOW</b> tag the lowest, and <b>?</b> means no rating yet. Tap any block for the episode\'s details.</p>' + exampleGridHTML() + '<button class="btn small" data-gk="1">Got it</button></div>';
 }
 const QUICK = (function(){
   const ok = s => s._nr >= 8 && s._score;
@@ -2259,10 +2303,33 @@ const QUICK = (function(){
     if (k === 'surprise'){ const pool = S.shows.filter(s => ok(s) && s._score >= 8); const s = pool[Math.floor(Math.random() * pool.length)]; if (s){ setTab('browse'); openShow(s.id); } return; }
     $$('[data-quick]').forEach(b => b.setAttribute('aria-pressed', b.dataset.quick === k && open !== k));
     if (open === k){ open = null; el.innerHTML = ''; return; }
-    open = k; const [title, note, f] = SETS[k], list = f().slice(0, 12);
-    el.innerHTML = '<p class="quick-note"><b>' + title + ':</b> ' + note + '</p><div class="quick-list">' + list.map(s => '<button class="qp" data-open="' + s.id + '">' + badge(s._score) + '<span><b>' + WL.tag(s.id) + esc(s.n) + '</b><small>' + esc([years(s), s.net, s._broad.concat(s._sub).slice(0, 2).join(', ')].filter(Boolean).join(' · ')) + '</small></span></button>').join('') + '</div>';
+    open = k; render();
   }
-  return {show};
+  // Shows you rated well or reacted Loved It / Liked It to: the taste the Best Match sort works from.
+  function seeds(){ return Object.entries(S.my).filter(([id, v]) => v >= 7 && S.byId[id]).sort((a, b) => b[1] - a[1]).slice(0, 15).map(([id]) => +id); }
+  let sortBy = '';
+  function render(){
+    const el = $('#quick-out'); if (!open || !el) return;
+    const [title, note, f] = SETS[open], all = f(), mine = seeds(), canMatch = mine.length > 0;
+    const mode = sortBy === 'match' && !canMatch ? 'rating' : (sortBy || (mine.length >= 3 ? 'match' : 'rating'));
+    let list = all.slice(0, 12), why = {};
+    if (mode === 'match'){
+      const rec = {}; LIKE.recommend(mine, 4000).forEach(r => { rec[r.s.id] = r; });
+      const sc = s => rec[s.id] ? rec[s.id].sc : -99;
+      list = all.slice().sort((a, b) => sc(b) - sc(a) || b._score - a._score).slice(0, 12);
+      list.forEach(s => { const r = rec[s.id]; if (!r) return; const q = S.myQ[r.from.id], v = S.my[r.from.id] || 0;
+        why[s.id] = 'Because you ' + (q === 'love' || v >= 9 ? 'loved ' : 'liked ') + r.from.n + (r.why && r.why[0] ? ': ' + r.why[0] : ''); });
+    }
+    const btn = (m, l, dis) => '<button type="button" class="qs-b" data-qsort="' + m + '" aria-pressed="' + (mode === m) + '"' + (dis ? ' disabled' : '') + '>' + l + '</button>';
+    el.innerHTML = '<p class="quick-note"><b>' + title + ':</b> ' + note + '</p>' +
+      '<div class="qs"><span>Sort</span>' + btn('rating', '⭐ Highest Rated') + btn('match', '💡 Best Match for You', !canMatch) + '</div>' +
+      (canMatch ? '' : '<p class="qs-hint">Rate a few shows, or tap Loved It or Liked It on them, to sort these by how likely you are to like them.</p>') +
+      '<div class="quick-list">' + list.map(s => '<button class="qp" data-open="' + s.id + '">' + badge(s._score) + '<span><b>' + WL.tag(s.id) + esc(s.n) + '</b><small>' + esc([years(s), s.net, s._broad.concat(s._sub).slice(0, 2).join(', ')].filter(Boolean).join(' · ')) + '</small>' +
+        (why[s.id] ? '<small class="qp-why">' + esc(why[s.id]) + '</small>' : '') + '</span></button>').join('') + '</div>';
+    el.querySelectorAll('[data-qsort]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); sortBy = b.dataset.qsort; render(); }));
+  }
+  function reset(){ open = null; sortBy = ''; const el = $('#quick-out'); if (el) el.innerHTML = ''; $$('[data-quick]').forEach(b => b.setAttribute('aria-pressed', 'false')); }
+  return {show, reset};
 })();
 const FAV = (function(){
   const picks = () => LS.get('favPicks', []).filter(id => S.byId[id]);
@@ -2343,6 +2410,7 @@ const SCORES = (function(){
    this device, so a search you have done before also works offline. */
 const FIND = (function(){
   const API = 'https://en.wikipedia.org/w/api.php?format=json&origin=*&formatversion=2&';
+  const nm = t => (t || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const TPL = ' hastemplate:"Infobox television episode|Infobox Simpsons episode|Infobox Doctor Who episode"';
   const QSTOP = new Set('a an the and or but of to in on at for with by from as is are was were be his her their its this that who what when where he she they him them it i you we my your so then there do does did not all some just very can get gets got has have had episode show season scene part one guy girl man woman thing remember something someone time way where while about into out up says say said goes go'.split(' '));
   const norm = t => (t || '').toLowerCase().replace(/\(.*?\)/g, '').replace(/&/g, 'and').replace(/[^a-z0-9]+/g, ' ').replace(/^the /, '').trim();
@@ -2374,11 +2442,15 @@ const FIND = (function(){
     return null;
   }
   const stem = w => w.replace(/'s$/, '').slice(0, 5);
+  // A whole infobox field (credits often run over several lines), and whether every part of a typed name is in it.
+  const field = (txt, k) => { const m = new RegExp('\\|\\s*' + k + '\\s*=([\\s\\S]*?)(?=\\n\\s*\\||\\n\\}\\})').exec(txt); return m ? clean(m[1]) : ''; };
+  const hasName = (t, n) => { const f = ' ' + nm(t) + ' '; return nm(n).split(' ').filter(Boolean).every(w => f.includes(' ' + w + ' ')); };
   async function getJ(u){ const r = await fetch(u); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }
   // opt.sid limits results to one show (and opt.sn to one season of it).
   async function search(q, opt){
     opt = opt || {};
-    const key = 'fe:' + (opt.sid ? opt.sid + ':' + (opt.sn || '') + ':' : '') + q.toLowerCase().replace(/\s+/g, ' ').trim();
+    const ppl = ['actor', 'dir', 'wri'].map(k => (opt[k] || '').toLowerCase().trim()).join('|');
+    const key = 'fe:' + (opt.sid ? opt.sid + ':' + (opt.sn || '') + ':' : '') + (ppl !== '||' ? ppl + ':' : '') + q.toLowerCase().replace(/\s+/g, ' ').trim();
     const saved = async () => { const v = await IDB.get(key); if (v) return v.map(x => Object.assign(x, {s: S.byId[x.sid]})).filter(x => x.s); throw new Error('offline'); };
     if (!navigator.onLine) return saved();
     try{ return await live(q, key, opt); }catch(e){ return saved(); }
@@ -2387,13 +2459,16 @@ const FIND = (function(){
     // Every detail together first (Wikipedia matches all the words anywhere in the episode's article), then any of the
     // telling words, so a memory with one wrong or missing word still turns up as a close match.
     const kw = [...new Set(q.toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/).filter(w => w.length > 2 && !QSTOP.has(w)))];
-    const words = q.replace(/[,+&]/g, ' ').replace(/\s+and\s+/gi, ' ').trim();
+    // People are searched as whole names, so "Rian Johnson" must appear together in the episode's article.
+    const quote = n => n ? ' "' + n.replace(/"/g, '') + '"' : '';
+    const people = quote(opt.actor) + quote(opt.dir) + quote(opt.wri);
+    const words = (q.replace(/[,+&]/g, ' ').replace(/\s+and\s+/gi, ' ').trim() + people).trim();
     const sh = opt.sid && S.byId[opt.sid];
     const ask = s => getJ(API + 'action=query&list=search&srlimit=20&srprop=snippet&srsearch=' + encodeURIComponent(s + TPL)).then(j => (j.query && j.query.search) || []).catch(() => []);
     const [a1, a2, any] = await Promise.all([
       ask(words + (sh ? ' "' + sh.n.replace(/"/g, '') + '"' : '')),
       sh ? ask(words) : Promise.resolve([]),
-      kw.length > 1 ? ask(kw.join(' OR ')) : Promise.resolve([])]);
+      kw.length > 1 ? ask(kw.join(' OR ') + (people ? ' ' + people : '')) : Promise.resolve([])]);
     const all = new Set(a1.concat(a2).map(h => h.title));
     const hits = [], had = new Set(); a1.concat(a2, any).forEach(h => { if (!had.has(h.title) && hits.length < 45){ had.add(h.title); hits.push(h); } });
     if (!hits.length){ IDB.set(key, []); return []; }
@@ -2405,6 +2480,9 @@ const FIND = (function(){
     const ks = kw.map(stem), scored = [];
     hits.forEach((h, i) => { const tt = red[h.title] || h.title, txt = info[tt]; const p = txt && place(tt, txt); if (!p) return;
       if (opt.sid && p.s.id !== opt.sid) return; if (opt.sn && p.sn !== opt.sn) return;
+      // A director or writer must be named in the episode's own credits, not just mentioned somewhere.
+      if (opt.dir && !hasName(field(txt, 'director'), opt.dir)) return;
+      if (opt.wri && !hasName(['writer', 'teleplay', 'story'].map(k => field(txt, k)).join(' '), opt.wri)) return;
       const body = (tt + ' ' + clean(txt.replace(/\{\{Infobox[\s\S]*?\n\}\}/, '')) + ' ' + (h.snippet || '').replace(/<[^>]+>/g, '')).toLowerCase().replace(/[^a-z0-9]+/g, ' ');
       const ws = new Set(body.split(' ').map(stem)), every = all.has(h.title);
       scored.push({p, h, every, sc: ks.filter(k => ws.has(k)).length / (ks.length || 1) + (every ? 1 : 0) - i * 0.005}); });
@@ -2422,7 +2500,6 @@ const FIND = (function(){
     return out ? '…' + out.trim() + '…' : '';
   }
   // The show box: an exact name, or the best-known show that starts with what was typed.
-  const nm = t => (t || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   function showFor(v){ const k = nm(v); if (!k || !S.shows) return null;
     const by = f => S.shows.filter(f).sort((a, b) => (b.w || 0) - (a.w || 0))[0];
     return by(s => nm(s.n) === k) || by(s => nm(s.n).startsWith(k + ' ')) || null; }
@@ -2456,14 +2533,17 @@ const FIND = (function(){
   async function run(){
     const qi = $('#fe-q'), out = $('#fe-out'); if (!out || !qi) return;
     const q = qi.value.trim(), sh = showFor($('#fe-show').value), sn = +$('#fe-sn').value || 0;
-    $('#fe-clear').hidden = !(q || $('#fe-show').value);
-    if (q.length < 3){ out.innerHTML = sh ? '<p class="muted">Now describe what happened in ' + esc(sh.n) + '.</p>' : ''; return; }
+    const actor = $('#fe-actor').value.trim(), dir = $('#fe-dir').value.trim(), wri = $('#fe-wri').value.trim(), anyP = actor || dir || wri;
+    $('#fe-clear').hidden = !(q || $('#fe-show').value || anyP);
+    $('#fe-pn').textContent = [actor, dir, wri].filter(Boolean).length ? '(' + [actor, dir, wri].filter(Boolean).length + ' in use)' : '';
+    if (q.length < 3 && !(anyP && (anyP.length >= 3))){ out.innerHTML = sh ? '<p class="muted">Now describe what happened in ' + esc(sh.n) + ', or add an actor, director or writer.</p>' : ''; return; }
     const my = ++runN; out.innerHTML = '<p class="muted">Looking…</p>';
     let res;
-    try{ res = await search(q, {sid: sh ? sh.id : 0, sn}); }
+    try{ res = await search(q, {sid: sh ? sh.id : 0, sn, actor, dir, wri}); }
     catch(e){ if (my === runN) out.innerHTML = '<p class="muted">Finding an episode needs an internet connection. Searches you have already done work offline.</p>'; return; }
     if (my !== runN) return;
-    const where = sh ? ' in ' + esc(sh.n) + (sn ? ', Season ' + sn : '') : '';
+    const where = (sh ? ' in ' + esc(sh.n) + (sn ? ', Season ' + sn : '') : '') +
+      (actor ? ' with ' + esc(actor) : '') + (dir ? ', directed by ' + esc(dir) : '') + (wri ? ', written by ' + esc(wri) : '');
     const every = res.filter(x => x.all), close = res.filter(x => !x.all);
     out.innerHTML = res.length ?
       (every.length ? '<h4 class="fe-g">Matches every detail' + where + '</h4><div class="fe-list">' + every.map(row).join('') + '</div>' : '<p class="muted">No episode matched every detail' + where + '. Here are the closest.</p>') +
@@ -2473,7 +2553,7 @@ const FIND = (function(){
     pics(out);
   }
   function clear(){
-    $('#fe-q').value = ''; $('#fe-show').value = ''; seasons(); runN++; $('#fe-out').innerHTML = ''; $('#fe-clear').hidden = true; $('#fe-q').focus();
+    $('#fe-q').value = ''; $('#fe-show').value = ''; ['#fe-actor', '#fe-dir', '#fe-wri'].forEach(k => { $(k).value = ''; }); $('#fe-pn').textContent = ''; seasons(); runN++; $('#fe-out').innerHTML = ''; $('#fe-clear').hidden = true; $('#fe-q').focus();
   }
   let timer = 0;
   function wire(){
@@ -2488,6 +2568,7 @@ const FIND = (function(){
     shw.addEventListener('keydown', e => { if (e.key === 'Enter'){ const sh = showFor(shw.value); if (sh) shw.value = sh.n; seasons(); q.focus(); } });
     $('#fe-sn').addEventListener('change', now);
     $('#fe-go').addEventListener('click', now);
+    ['#fe-actor', '#fe-dir', '#fe-wri'].forEach(k => { const el = $(k); el.addEventListener('input', soon); el.addEventListener('keydown', e => { if (e.key === 'Enter'){ now(); el.blur(); } }); });
     $('#fe-clear').addEventListener('click', clear);
     $$('[data-fex]').forEach(b => b.addEventListener('click', () => { const [s, t] = b.dataset.fex.split('|'); shw.value = t ? s : ''; seasons(); q.value = t || s; now(); }));
     $('#fe-out').addEventListener('click', e => {
@@ -2657,6 +2738,7 @@ const MENU = (function(){
     const nav = $('nav.menu');
     nav.addEventListener('click', e => {
       const d = e.target.closest('[data-dd]'); if (d){ toggle(d.dataset.dd); return; }
+      if (e.target.closest('[data-home]')){ close(); goHome(); return; }
       const t = e.target.closest('[data-tab]'); if (t){ close(); setTab(t.dataset.tab); return; }
       const q = e.target.closest('[data-qk]'); if (q){ close(); quick(q.dataset.qk); return; }
       if (e.target.closest('[data-share]')) close();

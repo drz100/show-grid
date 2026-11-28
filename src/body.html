@@ -4,7 +4,7 @@
     <button class="brand" id="home-btn" aria-label="Season Grid home: show all shows"><i aria-hidden="true"><b style="background:#1a7f37"></b><b style="background:#7cc24a"></b><b style="background:#f2c94c"></b><b style="background:#f2994a"></b><b style="background:#1a7f37"></b><b style="background:#e05252"></b></i><span class="brand-t">Season Grid<small>TV Show Ratings &amp; Discovery</small></span></button>
     <span class="net" id="net">Online</span>
     <nav class="menu" aria-label="Sections">
-      <button data-tab="browse" aria-current="true">All Shows</button>
+      <button data-tab="browse" data-home aria-current="true"><span aria-hidden="true">⌂</span> Home</button>
       <button data-tab="wl" class="wl-tab"><span class="wl-ic" aria-hidden="true">🔖</span><span class="wl-lbl">Watchlist</span><em id="wl-n" aria-label="shows to watch"></em></button>
       <div class="dd"><button class="dd-b" data-dd="discover" aria-haspopup="true" aria-expanded="false">Discover<i aria-hidden="true">▾</i></button>
         <div class="dd-m" id="dd-discover" hidden>
@@ -71,7 +71,10 @@
             <label>Watched<select id="f-hidew"><option value="">Show all</option><option value="1">Hide watched</option></select></label>
             <label>Emmys<select id="f-emmy"><option value="">Any</option><option value="won">Emmy winners</option><option value="nom">Nominated</option></select></label>
             <div class="rng-f"><span class="rng-h">Rating <b id="f-rng-l">Any</b></span><div class="rng"><i class="rng-fill" id="f-rng-fill"></i><input type="range" id="f-min" min="0" max="10" step="0.5" value="0" aria-label="Lowest rating"><input type="range" id="f-max" min="0" max="10" step="0.5" value="10" aria-label="Highest rating"></div></div>
-            <label>Sort by<select id="f-sort">
+          </div>
+          <div class="listbar">
+            <p class="lb-why" id="count" aria-live="polite"></p>
+            <div class="lb-row"><label class="lb-sort"><span>Sorted by</span><select id="f-sort">
               <option value="rating">Highest rated</option>
               <option value="epavg">Best episode average</option>
               <option value="peak">Best single episode</option>
@@ -83,9 +86,8 @@
               <option value="binge">Most binge-worthy</option>
               <option value="new">Newest</option>
               <option value="name">Name A–Z</option>
-            </select></label>
+            </select></label><button class="btn small" id="f-reset">Reset</button></div>
           </div>
-          <div class="count"><span id="count"></span><button class="btn small" id="f-reset">Reset</button></div>
           <div class="list" id="list" role="listbox" aria-label="Shows"></div>
         </div>
         <div class="detailcol" id="detailcol"></div>
@@ -101,6 +103,12 @@
           <label class="fe-l"><span>Show <small>(optional)</small></span><span class="fe-sw"><input type="search" id="fe-show" list="fe-shows" placeholder="Any TV show" autocomplete="off"><b id="fe-show-ok" hidden aria-label="Show found">✓</b></span></label>
           <label class="fe-l" id="fe-sn-l" hidden>Season<select id="fe-sn"><option value="">Any season</option></select></label>
           <label class="fe-l fe-full">What happened<input type="search" id="fe-q" placeholder="e.g. Picard, flute, alien probe" autocomplete="off"></label>
+          <details class="fe-more fe-full"><summary>People in it <small>(optional)</small> <em id="fe-pn"></em></summary>
+            <div class="fe-ppl">
+              <label class="fe-l">Actor or guest star<input type="search" id="fe-actor" placeholder="e.g. Patrick Stewart" autocomplete="off"></label>
+              <label class="fe-l">Director<input type="search" id="fe-dir" placeholder="e.g. Rian Johnson" autocomplete="off"></label>
+              <label class="fe-l">Writer<input type="search" id="fe-wri" placeholder="e.g. Vince Gilligan" autocomplete="off"></label>
+            </div></details>
           <div class="fe-btns"><button type="button" class="btn primary" id="fe-go">🔎 Find Episodes</button><button type="button" class="btn" id="fe-clear" hidden>✕ Clear and Start Over</button></div>
           <datalist id="fe-shows"></datalist>
         </div>
