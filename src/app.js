@@ -2,8 +2,8 @@
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '65', APP_NOTE = 'Fixed the Next button on the welcome cards';
-const APP_LABEL = '3.15.3';
+const APP_VERSION = '66', APP_NOTE = 'Pick your favorite shows any time in Discover › Tune My Picks';
+const APP_LABEL = '3.16';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2040,6 +2040,8 @@ function wire(){
     const fv = e.target.closest('[data-fav]'); if (fv){ FAV.toggle(+fv.dataset.fav); return; }
     if (e.target.closest('[data-fav-go]')){ FAV.finish(); return; }
     if (e.target.closest('[data-fav-skip]')){ FAV.skip(); return; }
+    if (e.target.closest('[data-fav-open]')){ setTab('tune'); return; }
+    if (e.target.closest('[data-fav-clear]')){ FAV.clear(); return; }
   });
   document.addEventListener('input', e => { if (e.target.id === 'fav-q') FAV.update(); });
   TIPS.fill(); CLAMP.start(); POP.check();
@@ -2093,8 +2095,9 @@ function wire(){
 function setTab(t){
   if (t === 'shows') t = 'browse';
   S.tab = t; window.scrollTo(0, 0); MENU.mark(t);
-  ['browse','wl','top','look','like','find','binge','critics','mine','emmys','data'].forEach(v => { $('#v-'+v).hidden = v !== t; });
+  ['browse','wl','top','look','tune','like','find','binge','critics','mine','emmys','data'].forEach(v => { $('#v-'+v).hidden = v !== t; });
   if (t==='look') LOOK.renderTab();
+  if (t==='tune') FAV.renderTab();
   if (t==='find'){ const q = $('#fe-q'); if (q && !q.value && window.innerWidth >= 740) q.focus(); }
   if (t==='wl') WL.render();
   if (t==='browse' && S.current && S.byId[S.current]) WATCH.fill(S.byId[S.current]);
@@ -2643,35 +2646,43 @@ const QUICK = (function(){
   function reset(){ open = null; sortBy = ''; const el = $('#quick-out'); if (el) el.innerHTML = ''; $$('[data-quick]').forEach(b => b.setAttribute('aria-pressed', 'false')); }
   return {show, reset};
 })();
+/* Favorites: Discover › Tune My Picks lets anyone pick 3 or more shows they love, any time.
+   Home just shows a small, dismissible nudge until there are 3 ratings. */
 const FAV = (function(){
   const picks = () => LS.get('favPicks', []).filter(id => S.byId[id]);
-  const active = () => !LS.get('favDone', false) && Object.keys(S.my).length < 3;
+  const nudge = () => !LS.get('favDone', false) && Object.keys(S.my).length < 3;
   function pool(){ return S.shows.filter(s => s._nr >= 8 && (s.w || 0) >= 96 && s._score >= 8).sort((a, b) => b._score - a._score).slice(0, 12); }
   function render(){
     const el = $('#fav'); if (!el) return;
-    if (!active()){ el.innerHTML = ''; return; }
+    el.innerHTML = nudge() ? '<div class="fav-nudge"><span>⭐ Pick 3 favorites for better suggestions</span><button type="button" class="btn small primary" data-fav-open="1">Pick Favorites</button><button type="button" class="fav-x" data-fav-skip="1" aria-label="Dismiss">✕</button></div>' : '';
+  }
+  function renderTab(){
+    const el = $('#tune'); if (!el) return;
     if (!$('#fav-q')){
-      el.innerHTML = '<div class="fav"><h3>New here? Pick 3 shows you love</h3><p class="fav-p">We\'ll use them to find shows like them and critics who share your taste.</p>' +
+      el.innerHTML = '<div class="fav fav-tab"><h3>🎯 Tune My Picks</h3><p class="fav-p">Pick 3 or more shows you love. We\'ll rate them 9 out of 10 for you, find shows like them and match you with critics who share your taste. Come back any time to add more.</p>' +
         '<input type="search" id="fav-q" placeholder="Search TV shows you love" autocomplete="off" aria-label="Search for a show you love"><div class="fav-list" id="fav-list"></div><div class="fav-bar" id="fav-bar"></div></div>';
     }
     update();
   }
   function update(){
+    if (!$('#fav-q')) return;
     const q = norm($('#fav-q').value), p = picks();
     const list = q ? S.shows.filter(s => norm(s.n).includes(q)).sort((a, b) => (b._score || 0) - (a._score || 0)).slice(0, 12) : pool();
     const shown = p.map(id => S.byId[id]).concat(list.filter(s => !p.includes(s.id)));
-    $('#fav-list').innerHTML = shown.map(s => '<button class="fav-chip" data-fav="' + s.id + '" aria-pressed="' + p.includes(s.id) + '">' + (p.includes(s.id) ? '✓ ' : '') + esc(s.n) + '</button>').join('') || '<p class="note">No show by that name.</p>';
-    $('#fav-bar').innerHTML = '<span>' + Math.min(p.length, 3) + ' of 3 picked</span><button class="btn small" data-fav-skip="1">Not now</button><button class="btn primary" data-fav-go="1"' + (p.length >= 3 ? '' : ' disabled') + '>Show my recommendations</button>';
+    const dup = new Set(shown.map(s => s.n).filter((x, i, a) => a.indexOf(x) !== i));
+    $('#fav-list').innerHTML = shown.map(s => '<button class="fav-chip" data-fav="' + s.id + '" aria-pressed="' + p.includes(s.id) + '">' + (p.includes(s.id) ? '✓ ' : '') + esc(s.n) + (dup.has(s.n) ? ' <small>(' + esc(s.y || s.c || '') + ')</small>' : '') + (S.my[s.id] ? ' <small>(' + S.my[s.id] + ')</small>' : '') + '</button>').join('') || '<p class="note">No show by that name.</p>';
+    $('#fav-bar').innerHTML = '<span>' + p.length + ' picked' + (p.length < 3 ? ' (pick ' + (3 - p.length) + ' more)' : '') + '</span>' + (p.length ? '<button class="btn small" data-fav-clear="1">Clear</button>' : '') + '<button class="btn primary" data-fav-go="1"' + (p.length >= 3 ? '' : ' disabled') + '>Show My Recommendations</button>';
   }
-  function toggle(id){ let p = picks(); p = p.includes(id) ? p.filter(x => x !== id) : p.concat(id).slice(-5); LS.set('favPicks', p); update(); }
+  function toggle(id){ let p = picks(); p = p.includes(id) ? p.filter(x => x !== id) : p.concat(id).slice(-12); LS.set('favPicks', p); update(); }
+  function clear(){ LS.set('favPicks', []); update(); }
   function finish(){
     const p = picks(); if (p.length < 3) return;
     p.forEach(id => { if (!S.my[id]) setRating(id, 9, true); }); LS.set('my', S.my); LS.set('myT', S.myT); Sync.soon();
     S.likeSeeds = p.slice(); LS.set('likeSeeds', S.likeSeeds); LS.set('favDone', true); render(); renderList(); setTab('like');
-    toast('Rated your favorites 9 out of 10. Here are shows like them.');
+    toast('Your favorites are rated. Here are shows like them.');
   }
   function skip(){ LS.set('favDone', true); render(); }
-  return {render, update, toggle, finish, skip};
+  return {render, renderTab, update, toggle, finish, skip, clear};
 })();
 
 /* ---------- Easier reading: long text shows a short snippet with "More" ---------- */
