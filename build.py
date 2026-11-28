@@ -24,3 +24,7 @@ pwa = f'''<!doctype html>
 for f in ('sw.js','manifest.webmanifest'): shutil.copy(src/f, dist/f)
 (prev/'index.html').write_text(head_common + '<style>\n' + css + '</style>\n' + body + '\n<script>' + js + '</script>\n')
 print('ok')
+import re, json
+_v = re.search(r"const APP_VERSION = '(\d+)', APP_NOTE = '([^']*)'", js)
+(dist/'version.json').write_text(json.dumps({'version': _v.group(1), 'note': 'New: ' + _v.group(2).split(',')[0] + '.'}))
+print('version', _v.group(1))

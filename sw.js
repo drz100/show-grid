@@ -1,5 +1,5 @@
 // Season Grid offline cache. Bump VERSION when files change.
-const VERSION = 'sg-v7';
+const VERSION = 'sg-v8';
 const IMG = 'sg-img'; // episode pictures; kept across app updates
 const FILES = ['./', 'index.html', 'data.json', 'cast.json', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
@@ -14,6 +14,9 @@ self.addEventListener('fetch', e => {
   }
   if (url.origin !== location.origin) return; // API calls go straight to the network
   // Network first so updates arrive when online; cache when offline.
-  e.respondWith(fetch(e.request).then(r => { const copy = r.clone(); caches.open(VERSION).then(c => c.put(e.request, copy)); return r; })
+  // version.json is never cached, so update checks always see the server.
+  if (url.pathname.endsWith('/version.json')) return;
+  // Skip the browser's HTTP cache (GitHub Pages lets it keep files 10 minutes) so updates show on the next open.
+  e.respondWith(fetch(e.request.url, {cache: 'no-cache', credentials: 'same-origin'}).then(r => { const copy = r.clone(); caches.open(VERSION).then(c => c.put(e.request, copy)); return r; })
     .catch(() => caches.match(e.request, {ignoreSearch: true}).then(r => r || caches.match('index.html'))));
 });
