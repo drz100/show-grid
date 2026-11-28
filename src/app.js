@@ -2,8 +2,8 @@
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '64', APP_NOTE = 'Share links now always show the link with a big Copy button';
-const APP_LABEL = '3.15.2';
+const APP_VERSION = '65', APP_NOTE = 'Fixed the Next button on the welcome cards';
+const APP_LABEL = '3.15.3';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2467,15 +2467,20 @@ const SPLASH = (function(){
     const w = document.createElement('div'); w.id = 'welcome'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', 'Welcome to Season Grid');
     w.innerHTML = '<div class="wl-box"><div class="wl-cards">' + CARDS.map(([h, p], i) => '<section class="wl-card"><div class="wl-art">' + gridArt(i) + '</div><h2>' + h + '</h2><p>' + p + '</p></section>').join('') + '</div>' +
       '<div class="wl-dots">' + CARDS.map((_, i) => '<i' + (i ? '' : ' class="on"') + '></i>').join('') + '</div>' +
-      '<div class="wl-btns"><button class="btn" id="wl-skip">Skip</button><button class="btn primary" id="wl-next">Next</button></div></div>';
+      '<div class="wl-btns"><button type="button" class="btn" id="wc-skip">Skip</button><button type="button" class="btn primary" id="wc-next">Next</button></div></div>';
     document.body.appendChild(w);
     const track = w.querySelector('.wl-cards'), dots = w.querySelectorAll('.wl-dots i');
-    const at = () => Math.round(track.scrollLeft / track.clientWidth);
-    const sync = () => { const i = at(); dots.forEach((d, k) => d.classList.toggle('on', k === i)); $('#wl-next').textContent = i === CARDS.length - 1 ? 'Start' : 'Next'; };
+    // The welcome buttons have their own ids (wc-): the Watchlist page also has a #wl-next, which used to catch the Next tap.
+    const next = w.querySelector('#wc-next'); let cur = 0;
+    const at = () => Math.max(0, Math.min(CARDS.length - 1, Math.round(track.scrollLeft / (track.clientWidth || 1))));
+    const sync = () => { cur = at(); dots.forEach((d, k) => d.classList.toggle('on', k === cur)); next.textContent = cur === CARDS.length - 1 ? 'Start' : 'Next'; };
     track.addEventListener('scroll', () => requestAnimationFrame(sync));
     const close = () => { LS.set('welcomed', true); w.remove(); };
-    $('#wl-skip').onclick = close;
-    $('#wl-next').onclick = () => { const i = at(); if (i >= CARDS.length - 1) close(); else { track.scrollTo({left: (i + 1) * track.clientWidth}); setTimeout(sync, 50); } };
+    w.querySelector('#wc-skip').onclick = close;
+    next.onclick = () => { const i = Math.max(cur, at()); if (i >= CARDS.length - 1){ close(); return; }
+      const x = (i + 1) * track.clientWidth; try{ track.scrollTo({left: x, behavior: 'smooth'}); }catch(e){ track.scrollLeft = x; }
+      cur = i + 1; dots.forEach((d, k) => d.classList.toggle('on', k === cur)); next.textContent = cur === CARDS.length - 1 ? 'Start' : 'Next';
+      setTimeout(() => { if (Math.abs(track.scrollLeft - x) > 4) track.scrollLeft = x; }, 450); };
   }
   function gridArt(seed){
     const cols = ['#0e6b2f', '#2e9e48', '#86c95a', '#f2c94c', '#f2994a', '#e05252'];
