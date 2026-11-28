@@ -222,6 +222,26 @@ table.heat td button.imdb::after{content:"";position:absolute;top:3px;right:3px;
 .lg-imdb{background:var(--empty);position:relative}
 .lg-imdb::after{content:"";position:absolute;top:2px;right:2px;width:4px;height:4px;border-radius:50%;background:var(--fg)}
 #fill-prog:empty{display:none}
+
+/* Emmys */
+.emtag{display:inline-block;margin-left:6px;font-size:11px;font-weight:700;color:var(--best)}
+.emtag.nom{color:var(--muted);font-weight:600}
+.emscore{border:0;font:inherit;text-align:left;cursor:pointer;color:inherit}
+.emscore small:last-child{display:block;text-transform:none;letter-spacing:0}
+.em-list{list-style:none;margin:6px 0 10px;padding:0}
+.em-row{display:grid;grid-template-columns:44px 82px minmax(0,1fr);gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:14px;align-items:baseline}
+.em-row.tap{cursor:pointer}
+.em-y{font-variant-numeric:tabular-nums;color:var(--muted);font-weight:600}
+.em-k{font-size:12px;font-weight:700;color:var(--muted)}
+.em-row.won .em-k{color:var(--best)}
+.em-row.won .em-k::before{content:"🏆 "}
+.em-c small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.em-yh{font-weight:800;font-size:15px;padding:12px 0 4px}
+.em-top{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
+.em-show{border:1px solid var(--line);background:var(--panel2);border-radius:10px;padding:6px 10px;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.em-show b{display:block;font-size:13px}.em-show span{font-size:12px;color:var(--muted)}
+.em-filters{margin-bottom:8px}
+@media (max-width:739px){ .em-row{grid-template-columns:40px minmax(0,1fr)} .em-k{grid-column:2} .em-c{grid-column:2} }
 </style>
 </head><body>
 <div class="app">
@@ -232,6 +252,7 @@ table.heat td button.imdb::after{content:"";position:absolute;top:3px;right:3px;
       <button data-tab="browse" aria-current="true">Browse</button>
       <button data-tab="critics">Critics</button>
       <button data-tab="mine">My ratings</button>
+      <button data-tab="emmys">Emmys</button>
       <button data-tab="data">Data</button>
     </nav>
   </header>
@@ -247,6 +268,7 @@ table.heat td button.imdb::after{content:"";position:absolute;top:3px;right:3px;
             <label>Sub-genre<select id="f-sub"></select></label>
             <label>Category<select id="f-type"></select></label>
             <label>Status<select id="f-status"><option value="">Any</option><option>Running</option><option>Ended</option></select></label>
+            <label>Emmys<select id="f-emmy"><option value="">Any</option><option value="won">Emmy winners</option><option value="nom">Nominated</option></select></label>
             <label>Minimum rating<select id="f-min"><option value="0">Any</option><option value="7">7+</option><option value="7.5">7.5+</option><option value="8">8+</option><option value="8.5">8.5+</option><option value="9">9+</option></select></label>
             <label>Sort by<select id="f-sort">
               <option value="rating">Highest rated</option>
@@ -256,6 +278,7 @@ table.heat td button.imdb::after{content:"";position:absolute;top:3px;right:3px;
               <option value="critics">Like-minded critics' pick</option>
               <option value="rt">Rotten Tomatoes</option>
               <option value="mc">Metacritic</option>
+              <option value="emmy">Most Emmy wins</option>
               <option value="new">Newest</option>
               <option value="name">Name A–Z</option>
             </select></label>
@@ -287,6 +310,20 @@ table.heat td button.imdb::after{content:"";position:absolute;top:3px;right:3px;
         <h3>Your ratings</h3>
         <p class="note">Rate shows from their page. These drive the critic matching. Rate at least 3 shows you loved and a couple you didn't.</p>
         <div id="mine-list"></div>
+      </div>
+    </section>
+
+    <section class="view" id="v-emmys" hidden>
+      <div class="panel">
+        <h3>Primetime Emmy Awards</h3>
+        <div class="filters em-filters">
+          <label>Year<select id="em-year"></select></label>
+          <label>Award<select id="em-group"><option value="">All awards</option><option value="Series">Best series</option><option value="Acting">Acting</option><option value="Writing">Writing</option><option value="Directing">Directing</option><option value="Craft">Craft and technical</option></select></label>
+          <label class="full">Show<input type="search" id="em-q" placeholder="Any show" autocomplete="off"></label>
+          <label class="row" style="font-size:14px;flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="em-won"> Winners only</label>
+        </div>
+        <div id="emmy-out"></div>
+        <p class="note">Emmys from 1949 to 2026, from Wikipedia's ceremony pages (CC BY-SA). Craft awards such as animation, guest acting and editing are included from 2005 on.</p>
       </div>
     </section>
 
@@ -363,12 +400,12 @@ table.heat td button.imdb::after{content:"";position:absolute;top:3px;right:3px;
     </section>
   </main>
   <div id="ep-sheet" hidden></div>
-  <footer class="src">Show and episode ratings from <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVmaze</a> (CC BY-SA). Rotten Tomatoes and Metacritic scores via <a href="https://www.omdbapi.com" target="_blank" rel="noopener">OMDb</a> when a key is added. Simulated critics are generated examples, not real people.</footer>
+  <footer class="src">Show and episode ratings from <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVmaze</a> (CC BY-SA). Rotten Tomatoes and Metacritic scores via <a href="https://www.omdbapi.com" target="_blank" rel="noopener">OMDb</a> when a key is added. Emmy awards from <a href="https://en.wikipedia.org/wiki/Primetime_Emmy_Award" target="_blank" rel="noopener">Wikipedia</a> (CC BY-SA). Simulated critics are generated examples, not real people.</footer>
 </div>
 
 <script>(function(){
 'use strict';
-const APP_VERSION = '9', APP_NOTE = 'search finds every show, Nov 28';
+const APP_VERSION = '10', APP_NOTE = 'Emmy awards, Nov 28';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -565,14 +602,14 @@ function buildFilterOptions(){
   fillSelect($('#f-genre'), 'Any genre', Array.from(b).sort());
   fillSelect($('#f-sub'), 'Any sub-genre', Array.from(sub).sort());
   fillSelect($('#f-type'), 'Any category', Array.from(t).sort());
-  ['q','genre','sub','type','status','min','sort'].forEach(k => { const el = $('#f-'+k); if (el) el.value = S.f[k] || (k==='min'?'0':k==='sort'?'rating':''); });
+  ['q','genre','sub','type','status','emmy','min','sort'].forEach(k => { const el = $('#f-'+k); if (el) el.value = S.f[k] || (k==='min'?'0':k==='sort'?'rating':''); });
 }
 let PRED = null;
 // Filters other than the name search, as readable labels (for the "filters on" note).
 function activeFilters(){
   const f = S.f, out = [];
   if (f.genre) out.push(f.genre); if (f.sub) out.push(f.sub); if (f.type) out.push(f.type);
-  if (f.status) out.push(f.status); if (+f.min) out.push(f.min + '+');
+  if (f.status) out.push(f.status); if (f.emmy) out.push(f.emmy === 'won' ? 'Emmy winners' : 'Emmy nominated'); if (+f.min) out.push(f.min + '+');
   return out;
 }
 function filtered(){
@@ -585,6 +622,7 @@ function filtered(){
     (!f.sub || s._sub.includes(f.sub)) &&
     (!f.type || s.t === f.type) &&
     (!f.status || s.st === f.status) &&
+    (!f.emmy || (f.emmy === 'won' ? EMMY.sum(s.id).w > 0 : EMMY.sum(s.id).n > 0)) &&
     (!min || (s._score||0) >= min));
   return sortList(list, f);
 }
@@ -594,7 +632,8 @@ function sortList(list, f){
     steady: s => s._sd==null || s._nr < 6 ? null : -s._sd,
     critics: s => PRED && PRED[s.id] && !S.my[s.id] ? PRED[s.id].v : null,
     rt: s => S.extra[s.id] && S.extra[s.id].rt, mc: s => S.extra[s.id] && S.extra[s.id].mc,
-    new: s => +(s.y||0), name: null };
+    new: s => +(s.y||0), name: null,
+    emmy: s => { const e = EMMY.sum(s.id); return e.n ? e.w * 1000 + e.n : null; } };
   const key = by[f.sort];
   if (!key) list.sort((a,b) => a.n.localeCompare(b.n));
   else list.sort((a,b) => { const x = key(a), y = key(b); if (x==null && y==null) return (b._score||0)-(a._score||0); if (x==null) return 1; if (y==null) return -1; return y - x || (b._score||0)-(a._score||0); });
@@ -624,8 +663,9 @@ function renderList(){
     else if (f.sort==='rt' && S.extra[s.id] && S.extra[s.id].rt!=null) extra = ' · RT '+S.extra[s.id].rt+'%';
     else if (f.sort==='mc' && S.extra[s.id] && S.extra[s.id].mc!=null) extra = ' · MC '+S.extra[s.id].mc;
     const mine = S.my[s.id] ? ' · you: '+S.my[s.id] : '';
+    const em = EMMY.sum(s.id), emTag = em.w ? '<span class="emtag">🏆 '+em.w+'</span>' : em.n ? '<span class="emtag nom">'+em.n+' Emmy nom'+(em.n>1?'s':'')+'</span>' : '';
     return '<button class="card" role="option" data-id="'+s.id+'" aria-selected="'+(S.current===s.id)+'">'+badge(v)+
-      '<div style="min-width:0"><div class="t">'+esc(s.n)+'</div><div class="m">'+esc([years(s), s.net, (s.g||[]).slice(0,3).join(', ')].filter(Boolean).join(' · '))+esc(mine+extra)+'</div>'+strip(s)+'</div></button>';
+      '<div style="min-width:0"><div class="t">'+esc(s.n)+'</div><div class="m">'+esc([years(s), s.net, (s.g||[]).slice(0,3).join(', ')].filter(Boolean).join(' · '))+esc(mine+extra)+emTag+'</div>'+strip(s)+'</div></button>';
   }).join('') + (list.length > S.limit ? '<button class="btn more" id="more">Show more ('+(list.length-S.limit)+' left)</button>' : '') +
     (list.length ? '' : '<div class="empty">'+(norm(f.q) ? 'No show called “'+esc(f.q)+'” on this device yet. You can add it from the Data tab when online.' : 'No shows match these filters. Tap Reset to clear them.')+'</div>');
 }
@@ -691,6 +731,7 @@ function renderDetail(){
       (ex.imdb!=null?'<div class="score"><small>IMDb</small><b>'+fmt(ex.imdb)+'</b></div>':'')+
       (ex.rt!=null?'<div class="score"><small>Rotten Tomatoes</small><b>'+ex.rt+'%</b></div>':'')+
       (ex.mc!=null?'<div class="score"><small>Metacritic</small><b>'+ex.mc+'</b></div>':'')+
+      (EMMY.sum(s.id).n?'<button class="score emscore" id="go-emmys"><small>Emmys</small><b>'+EMMY.sum(s.id).w+' won</b><small>'+EMMY.sum(s.id).n+' nominations</small></button>':'')+
       (p && !mine?'<div class="score"><small>Critics predict</small><b>'+fmt(p.v)+'</b></div>':'')+
     '</div>'+
     (s.sum?'<p class="summary">'+esc(s.sum)+(s.sum.length>=258?'…':'')+'</p>':'')+
@@ -702,11 +743,67 @@ function renderDetail(){
     '<div class="gridwrap">'+heatGrid(s)+'</div>'+legend()+
     '<div class="epinfo" id="epinfo">Tap any block for the episode\'s details.</div>'+
     '<div class="progress" id="fill-prog">'+FILL.note(s)+'</div>'+
+    EMMY.showHTML(s)+
     '<div class="row" style="margin-top:10px"><button class="btn small" id="save-show">Save pictures for offline</button><span class="progress" id="save-prog" style="margin:0"></span></div>'+
   '</div>';
   EP.prefetchText(s.id);
   FILL.auto(s);
 }
+/* Primetime Emmy nominations and wins, bundled in emmy.json (from Wikipedia's ceremony pages, CC BY-SA). */
+const EMMY = (function(){
+  let D = {cats: [], s: {}}, SUM = {}, ready = false;
+  const MAJOR = /^(Drama Series|Comedy Series|Limited( or Anthology)? Series|Miniseries|Animated Program|Lead |Supporting |Writing|Directing|Variety)/;
+  function group(cat){ return /Actor|Actress|Performer|Performance/.test(cat) ? 'Acting' : /^Writing/.test(cat) ? 'Writing' : /^Directing/.test(cat) ? 'Directing' :
+    /Series|Program|Special|Movie/.test(cat) && !/for a|for |Editing|Sound|Music|Cinematography|Casting|Costume|Hair|Make|Visual|Main Title|Production Design|Art Direction|Stunt|Lighting|Technical|Choreography/.test(cat) ? 'Series' : 'Craft'; }
+  async function load(){
+    try{ const r = await fetch('emmy.json'); if (r.ok) D = await r.json(); }catch(e){}
+    SUM = {}; Object.entries(D.s).forEach(([id, rows]) => { SUM[id] = {w: rows.filter(r => r[2]).length, n: rows.length, first: Math.min.apply(null, rows.map(r => r[0]))}; });
+    ready = true;
+  }
+  const none = {w: 0, n: 0};
+  function sum(id){ return SUM[id] || none; }
+  function cat(i){ return D.cats[i] || ''; }
+  function rowHTML(r, showName){
+    return '<li class="em-row'+(r[2]?' won':'')+'"><span class="em-y">'+r[0]+'</span><span class="em-k">'+(r[2]?'Won':'Nominated')+'</span>'+
+      '<span class="em-c">'+(showName ? '<b>'+esc(showName)+'</b> · ' : '')+esc(cat(r[1]))+(r[3] ? '<small>'+esc(r[3])+'</small>' : '')+'</span></li>';
+  }
+  function showHTML(s){
+    const rows = D.s[s.id]; if (!rows || !rows.length) return '';
+    const e = sum(s.id), open = S.emOpen === s.id, list = open ? rows : rows.filter(r => r[2] || MAJOR.test(cat(r[1]))).slice(0, 8);
+    return '<div class="sectionh" id="emmys-sec"><h3>Emmy awards</h3><span class="muted">'+e.w+' won · '+e.n+' nominations</span></div>'+
+      '<ul class="em-list">'+list.map(r => rowHTML(r)).join('')+'</ul>'+
+      (rows.length > list.length || open ? '<button class="btn small" id="em-more">'+(open ? 'Show fewer' : 'Show all '+rows.length)+'</button>' : '');
+  }
+  // Emmys tab: every nomination and win for shows in the app, by ceremony year.
+  function renderTab(){
+    const el = $('#emmy-out'); if (!el) return;
+    if (!ready){ el.innerHTML = '<div class="empty">Loading…</div>'; load().then(renderTab); return; }
+    const yr = $('#em-year'), gp = $('#em-group');
+    if (!yr.options.length){
+      const years = Array.from(new Set(Object.values(D.s).flatMap(rows => rows.map(r => r[0])))).sort((a, b) => b - a);
+      yr.innerHTML = '<option value="">All years</option>' + years.map(y => '<option>'+y+'</option>').join('');
+      yr.value = String(years[0] || '');
+    }
+    const y = +yr.value || 0, g = gp.value, wonOnly = $('#em-won').checked, q = norm($('#em-q').value);
+    let rows = [];
+    Object.entries(D.s).forEach(([id, list]) => { const s = S.byId[id]; if (!s || (q && !s._key.includes(q))) return;
+      list.forEach(r => { if ((!y || r[0] === y) && (!wonOnly || r[2]) && (!g || group(cat(r[1])) === g)) rows.push([s, r]); }); });
+    // most awarded shows for this selection
+    const tally = {}; rows.forEach(([s, r]) => { const t = tally[s.id] = tally[s.id] || {s, w: 0, n: 0}; t.n++; if (r[2]) t.w++; });
+    const top = Object.values(tally).sort((a, b) => b.w - a.w || b.n - a.n).slice(0, 10);
+    rows.sort((a, b) => b[1][0] - a[1][0] || b[1][2] - a[1][2] || cat(a[1][1]).localeCompare(cat(b[1][1])) || a[0].n.localeCompare(b[0].n));
+    const lim = S.emLimit || 200, shown = rows.slice(0, lim);
+    let h = '<p class="note">'+rows.length.toLocaleString()+' '+(wonOnly ? 'wins' : 'nominations')+(y ? ' at the '+y+' Emmys' : '')+' for shows in this app.</p>';
+    if (top.length) h += '<h4 class="sheet-h">Most '+(wonOnly ? 'wins' : 'awarded')+'</h4><div class="em-top">'+top.map(t => '<button class="em-show" data-open="'+t.s.id+'"><b>'+esc(t.s.n)+'</b><span>'+t.w+' won · '+t.n+' nom'+(t.n>1?'s':'')+'</span></button>').join('')+'</div>';
+    let lastY = 0; h += '<ul class="em-list">';
+    shown.forEach(([s, r]) => { if (r[0] !== lastY){ lastY = r[0]; if (!y) h += '<li class="em-yh">'+r[0]+'</li>'; }
+      h += rowHTML(r, s.n).replace('<li class="em-row', '<li data-open="'+s.id+'" class="em-row tap'); });
+    h += '</ul>' + (rows.length > lim ? '<button class="btn more" id="em-lim">Show more ('+(rows.length - lim)+' left)</button>' : '');
+    if (!rows.length) h = '<div class="empty">No Emmys match. Try another year or category.</div>';
+    el.innerHTML = h;
+  }
+  return {load, sum, showHTML, renderTab, isReady: () => ready};
+})();
 /* Missing episode ratings: TVmaze has no rating for some episodes (usually too few votes).
    With an OMDb key, the app fills them from IMDb's per-season ratings and keeps them in IndexedDB ('epx'). */
 const FILL = (function(){
@@ -1169,8 +1266,8 @@ function offlineMsg(el){ el.textContent = 'You\'re offline. Connect to the inter
 function wire(){
   $$('nav.tabs button').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
   const fl = () => { S.limit = 80; LS.set('filters', S.f); renderList(); };
-  ['q','genre','sub','type','status','min','sort'].forEach(k => $('#f-'+k).addEventListener(k==='q'?'input':'change', e => { S.f[k] = e.target.value; fl(); }));
-  $('#f-reset').addEventListener('click', () => { S.f = {q:'',genre:'',sub:'',type:'',status:'',min:'0',sort:'rating'}; buildFilterOptions(); fl(); });
+  ['q','genre','sub','type','status','emmy','min','sort'].forEach(k => $('#f-'+k).addEventListener(k==='q'?'input':'change', e => { S.f[k] = e.target.value; fl(); }));
+  $('#f-reset').addEventListener('click', () => { S.f = {q:'',genre:'',sub:'',type:'',status:'',emmy:'',min:'0',sort:'rating'}; buildFilterOptions(); fl(); });
   document.addEventListener('click', async e => {
     const card = e.target.closest('.card'); if (card){ openShow(+card.dataset.id); return; }
     const op = e.target.closest('[data-open]'); if (op){ setTab('browse'); openShow(+op.dataset.open); return; }
@@ -1307,10 +1404,21 @@ function wire(){
   $('#sync-now').addEventListener('click', () => Sync.run(true));
   $('#sync-off').addEventListener('click', () => Sync.disconnect());
   window.addEventListener('online', net); window.addEventListener('offline', net); net();
+  ['em-year','em-group','em-won'].forEach(id => $('#'+id).addEventListener('change', () => { S.emLimit = 0; EMMY.renderTab(); }));
+  $('#em-q').addEventListener('input', () => { S.emLimit = 0; EMMY.renderTab(); });
+  $('#v-emmys').addEventListener('click', e => {
+    if (e.target.closest('#em-lim')){ S.emLimit = (S.emLimit || 200) + 300; EMMY.renderTab(); return; }
+    const o = e.target.closest('[data-open]'); if (o){ setTab('browse'); openShow(+o.dataset.open); }
+  });
+  $('#detailcol').addEventListener('click', e => {
+    if (e.target.closest('#em-more')){ S.emOpen = S.emOpen === S.current ? null : S.current; renderDetail(); const x = $('#emmys-sec'); if (x) x.scrollIntoView({block: 'start'}); }
+    if (e.target.closest('#go-emmys')){ const x = $('#emmys-sec'); if (x) x.scrollIntoView({behavior: 'smooth', block: 'start'}); }
+  });
 }
 function setTab(t){
   S.tab = t; window.scrollTo(0, 0); $$('nav.tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.tab===t));
-  ['browse','critics','mine','data'].forEach(v => { $('#v-'+v).hidden = v !== t; });
+  ['browse','critics','mine','emmys','data'].forEach(v => { $('#v-'+v).hidden = v !== t; });
+  if (t==='emmys') EMMY.renderTab();
   if (t==='critics') renderCritics(); if (t==='mine') renderMine(); if (t==='data') renderData(); if (t==='browse') renderList();
 }
 function openShow(id){
@@ -1344,6 +1452,7 @@ async function boot(){
   S.imported = (await IDB.get('imported')) || [];
   if (base) saveShows();
   buildFilterOptions(); renderList(); renderDetail(); renderSyncPanel(); Sync.run(); CAST.load(); checkForUpdate();
+  EMMY.load().then(() => { buildFilterOptions(); renderList(); renderDetail(); if (S.tab === 'emmys') EMMY.renderTab(); });
   if (window.innerWidth >= 740 && !S.current){ const first = filtered()[0]; if (first){ S.current = first.id; renderDetail(); renderList(); } }
 }
 /* ---------- updates ----------
