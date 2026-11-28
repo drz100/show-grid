@@ -14,23 +14,23 @@
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 /* Layout: two-pane on iPad/desktop (list | detail), single pane with back button on phones. */
 :root{
-  --bg:#f3f4f7; --panel:#ffffff; --panel2:#eceef3; --fg:#171a21; --muted:#5d6472; --line:#d9dce4;
+  --bg:#f3f4f7; --panel:#ffffff; --panel2:#eceef3; --fg:#171a21; --muted:#4b5260; --line:#d9dce4;
   --accent:#2f5bd3; --accent-fg:#ffffff; --chip:#e3e7f1;
   --empty:#c9cdd6; --empty-fg:#4b5160; --best:#e0a800; --worst:#8e44c9;
   --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
   --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
 }
 @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
-  --bg:#0f1116; --panel:#171a21; --panel2:#1e222b; --fg:#e8eaf0; --muted:#9aa1b0; --line:#2a2f3a;
+  --bg:#0f1116; --panel:#171a21; --panel2:#1e222b; --fg:#e8eaf0; --muted:#b0b6c3; --line:#2a2f3a;
   --accent:#7d9cff; --accent-fg:#0f1116; --chip:#262b36; --empty:#2c313c; --empty-fg:#8a91a0; color-scheme:dark } }
 :root[data-theme="dark"]{
-  --bg:#0f1116; --panel:#171a21; --panel2:#1e222b; --fg:#e8eaf0; --muted:#9aa1b0; --line:#2a2f3a;
+  --bg:#0f1116; --panel:#171a21; --panel2:#1e222b; --fg:#e8eaf0; --muted:#b0b6c3; --line:#2a2f3a;
   --accent:#7d9cff; --accent-fg:#0f1116; --chip:#262b36; --empty:#2c313c; --empty-fg:#8a91a0; color-scheme:dark }
 
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 var(--font);-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 var(--font);-webkit-text-size-adjust:100%}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -89,7 +89,7 @@ textarea{font-family:var(--mono);font-size:12px;min-height:90px}
 .scores{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
 .score{background:var(--panel2);border-radius:8px;padding:6px 10px;min-width:84px}
 .score b{display:block;font-size:18px;font-variant-numeric:tabular-nums}
-.score small{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+.score small{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
 .summary{max-width:68ch;color:var(--fg);opacity:.9}
 .myrate{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:12px 0}
 .myrate button{width:34px;height:34px;border-radius:7px;border:1px solid var(--line);background:var(--panel2);font-weight:700;font-variant-numeric:tabular-nums}
@@ -100,13 +100,13 @@ textarea{font-family:var(--mono);font-size:12px;min-height:90px}
 /* Heat grid */
 .gridwrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:10px;background:var(--panel2);padding:8px}
 table.heat{border-collapse:separate;border-spacing:3px;font-variant-numeric:tabular-nums}
-table.heat th{font-size:11px;color:var(--muted);font-weight:700;padding:0 2px;text-align:center;white-space:nowrap}
+table.heat th{font-size:12px;color:var(--muted);font-weight:700;padding:0 2px;text-align:center;white-space:nowrap}
 table.heat td{padding:0}
 table.heat td button{display:block;width:40px;height:30px;border:0;border-radius:5px;font-size:12px;font-weight:700;padding:0}
 table.heat td button.sel{outline:2px solid var(--fg);outline-offset:1px}
 table.heat tr.avg th, table.heat tr.avg td button{border-top:0}
-table.heat tr.avg td button{height:24px;font-size:11px;opacity:.95}
-.legend{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;font-size:11px;color:var(--muted);align-items:center}
+table.heat tr.avg td button{height:24px;font-size:12px;opacity:.95}
+.legend{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;font-size:12px;color:var(--muted);align-items:center}
 .legend span{display:inline-flex;align-items:center;gap:4px}
 .legend i{width:14px;height:10px;border-radius:2px;display:inline-block}
 .epinfo{margin-top:8px;font-size:13px;min-height:20px}
@@ -117,13 +117,13 @@ table.heat tr.avg td button{height:24px;font-size:11px;opacity:.95}
 @media (max-width:739px){ .cols{grid-template-columns:minmax(0,1fr)} }
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0}
 .panel h3{margin:0 0 6px;font-size:16px}
-.note{font-size:13px;color:var(--muted);max-width:70ch}
+.note{font-size:14px;line-height:1.45;color:var(--muted);max-width:70ch}
 .critic{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
 .critic:first-of-type{border-top:0}
 .critic .nm{font-weight:650}
 .critic .sm{font-size:12px;color:var(--muted)}
 .pct{font-weight:700;font-variant-numeric:tabular-nums}
-.tag{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:1px 5px;margin-left:6px;vertical-align:middle}
+.tag{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:1px 5px;margin-left:6px;vertical-align:middle}
 .rec{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--line);width:100%;background:none;border-left:0;border-right:0;border-bottom:0;text-align:left}
 .empty{padding:18px;text-align:center;color:var(--muted);font-size:14px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -131,7 +131,7 @@ table.heat tr.avg td button{height:24px;font-size:11px;opacity:.95}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:13px}
 .kv dt{color:var(--muted)}
 .kv dd{margin:0;font-variant-numeric:tabular-nums}
-footer.src{font-size:11px;color:var(--muted);padding-block:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+footer.src{font-size:12px;color:var(--muted);padding-block:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 footer.src a{color:inherit}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 .steps{padding-left:20px;margin:6px 0 10px;display:flex;flex-direction:column;gap:4px}
@@ -152,7 +152,7 @@ table.heat{border-spacing:5px}
 .xt{border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:2px;min-width:0;border:1px solid var(--line);border-left-width:4px}
 .xt-best{border-left-color:var(--best)}
 .xt-worst{border-left-color:var(--worst)}
-.xt-k{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700}
+.xt-k{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700}
 .xt-ep{background:none;border:0;padding:2px 0;text-align:left;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--fg)}
 .xt-ep:hover{text-decoration:underline}
 .xt-more{font-size:12px;color:var(--muted)}
@@ -177,7 +177,7 @@ body.noscroll{overflow:hidden}
 .sheet-facts{display:flex;gap:14px;align-items:center}
 .sheet-facts .badge{width:58px;height:58px;font-size:20px;border-radius:10px;flex:none}
 .sheet-facts dl{margin:0;display:flex;flex-wrap:wrap;gap:6px 18px}
-.sheet-facts dt{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.sheet-facts dt{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
 .sheet-facts dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
 .sheet-sum{margin:0;max-width:68ch;line-height:1.5}
 .muted{color:var(--muted)}
@@ -203,7 +203,7 @@ body.noscroll{overflow:hidden}
 @media (min-width:740px){.actor-photo{width:160px}}
 .actor-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .actor-ph{font-size:34px;font-weight:700;color:var(--muted);letter-spacing:.02em}
-.actor-note{position:absolute;bottom:6px;left:6px;right:6px;font-size:10px;line-height:1.2;color:var(--muted);text-align:center}
+.actor-note{position:absolute;bottom:6px;left:6px;right:6px;font-size:11px;line-height:1.2;color:var(--muted);text-align:center}
 .actor-name{display:flex;flex-direction:column;gap:4px;min-width:0}
 .actor-name h3{margin:0}
 .sheet.person-mode .cover{aspect-ratio:auto;height:56px}
@@ -215,7 +215,7 @@ body.noscroll{overflow:hidden}
 
 /* unrated and unaired episodes */
 table.heat td button.unr{background:repeating-linear-gradient(135deg,var(--empty) 0 4px,transparent 4px 8px);color:var(--fg);box-shadow:inset 0 0 0 1px var(--empty-fg)}
-table.heat td button.soon{background:transparent;color:var(--muted);box-shadow:inset 0 0 0 1px var(--empty);font-weight:600;font-size:10px}
+table.heat td button.soon{background:transparent;color:var(--muted);box-shadow:inset 0 0 0 1px var(--empty);font-weight:600;font-size:11px}
 table.heat td button.imdb::after{content:"";position:absolute;top:3px;right:3px;width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.75}
 .lg-unr{background:repeating-linear-gradient(135deg,var(--empty) 0 3px,transparent 3px 6px);box-shadow:inset 0 0 0 1px var(--empty-fg)}
 .lg-soon{box-shadow:inset 0 0 0 1px var(--empty-fg)}
@@ -224,7 +224,7 @@ table.heat td button.imdb::after{content:"";position:absolute;top:3px;right:3px;
 #fill-prog:empty{display:none}
 
 /* Emmys */
-.emtag{display:inline-block;margin-left:6px;font-size:11px;font-weight:700;color:var(--best)}
+.emtag{display:inline-block;margin-left:6px;font-size:12px;font-weight:700;color:var(--best)}
 .emtag.nom{color:var(--muted);font-weight:600}
 .emscore{border:0;font:inherit;text-align:left;cursor:pointer;color:inherit}
 .emscore small:last-child{display:block;text-transform:none;letter-spacing:0}
@@ -257,7 +257,7 @@ table.heat td button.imdb::after{content:"";position:absolute;top:3px;right:3px;
 .howto{margin:6px 0 4px;padding-left:20px;font-size:14px;line-height:1.5}
 .home-m{display:none}
 @media (max-width:739px){ .home-m{display:block;margin-bottom:12px} .home-m .sectionh{margin-top:0} }
-@media (max-width:739px){ .home-m .tiles{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px} .home-m .tile{padding:6px;border-radius:9px} .home-m .tile b{font-size:11px;margin-top:5px} .home-m .tile span{display:none} }
+@media (max-width:739px){ .home-m .tiles{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px} .home-m .tile{padding:6px;border-radius:9px} .home-m .tile b{font-size:12px;margin-top:5px} .home-m .tile span{display:none} }
 
 .start{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:14px;color:var(--muted);line-height:1.35}
 .start b{flex:none;background:var(--accent);color:var(--accent-fg);font-size:12px;font-weight:800;letter-spacing:.02em;text-transform:uppercase;padding:4px 9px;border-radius:999px}
@@ -296,7 +296,7 @@ table.heat td button.imdb::after{content:"";position:absolute;top:3px;right:3px;
 
 /* Like this + Binge-worthy */
 .likerow{margin-bottom:6px}
-.tile .why{display:block;font-size:11px;color:var(--muted);margin-top:3px;line-height:1.3}
+.tile .why{display:block;font-size:12px;color:var(--muted);margin-top:3px;line-height:1.3}
 .chip.seed{border:0;background:var(--accent);color:var(--accent-fg);cursor:pointer;font:inherit;font-size:13px}
 #like-sugg .chip{cursor:pointer;font:inherit;font-size:13px;border:1px solid var(--line);background:var(--panel2);color:var(--fg)}
 .like-list{display:flex;flex-direction:column;margin-top:6px}
@@ -307,7 +307,7 @@ table.heat td button.imdb::after{content:"";position:absolute;top:3px;right:3px;
 .lr-t{min-width:0;flex:1}
 .lr-t small{color:var(--muted)}
 .lr-why{display:block;font-size:13px;color:var(--muted);margin-top:3px}
-.binge-tag{display:inline-block;margin-left:6px;font-size:11px;font-weight:700;color:#c2410c}
+.binge-tag{display:inline-block;margin-left:6px;font-size:12px;font-weight:700;color:#c2410c}
 .bscore{flex:none;width:40px;height:40px;border-radius:8px;background:#c2410c;color:#fff;font-weight:800;display:grid;place-items:center;font-size:15px}
 
 /* Where to watch */
@@ -505,6 +505,36 @@ body.ov-on{overflow:hidden}
 .sw-btn[aria-expanded="true"]{border-color:var(--accent)}
 .sw-ways{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
 .sw-ways button{border:1px solid var(--line);background:var(--chip);color:var(--fg);border-radius:999px;padding:7px 12px;font:inherit;font-size:14px;cursor:pointer}
+
+/* 2.12: getting started, tips, grid key, snippets */
+.quick{margin:2px 0 12px}
+.quick-h{display:block;font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px}
+.quick-row{display:flex;flex-wrap:wrap;gap:6px}
+.quick-row button{border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:999px;padding:8px 13px;font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+.quick-row button[aria-pressed="true"]{border-color:var(--accent);background:var(--chip)}
+.quick-note{margin:10px 0 6px;font-size:14px;color:var(--muted)}
+.quick-list{display:grid;grid-template-columns:1fr;gap:6px}
+.qp{display:flex;gap:10px;align-items:center;text-align:left;border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:10px;padding:8px;font:inherit;cursor:pointer}
+.qp .badge{width:44px;height:44px;flex:none;font-size:16px}
+.qp b{display:block;font-size:15px}.qp small{display:block;font-size:13px;color:var(--muted)}
+.fav{border:2px solid var(--accent);border-radius:14px;padding:14px;margin:0 0 14px;background:var(--panel)}
+.fav h3{margin:0 0 4px;font-size:18px}.fav-p{margin:0 0 10px;font-size:14px;color:var(--muted)}
+.fav input{width:100%;margin-bottom:10px}
+.fav-list{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.fav-chip{border:1px solid var(--line);background:var(--chip);color:var(--fg);border-radius:999px;padding:7px 12px;font:inherit;font-size:14px;cursor:pointer}
+.fav-chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);font-weight:700}
+.fav-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.fav-bar span{font-size:14px;font-weight:650;margin-right:auto}
+.fav-bar .btn[disabled]{opacity:.45}
+.tip{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--accent);background:var(--chip);border-radius:12px;padding:10px 12px;margin:8px 0}
+.tip p{margin:0;flex:1;font-size:14px;line-height:1.45}.tip > span{font-size:18px;line-height:1.2}
+.gk{border:1px solid var(--line);background:var(--panel2);border-radius:12px;padding:10px 12px;margin:8px 0}
+.gk p{margin:4px 0 8px;font-size:14px;line-height:1.5}
+.gk-c{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px}
+.clp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:var(--lines,3);line-clamp:var(--lines,3);overflow:hidden}
+.clp.clp-open{display:block;-webkit-line-clamp:unset;overflow:visible}
+.more-btn{display:inline-block;border:0;background:none;color:var(--accent);font:inherit;font-size:14px;font-weight:700;padding:2px 0 6px;cursor:pointer}
+@media (max-width:739px){ .start-ways{gap:6px} .sw-btn small{font-size:11.5px} }
+.gk-row{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;margin:2px 0 6px}.gk-row span{display:inline-flex;align-items:center;gap:5px}
 </style>
 </head><body>
 <div id="splash" aria-hidden="true"><div class="sp-bg"></div><div class="sp-c"><div class="sp-grid"><b style="--d:0"></b><b style="--d:7"></b><b style="--d:14"></b><b style="--d:1"></b><b style="--d:8"></b><b style="--d:15"></b><b style="--d:2"></b><b style="--d:9"></b><b style="--d:16"></b><b style="--d:3"></b><b style="--d:10"></b><b style="--d:17"></b><b style="--d:4"></b><b style="--d:11"></b><b style="--d:18"></b><b style="--d:5"></b><b style="--d:12"></b><b style="--d:19"></b><b style="--d:6"></b><b style="--d:13"></b></div><h1>Season Grid</h1><p>Every season, every episode, at a glance</p></div><span class="sp-tap">Tap to start</span></div>
@@ -546,6 +576,13 @@ body.ov-on{overflow:hidden}
             <button type="button" data-go="emmys">🏅 Emmy winners</button>
             <button type="button" data-go="tag">🏷️ Search by tag, like "twist ending"</button>
           </div>
+          <div class="quick"><span class="quick-h">Quick picks</span><div class="quick-row">
+            <button type="button" data-quick="dramas" aria-pressed="false">🎭 Best dramas</button>
+            <button type="button" data-quick="weekend" aria-pressed="false">🍿 Binge in a weekend</button>
+            <button type="button" data-quick="gems" aria-pressed="false">💎 Hidden gems</button>
+            <button type="button" data-quick="surprise">🎲 Surprise me</button></div>
+            <div id="quick-out"></div></div>
+          <div id="fav"></div>
           <div id="home-m" class="home-m"></div>
           <div class="filters">
             <label class="full">Search by name<span class="qwrap"><input type="search" id="f-q" placeholder="Breaking Bad, Severance…" autocomplete="off"><button type="button" class="qclear" id="f-clear" aria-label="Clear search" hidden>✕</button></span></label>
@@ -623,7 +660,7 @@ body.ov-on{overflow:hidden}
 
     <section class="view" id="v-mine" hidden>
       <div class="panel">
-        <h3>Your ratings</h3>
+        <h3>Your ratings</h3><div class="tip-slot" data-slot="mine"></div>
         <p class="note">Rate any show right here, or from its page. These drive the critic matching. Rate at least 3 shows you loved and a couple you didn't.</p>
         <label class="full">Add a show<input type="search" id="mine-add" placeholder="Search any show to rate it" autocomplete="off"></label>
         <div id="mine-add-res"></div>
@@ -643,7 +680,7 @@ body.ov-on{overflow:hidden}
 
     <section class="view" id="v-top" hidden>
       <div class="panel">
-        <h3 id="top-title">Top 25</h3>
+        <h3 id="top-title">Top 25</h3><div class="tip-slot" data-slot="top"></div>
         <p class="note">The 25 highest rated shows in any genre. Pick a sub-genre to narrow it down. Shows need at least 8 rated episodes to qualify.</p>
         <div class="filters top-filters">
           <label>Genre<select id="top-genre"></select></label>
@@ -783,8 +820,8 @@ body.ov-on{overflow:hidden}
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '34', APP_NOTE = 'intro always has pictures, bigger start instructions with 3 ways in, Nov 28';
-const APP_LABEL = '2.11';
+const APP_VERSION = '35', APP_NOTE = 'easier start for new people, dark by default, easier to read, Nov 28';
+const APP_LABEL = '2.12';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1486,7 +1523,7 @@ function renderDetail(){
     '<button class="btn small back" id="back">‹ Back to shows</button>'+
     '<button class="close-x" id="close-show" aria-label="Close show">✕</button>'+
     TITLE.html(s)+
-    '<button class="btn ov-btn" id="ov-open"><span aria-hidden="true">📖</span> Series overview <small>story, ending &amp; everything about the show</small></button>'+
+    '<button class="btn ov-btn" id="ov-open"><span aria-hidden="true">📖</span> Series overview <small>story, ending &amp; everything about the show</small></button>'+TIPS.html('ov')+
     '<div class="meta"><span>'+s.s.length+' season'+(s.s.length===1?'':'s')+' · '+s._neps+' episodes</span>'+(s.rt?'<span>'+s.rt+' min</span>':'')+'<span>'+esc(s.st||'')+'</span></div>'+
     '<div class="chips">'+(s.t?'<span class="chip">'+esc(s.t)+'</span>':'')+s._broad.filter(x=>x!==s.t).map(g=>'<span class="chip">'+esc(g)+'</span>').join('')+s._sub.map(g=>'<span class="chip sub">'+esc(g)+'</span>').join('')+'</div>'+
     '<div class="scores">'+
@@ -1505,7 +1542,7 @@ function renderDetail(){
       Array.from({length:10},(_,i)=>'<button data-rate="'+(i+1)+'" aria-pressed="'+(mine===i+1)+'">'+(i+1)+'</button>').join('')+
       (mine?'<button data-rate="0" style="width:auto;padding:0 10px">Clear</button>':'')+'</div>'+
     '<div class="sectionh"><h3>Episode ratings by season</h3><button class="btn small" id="flip">'+(S.gridMode==='cols'?'Seasons as rows':'Seasons as columns')+'</button></div>'+
-    extremesBox(s)+
+    gridKeyHTML()+extremesBox(s)+
     '<div class="gridwrap">'+heatGrid(s)+'</div>'+legend()+
     '<div class="epinfo" id="epinfo">Tap any block for the episode\'s details.</div>'+
     '<div class="progress" id="fill-prog">'+FILL.note(s)+'</div>'+
@@ -2331,6 +2368,16 @@ function wire(){
   const hdr = $('header.top'); const setHdr = () => document.documentElement.style.setProperty('--hdr', hdr.offsetHeight + 'px');
   setHdr(); if (window.ResizeObserver) new ResizeObserver(setHdr).observe(hdr); window.addEventListener('resize', setHdr);
   $('#start-here').addEventListener('click', goHome);
+  document.addEventListener('click', e => {
+    const tp = e.target.closest('[data-tip]'); if (tp){ TIPS.done(tp.dataset.tip); return; }
+    if (e.target.closest('[data-gk]')){ LS.set('gridKey', true); const g = $('#gk'); if (g) g.remove(); return; }
+    const qk = e.target.closest('[data-quick]'); if (qk){ QUICK.show(qk.dataset.quick); return; }
+    const fv = e.target.closest('[data-fav]'); if (fv){ FAV.toggle(+fv.dataset.fav); return; }
+    if (e.target.closest('[data-fav-go]')){ FAV.finish(); return; }
+    if (e.target.closest('[data-fav-skip]')){ FAV.skip(); return; }
+  });
+  document.addEventListener('input', e => { if (e.target.id === 'fav-q') FAV.update(); });
+  TIPS.fill(); CLAMP.start();
   $('#sw-search').addEventListener('click', () => { const q = $('#f-q'); q.scrollIntoView({block: 'center', behavior: 'smooth'}); q.focus({preventScroll: true}); });
   $('#sw-scroll').addEventListener('click', () => { $('.count').scrollIntoView({block: 'start', behavior: 'smooth'}); });
   $('#sw-more').addEventListener('click', e => { const m = $('#sw-ways'), open = m.hidden; m.hidden = !open; e.currentTarget.setAttribute('aria-expanded', open); });
@@ -2757,18 +2804,103 @@ const SETUP = (function(){
   return {fromURL, apply, send};
 })();
 
+/* ---------- Getting started: one-time tips, the grid key, quick picks and "pick 3 favorites" ---------- */
+const TIPS = (function(){
+  const T = {ov: 'Tap <b>Series overview</b> for the story, how it ends (behind a spoiler warning) and everything about the show in one place.',
+    top: 'Pick a genre, then a sub-genre to narrow it, like Drama and Crime. Tap any show to open it.',
+    mine: 'Rate shows you\'ve seen. Your ratings power <b>Like this</b>, <b>Critics</b> and the predicted score on each show.'};
+  const seen = k => LS.get('tip_' + k, false);
+  function html(k){ return seen(k) ? '' : '<div class="tip" data-tipbox="' + k + '"><span aria-hidden="true">💡</span><p>' + T[k] + '</p><button class="btn small" data-tip="' + k + '">Got it</button></div>'; }
+  function fill(){ $$('.tip-slot').forEach(el => { el.innerHTML = html(el.dataset.slot); }); }
+  function done(k){ LS.set('tip_' + k, true); $$('[data-tipbox="' + k + '"]').forEach(e => e.remove()); }
+  return {html, fill, done};
+})();
+function gridKeyHTML(){
+  if (LS.get('gridKey', false)) return '';
+  return '<div class="gk" id="gk"><b>How to read the grid</b><p>Each block is one episode and its rating, colored from best to worst:</p><div class="gk-row">' +
+    BINS.map(b => '<span><i class="gk-c" style="background:' + b[1] + '"></i>' + esc(b[3]) + '</span>').join('') +
+    '</div><p>A gold ring marks the best episode, a purple ring the worst, and <b>?</b> means no rating yet. Tap any block for the episode\'s details.</p><button class="btn small" data-gk="1">Got it</button></div>';
+}
+const QUICK = (function(){
+  const ok = s => s._nr >= 8 && s._score;
+  const by = (a, b) => b._score - a._score;
+  const hours = s => s._neps * (s.rt || 30) / 60;
+  const SETS = {
+    dramas: ['Best dramas', 'The highest rated dramas.', () => S.shows.filter(s => ok(s) && s._broad.includes('Drama')).sort(by)],
+    weekend: ['Binge in a weekend', 'Great, gripping and short: under 16 hours in total.', () => S.shows.filter(s => ok(s) && BINGE.score(s) >= 65 && hours(s) <= 16 && s._score >= 7.5).sort(by)],
+    gems: ['Hidden gems', 'Highly rated shows fewer people know.', () => S.shows.filter(s => ok(s) && s._score >= 7.9 && (s.w || 100) < 93).sort(by)]};
+  let open = null;
+  function show(k){
+    const el = $('#quick-out');
+    if (k === 'surprise'){ const pool = S.shows.filter(s => ok(s) && s._score >= 8); const s = pool[Math.floor(Math.random() * pool.length)]; if (s){ setTab('browse'); openShow(s.id); } return; }
+    $$('[data-quick]').forEach(b => b.setAttribute('aria-pressed', b.dataset.quick === k && open !== k));
+    if (open === k){ open = null; el.innerHTML = ''; return; }
+    open = k; const [title, note, f] = SETS[k], list = f().slice(0, 12);
+    el.innerHTML = '<p class="quick-note"><b>' + title + ':</b> ' + note + '</p><div class="quick-list">' + list.map(s => '<button class="qp" data-open="' + s.id + '">' + badge(s._score) + '<span><b>' + esc(s.n) + '</b><small>' + esc([years(s), s.net, s._broad.concat(s._sub).slice(0, 2).join(', ')].filter(Boolean).join(' · ')) + '</small></span></button>').join('') + '</div>';
+  }
+  return {show};
+})();
+const FAV = (function(){
+  const picks = () => LS.get('favPicks', []).filter(id => S.byId[id]);
+  const active = () => !LS.get('favDone', false) && Object.keys(S.my).length < 3;
+  function pool(){ return S.shows.filter(s => s._nr >= 8 && (s.w || 0) >= 96 && s._score >= 8).sort((a, b) => b._score - a._score).slice(0, 12); }
+  function render(){
+    const el = $('#fav'); if (!el) return;
+    if (!active()){ el.innerHTML = ''; return; }
+    if (!$('#fav-q')){
+      el.innerHTML = '<div class="fav"><h3>New here? Pick 3 shows you love</h3><p class="fav-p">We\'ll use them to find shows like them and critics who share your taste.</p>' +
+        '<input type="search" id="fav-q" placeholder="Search for a show you love" autocomplete="off" aria-label="Search for a show you love"><div class="fav-list" id="fav-list"></div><div class="fav-bar" id="fav-bar"></div></div>';
+    }
+    update();
+  }
+  function update(){
+    const q = norm($('#fav-q').value), p = picks();
+    const list = q ? S.shows.filter(s => norm(s.n).includes(q)).sort((a, b) => (b._score || 0) - (a._score || 0)).slice(0, 12) : pool();
+    const shown = p.map(id => S.byId[id]).concat(list.filter(s => !p.includes(s.id)));
+    $('#fav-list').innerHTML = shown.map(s => '<button class="fav-chip" data-fav="' + s.id + '" aria-pressed="' + p.includes(s.id) + '">' + (p.includes(s.id) ? '✓ ' : '') + esc(s.n) + '</button>').join('') || '<p class="note">No show by that name.</p>';
+    $('#fav-bar').innerHTML = '<span>' + Math.min(p.length, 3) + ' of 3 picked</span><button class="btn small" data-fav-skip="1">Not now</button><button class="btn primary" data-fav-go="1"' + (p.length >= 3 ? '' : ' disabled') + '>Show my recommendations</button>';
+  }
+  function toggle(id){ let p = picks(); p = p.includes(id) ? p.filter(x => x !== id) : p.concat(id).slice(-5); LS.set('favPicks', p); update(); }
+  function finish(){
+    const p = picks(); if (p.length < 3) return;
+    p.forEach(id => { if (!S.my[id]) setRating(id, 9, true); }); LS.set('my', S.my); LS.set('myT', S.myT); Sync.soon();
+    S.likeSeeds = p.slice(); LS.set('likeSeeds', S.likeSeeds); LS.set('favDone', true); render(); renderList(); setTab('like');
+    toast('Rated your favorites 9 out of 10. Here are shows like them.');
+  }
+  function skip(){ LS.set('favDone', true); render(); }
+  return {render, update, toggle, finish, skip};
+})();
+
+/* ---------- Easier reading: long text shows a short snippet with "More" ---------- */
+const CLAMP = (function(){
+  const RULES = [['.summary, .sheet-sum', 3, 200], ['.ov-in > p, .dd-lead > p', 4, 280], ['.dd-g > p', 4, 320], ['.panel > .note, .view .note', 2, 150]];
+  function one(el, lines, min){
+    if (el.dataset.clp || el.closest('.tip, .fav, .gk, .quick-note')) return; el.dataset.clp = '1';
+    if (el.textContent.length < min) return;
+    el.classList.add('clp'); el.style.setProperty('--lines', lines);
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'more-btn'; b.textContent = 'More';
+    b.addEventListener('click', e => { e.stopPropagation(); const o = el.classList.toggle('clp-open'); b.textContent = o ? 'Less' : 'More'; });
+    el.after(b);
+  }
+  function scan(root){ if (!root.querySelectorAll) return; RULES.forEach(([sel, lines, min]) => { if (root.matches(sel)) one(root, lines, min); root.querySelectorAll(sel).forEach(el => one(el, lines, min)); }); }
+  function start(){ scan(document.body); new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) scan(n); }))).observe(document.body, {childList: true, subtree: true}); }
+  return {start};
+})();
+
 /* ---------- Light and dark mode: Auto follows the device; tap the header button to switch ---------- */
 const THEME = (function(){
-  const ORDER = ['auto', 'light', 'dark'], LABEL = {auto: 'Auto', light: 'Light', dark: 'Dark'}, ICON = {auto: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor"/></svg>', light: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>', dark: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>'};
+  const ORDER = ['dark', 'light'], LABEL = {auto: 'Dark', light: 'Light', dark: 'Dark'}, ICON = {auto: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor"/></svg>', light: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>', dark: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>'};
   const mq = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+  // Starts dark; one tap switches between dark and light.
+  const mode = () => LS.get('theme', 'dark') === 'light' ? 'light' : 'dark';
   function apply(){
-    const m = LS.get('theme', 'auto'), root = document.documentElement;
-    if (m === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', m);
-    const dark = m === 'dark' || (m === 'auto' && mq && mq.matches);
+    const m = mode(), root = document.documentElement;
+    root.setAttribute('data-theme', m);
+    const dark = m === 'dark';
     const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.setAttribute('content', dark ? '#171a21' : '#ffffff');
-    const b = $('#theme-btn'); if (b){ b.innerHTML = '<span aria-hidden="true">' + ICON[m] + '</span><em>' + LABEL[m] + '</em>'; b.setAttribute('aria-label', 'Appearance: ' + LABEL[m] + '. Tap to change.'); }
+    const b = $('#theme-btn'); if (b){ b.innerHTML = '<span aria-hidden="true">' + ICON[m] + '</span><em>' + LABEL[m] + '</em>'; b.setAttribute('aria-label', LABEL[m] + ' mode. Tap for ' + (m === 'dark' ? 'light' : 'dark') + ' mode.'); }
   }
-  function next(){ const m = LS.get('theme', 'auto'); const n = ORDER[(ORDER.indexOf(m) + 1) % ORDER.length]; LS.set('theme', n); apply(); toast(n === 'auto' ? 'Appearance follows your device' : LABEL[n] + ' mode'); }
+  function next(){ const n = mode() === 'dark' ? 'light' : 'dark'; LS.set('theme', n); apply(); }
   if (mq && mq.addEventListener) mq.addEventListener('change', apply);
   return {apply, next};
 })();
@@ -2796,7 +2928,7 @@ async function boot(){
   S.extra = (await IDB.get('extra')) || {};
   S.imported = (await IDB.get('imported')) || [];
   if (base) saveShows();
-  buildFilterOptions(); renderList(); renderDetail(); renderSyncPanel(); Sync.run(); setTimeout(SPLASH.warm, 5000); CAST.load().then(() => { if (S.current) renderDetail(); }); checkForUpdate();
+  buildFilterOptions(); renderList(); renderDetail(); renderSyncPanel(); Sync.run(); FAV.render(); setTimeout(SPLASH.warm, 5000); CAST.load().then(() => { if (S.current) renderDetail(); }); checkForUpdate();
   EMMY.load().then(() => TAGS.load()).then(() => { buildFilterOptions(); renderList(); renderDetail(); if (S.tab === 'emmys') EMMY.renderTab(); });
 }
 /* ---------- updates ----------

@@ -37,6 +37,13 @@
             <button type="button" data-go="emmys">🏅 Emmy winners</button>
             <button type="button" data-go="tag">🏷️ Search by tag, like "twist ending"</button>
           </div>
+          <div class="quick"><span class="quick-h">Quick picks</span><div class="quick-row">
+            <button type="button" data-quick="dramas" aria-pressed="false">🎭 Best dramas</button>
+            <button type="button" data-quick="weekend" aria-pressed="false">🍿 Binge in a weekend</button>
+            <button type="button" data-quick="gems" aria-pressed="false">💎 Hidden gems</button>
+            <button type="button" data-quick="surprise">🎲 Surprise me</button></div>
+            <div id="quick-out"></div></div>
+          <div id="fav"></div>
           <div id="home-m" class="home-m"></div>
           <div class="filters">
             <label class="full">Search by name<span class="qwrap"><input type="search" id="f-q" placeholder="Breaking Bad, Severance…" autocomplete="off"><button type="button" class="qclear" id="f-clear" aria-label="Clear search" hidden>✕</button></span></label>
@@ -114,7 +121,7 @@
 
     <section class="view" id="v-mine" hidden>
       <div class="panel">
-        <h3>Your ratings</h3>
+        <h3>Your ratings</h3><div class="tip-slot" data-slot="mine"></div>
         <p class="note">Rate any show right here, or from its page. These drive the critic matching. Rate at least 3 shows you loved and a couple you didn't.</p>
         <label class="full">Add a show<input type="search" id="mine-add" placeholder="Search any show to rate it" autocomplete="off"></label>
         <div id="mine-add-res"></div>
@@ -134,7 +141,7 @@
 
     <section class="view" id="v-top" hidden>
       <div class="panel">
-        <h3 id="top-title">Top 25</h3>
+        <h3 id="top-title">Top 25</h3><div class="tip-slot" data-slot="top"></div>
         <p class="note">The 25 highest rated shows in any genre. Pick a sub-genre to narrow it down. Shows need at least 8 rated episodes to qualify.</p>
         <div class="filters top-filters">
           <label>Genre<select id="top-genre"></select></label>
