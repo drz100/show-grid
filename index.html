@@ -1015,6 +1015,11 @@ details.cr-more > summary{cursor:pointer;font-size:13px;font-weight:650;color:va
 .fav-nudge{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid var(--accent);border-radius:12px;padding:10px 12px;margin:0 0 14px;background:var(--panel);font-size:15px;font-weight:600}
 .fav-nudge span{flex:1;min-width:160px}
 .fav-x{border:0;background:transparent;color:var(--muted);font-size:16px;width:32px;height:32px;border-radius:50%;cursor:pointer}
+
+/* 3.16.2: Home buttons light up only when there is somewhere to go back to */
+nav.menu > button[data-home]{background:var(--chip);color:var(--fg)}
+body.at-home nav.menu > button[data-home]{background:transparent;color:var(--muted)}
+body.at-home .start-btn#start-here{background:transparent;color:var(--muted);box-shadow:inset 0 0 0 1px var(--line);cursor:default}
 </style>
 </head><body>
 <div id="splash" role="dialog" aria-label="Season Grid intro"><div class="sp-bg"></div><div class="sp-c"><div class="sp-grid"><b style="--d:0"></b><b style="--d:7"></b><b style="--d:14"></b><b style="--d:1"></b><b style="--d:8"></b><b style="--d:15"></b><b style="--d:2"></b><b style="--d:9"></b><b style="--d:16"></b><b style="--d:3"></b><b style="--d:10"></b><b style="--d:17"></b><b style="--d:4"></b><b style="--d:11"></b><b style="--d:18"></b><b style="--d:5"></b><b style="--d:12"></b><b style="--d:19"></b><b style="--d:6"></b><b style="--d:13"></b></div><h1>Season Grid</h1><p class="sp-tag">TV Show Ratings &amp; Discovery</p><p>Every Season, Every Episode, at a Glance</p><button type="button" class="sp-start" id="sp-start">Start</button></div></div>
@@ -1382,8 +1387,8 @@ details.cr-more > summary{cursor:pointer;font-size:13px;font-weight:650;color:va
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '67', APP_NOTE = 'Pressing Search on the keyboard now closes it';
-const APP_LABEL = '3.16.1';
+const APP_VERSION = '68', APP_NOTE = 'Home buttons light up only when there is somewhere to go back to';
+const APP_LABEL = '3.16.2';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2413,6 +2418,21 @@ function goHome(){
   buildFilterOptions(); setTab('browse'); renderDetail(); renderList(); window.scrollTo(0, 0);
   const dc = $('#detailcol'); if (dc) dc.scrollTop = 0;
 }
+/* Home buttons light up only when pressing them would change something:
+   another page, an open show, a search, filter or quick pick, or scrolled down. On the clean Home view they stay plain. */
+const ATHOME = (function(){
+  let t = 0;
+  function check(){
+    t = 0; const f = S.f || {};
+    const away = S.tab !== 'browse' || !!S.current || !!(f.q || f.genre || f.sub || f.type || f.status || f.emmy || f.binge || f.hidew || (f.min && f.min !== '0') || (f.tags && f.tags.length)) ||
+      !!document.querySelector('[data-quick][aria-pressed="true"]') || window.scrollY > 240;
+    document.body.classList.toggle('at-home', !away);
+  }
+  const soon = () => { if (!t) t = setTimeout(check, 80); };
+  ['click', 'input', 'change', 'keyup'].forEach(ev => document.addEventListener(ev, soon, true));
+  window.addEventListener('scroll', soon, {passive: true}); window.addEventListener('popstate', soon);
+  return {check, soon};
+})();
 function closeShow(){ OVERVIEW.close(true); S.current = null; renderDetail(); renderList(); if (window.innerWidth < 740) window.scrollTo(0, S.scrollY||0); }
 // Show card sections: closed by default, and kept open across redraws once you open one (until you leave the show).
 const ACC = {sid: null, open: new Set(), spoilOk: new Set()};
@@ -3479,7 +3499,7 @@ document.addEventListener('keydown', e => { const t = e.target; if (e.key !== 'E
   setTimeout(() => { if (document.activeElement === t) t.blur(); }, 0); });
 function setTab(t){
   if (t === 'shows') t = 'browse';
-  S.tab = t; window.scrollTo(0, 0); MENU.mark(t);
+  S.tab = t; window.scrollTo(0, 0); MENU.mark(t); ATHOME.soon();
   ['browse','wl','top','look','tune','like','find','binge','critics','mine','emmys','data'].forEach(v => { $('#v-'+v).hidden = v !== t; });
   if (t==='look') LOOK.renderTab();
   if (t==='tune') FAV.renderTab();
@@ -4665,7 +4685,7 @@ const WL = (function(){
 
 /* ---------- Menu: All Shows, Discover, Mine and Settings, always on one line ---------- */
 const MENU = (function(){
-  const GROUP = {look: 'discover', top: 'discover', binge: 'discover', like: 'discover', find: 'discover', emmys: 'discover', mine: 'mine', critics: 'mine', data: 'more'};
+  const GROUP = {look: 'discover', tune: 'discover', top: 'discover', binge: 'discover', like: 'discover', find: 'discover', emmys: 'discover', mine: 'mine', critics: 'mine', data: 'more'};
   let open = null;
   function close(){ if (!open) return; $('#dd-' + open).hidden = true; $('[data-dd="' + open + '"]').setAttribute('aria-expanded', 'false'); open = null; }
   function toggle(k){ const was = open; close(); if (was === k) return; open = k; $('#dd-' + k).hidden = false; $('[data-dd="' + k + '"]').setAttribute('aria-expanded', 'true'); }
@@ -4733,7 +4753,7 @@ async function boot(){
   S.extra = (await IDB.get('extra')) || {};
   S.imported = (await IDB.get('imported')) || [];
   if (base) saveShows();
-  buildFilterOptions(); renderList(); renderDetail(); renderSyncPanel(); Sync.run(); FAV.render(); WL.count(); SPLASH.upNext(); SPLASH.relabel(); WL.fromLink(); FRIENDS.fromLink(); setTimeout(SPLASH.warm, 5000); CAST.load().then(() => { if (S.current) renderDetail(); }); checkForUpdate();
+  buildFilterOptions(); renderList(); renderDetail(); renderSyncPanel(); ATHOME.check(); Sync.run(); FAV.render(); WL.count(); SPLASH.upNext(); SPLASH.relabel(); WL.fromLink(); FRIENDS.fromLink(); setTimeout(SPLASH.warm, 5000); CAST.load().then(() => { if (S.current) renderDetail(); }); checkForUpdate();
   EMMY.load().then(() => TAGS.load()).then(() => { buildFilterOptions(); renderList(); renderDetail(); if (S.tab === 'emmys') EMMY.renderTab(); });
 }
 /* ---------- updates ----------
