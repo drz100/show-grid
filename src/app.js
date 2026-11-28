@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const APP_VERSION = '18', APP_NOTE = 'easy way back to all shows, Nov 28';
+const APP_VERSION = '19', APP_NOTE = 'add and search shows on My ratings, Nov 28';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -962,11 +962,27 @@ function renderCritics(){
     return '<button class="rec" data-open="'+id+'">'+badge(p.v)+'<div style="min-width:0"><div class="t" style="font-weight:650">'+esc(s.n)+'</div><div class="m" style="font-size:12px;color:var(--muted)">'+esc([years(s), (s.g||[]).slice(0,3).join(', ')].join(' · '))+' · '+p.k+' of your critics</div>'+strip(s)+'</div></button>'; }).join('')
     : '<div class="empty">'+(use.length?'Your critics haven\'t scored anything you haven\'t rated.':'Pick at least one critic to see recommendations.')+'</div>';
 }
+// One show with a 1-10 row, for rating without opening the show.
+function quickRateHTML(s){
+  const v = S.my[s.id] || 0;
+  return '<div class="qr"><div class="qr-h"><button class="qr-n" data-open="'+s.id+'"><b>'+esc(s.n)+'</b> <small>'+esc([years(s), s.net].filter(Boolean).join(' · '))+'</small></button>'+
+    (v ? '<button class="qr-x" data-mr="'+s.id+'" data-v="0" aria-label="Clear rating for '+esc(s.n)+'">Clear</button>' : '')+'</div>'+
+    '<div class="qr-r" role="group" aria-label="Rate '+esc(s.n)+'">'+Array.from({length:10},(_,i)=>'<button data-mr="'+s.id+'" data-v="'+(i+1)+'" aria-pressed="'+(v===i+1)+'">'+(i+1)+'</button>').join('')+'</div></div>';
+}
+function renderMineAdd(){
+  const box = $('#mine-add-res'), q = norm($('#mine-add').value);
+  if (!q){ box.innerHTML = ''; return; }
+  const hits = S.shows.filter(s => s._key.includes(q)).sort((a, b) => (b._key.startsWith(q) - a._key.startsWith(q)) || (b.w||0) - (a.w||0)).slice(0, 8);
+  box.innerHTML = hits.length ? hits.map(quickRateHTML).join('') : '<div class="empty">No show by that name in Season Grid yet.</div>';
+}
 function renderMine(){
-  const items = Object.entries(S.my).filter(([id]) => S.byId[id]).sort((a,b)=>b[1]-a[1]);
-  $('#mine-list').innerHTML = items.length ? items.map(([id, v]) => { const s = S.byId[id];
-    return '<button class="rec" data-open="'+id+'">'+badge(v)+'<div style="min-width:0"><div style="font-weight:650">'+esc(s.n)+'</div><div style="font-size:12px;color:var(--muted)">TVmaze '+fmt(s._score)+' · '+esc(years(s))+'</div></div></button>'; }).join('')
-    : '<div class="empty">You haven\'t rated anything yet. Open a show and tap a number under "Your rating".</div>';
+  const all = Object.entries(S.my).filter(([id]) => S.byId[id]).sort((a,b)=>b[1]-a[1] || S.byId[a[0]].n.localeCompare(S.byId[b[0]].n));
+  const q = norm($('#mine-q').value), items = q ? all.filter(([id]) => S.byId[id]._key.includes(q)) : all;
+  $('#mine-count').textContent = all.length ? (q ? items.length + ' of ' + all.length + ' rated shows' : all.length + ' rated show' + (all.length === 1 ? '' : 's')) : '';
+  $('#mine-q').parentNode.hidden = all.length < 2;
+  $('#mine-list').innerHTML = items.length ? items.map(([id]) => quickRateHTML(S.byId[id])).join('')
+    : all.length ? '<div class="empty">None of your rated shows match that.</div>'
+    : '<div class="empty">You haven\'t rated anything yet. Search above to add a show, then tap a number.</div>';
 }
 
 /* ---------- data view ---------- */
@@ -1287,6 +1303,13 @@ function wire(){
     catch(e){ el.textContent = 'TMDB didn\'t accept that key. Use the "API Key" (v3), not the long read access token.'; }
   });
   $('#home-btn').addEventListener('click', goHome);
+  $('#mine-add').addEventListener('input', renderMineAdd);
+  $('#mine-q').addEventListener('input', renderMine);
+  $('#v-mine').addEventListener('click', e => {
+    const b = e.target.closest('[data-mr]'); if (!b) return; e.stopPropagation();
+    const id = +b.dataset.mr, v = +b.dataset.v; setRating(id, v === S.my[id] ? 0 : v);
+    renderMineAdd(); renderMine(); renderList(); if (S.current === id) renderDetail();
+  });
   $('#f-clear').addEventListener('click', () => { S.f.q = ''; $('#f-q').value = ''; LS.set('filters', S.f); S.limit = 80; renderList(); $('#f-q').focus(); });
   $('#f-reset').addEventListener('click', () => { if (S.current && window.innerWidth < 740) closeShow(); });
   $('#ix-mode').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b){ S.ixMode = b.dataset.mode; LS.set('ixMode', S.ixMode); renderIndex(); window.scrollTo(0, 0); } });

@@ -312,3 +312,15 @@ button.brand:active{opacity:.7}
 .qwrap input{width:100%;padding-right:40px}
 .qwrap input::-webkit-search-cancel-button{display:none}
 .qclear{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:30px;height:30px;border-radius:50%;border:0;background:var(--chip);color:var(--fg);font-size:13px;cursor:pointer}
+
+/* My ratings: add and rate in place */
+#v-mine label.full{display:block;margin:6px 0 8px;font-size:13px;color:var(--muted)}
+#v-mine label.full input{display:block;width:100%;margin-top:4px}
+.qr{padding:8px 0;border-top:1px solid var(--line)}
+.qr-h{display:flex;align-items:flex-start;gap:8px}
+.qr-n{display:block;flex:1;min-width:0;text-align:left;background:none;border:0;padding:0 0 6px;color:inherit;font:inherit;cursor:pointer}
+.qr-n small{color:var(--muted);font-size:12px}
+.qr-r{display:flex;flex-wrap:wrap;gap:3px}
+.qr-r button{width:30px;height:32px;border-radius:7px;border:1px solid var(--line);background:var(--panel2);color:var(--fg);font-weight:700;font-variant-numeric:tabular-nums;padding:0}
+.qr-r button[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.qr-x{flex:none;background:none;border:0;color:var(--muted);font:inherit;font-size:13px;text-decoration:underline;padding:0 0 6px;cursor:pointer}
