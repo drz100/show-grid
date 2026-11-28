@@ -109,6 +109,9 @@
           <p class="note">These come from OMDb, which needs a free key from omdbapi.com. The free key allows 1,000 lookups a day.</p>
           <div class="row"><input type="password" id="omdb-key" placeholder="OMDb API key" autocomplete="off"><button class="btn" id="btn-omdb">Fetch scores</button></div>
           <div class="progress" id="omdb-prog"></div>
+          <p class="note" style="margin-top:12px">TVmaze has no rating for some episodes (marked <b>?</b> in the grid). The same key can fill them from IMDb. Shows also fill on their own when you open them online.</p>
+          <div class="row"><button class="btn" id="btn-fill">Fill missing episode ratings</button></div>
+          <div class="progress" id="fill-all-prog"></div>
         </div>
         <div class="panel">
           <h3>Import critic scores</h3>

@@ -198,3 +198,13 @@ body.noscroll{overflow:hidden}
 .update-banner{position:sticky;top:calc(env(safe-area-inset-top,0px) + 58px);z-index:6;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;
   background:var(--accent);color:var(--accent-fg);padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 .update-banner .btn{background:var(--accent-fg);color:var(--accent);border-color:var(--accent-fg)}
+
+/* unrated and unaired episodes */
+table.heat td button.unr{background:repeating-linear-gradient(135deg,var(--empty) 0 4px,transparent 4px 8px);color:var(--fg);box-shadow:inset 0 0 0 1px var(--empty-fg)}
+table.heat td button.soon{background:transparent;color:var(--muted);box-shadow:inset 0 0 0 1px var(--empty);font-weight:600;font-size:10px}
+table.heat td button.imdb::after{content:"";position:absolute;top:3px;right:3px;width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.75}
+.lg-unr{background:repeating-linear-gradient(135deg,var(--empty) 0 3px,transparent 3px 6px);box-shadow:inset 0 0 0 1px var(--empty-fg)}
+.lg-soon{box-shadow:inset 0 0 0 1px var(--empty-fg)}
+.lg-imdb{background:var(--empty);position:relative}
+.lg-imdb::after{content:"";position:absolute;top:2px;right:2px;width:4px;height:4px;border-radius:50%;background:var(--fg)}
+#fill-prog:empty{display:none}

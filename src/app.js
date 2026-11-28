@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const APP_VERSION = '7', APP_NOTE = 'easier updates, Nov 28';
+const APP_VERSION = '8', APP_NOTE = 'missing episode ratings, Nov 28';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -50,6 +50,7 @@ const S = {
 /* ---------- genres ---------- */
 const BROAD = ['Drama','Comedy','Action','Adventure','Family','Children','Music','Anime'];
 function enrich(s){
+  FILL.apply(s);
   const eps = [];
   s.s.forEach(se => se.e.forEach(e => { if (e[1] > 0) eps.push(e[1]/10); }));
   const n = eps.length;
@@ -261,10 +262,15 @@ function heatGrid(s){
   const seasons = s.s; if (!seasons.length) return '<div class="empty">No episode list yet.</div>';
   const maxE = Math.max.apply(null, seasons.map(se => se.e.length));
   const X = extremes(s);
-  const cell = (se, e) => { if (!e) return '<td></td>'; const r = e[1]/10, c = color(r);
-    const cls = e[1] && e[1] === X.hi ? ' class="best"' : e[1] && e[1] === X.lo ? ' class="worst"' : '';
-    const tag = cls ? (X.hi === e[1] ? ', highest rated episode' : ', lowest rated episode') : '';
-    return '<td><button'+cls+' data-s="'+se.n+'" data-e="'+e[0]+'" style="background:'+c[0]+';color:'+c[1]+'" aria-label="Season '+se.n+' episode '+e[0]+', rated '+fmt(e[1]?r:null)+tag+'">'+(e[1]?fmt(r):'–')+'</button></td>'; };
+  const today = new Date().toISOString().slice(0, 10);
+  const cell = (se, e) => { if (!e) return '<td></td>';
+    const lab = 'Season '+se.n+' episode '+e[0];
+    if (!e[1]){ const soon = !e[3] || e[3] > today;
+      return '<td><button class="'+(soon?'soon':'unr')+'" data-s="'+se.n+'" data-e="'+e[0]+'" aria-label="'+lab+', '+(soon?'not aired yet':'not rated yet')+'">'+(soon?'new':'?')+'</button></td>'; }
+    const r = e[1]/10, c = color(r);
+    const k = [e[1] === X.hi ? 'best' : e[1] === X.lo ? 'worst' : '', e[4] ? 'imdb' : ''].filter(Boolean).join(' ');
+    const tag = e[1] === X.hi ? ', highest rated episode' : e[1] === X.lo ? ', lowest rated episode' : '';
+    return '<td><button'+(k?' class="'+k+'"':'')+' data-s="'+se.n+'" data-e="'+e[0]+'" style="background:'+c[0]+';color:'+c[1]+'" aria-label="'+lab+', rated '+fmt(r)+(e[4]?' on IMDb':'')+tag+'">'+fmt(r)+'</button></td>'; };
   const avgCell = se => { const a = seasonAvg(se), c = color(a); return '<td><button data-avg="'+se.n+'" style="background:'+c[0]+';color:'+c[1]+'">'+fmt(a)+'</button></td>'; };
   let h = '<table class="heat">';
   if (S.gridMode === 'cols'){
@@ -277,7 +283,7 @@ function heatGrid(s){
   }
   return h + '</table>';
 }
-function legend(){ return '<div class="legend">'+BINS.map(b=>'<span><i style="background:'+b[1]+'"></i>'+b[3]+'</span>').join('')+'<span><i style="background:var(--empty)"></i>No rating</span><span><i class="lg-best"></i>Highest</span><span><i class="lg-worst"></i>Lowest</span></div>'; }
+function legend(){ return '<div class="legend">'+BINS.map(b=>'<span><i style="background:'+b[1]+'"></i>'+b[3]+'</span>').join('')+'<span><i class="lg-unr"></i>Not rated yet</span><span><i class="lg-soon"></i>Not aired yet</span><span><i class="lg-imdb"></i>IMDb rating</span><span><i class="lg-best"></i>Highest</span><span><i class="lg-worst"></i>Lowest</span></div>'; }
 function extremesBox(s){
   const X = extremes(s); if (!X.hi) return '';
   const item = (kind, list, v) => '<div class="xt xt-'+kind+'"><span class="xt-k">'+(kind==='best'?'Highest rated':'Lowest rated')+' · '+fmt(v/10)+'</span>'+
@@ -313,10 +319,78 @@ function renderDetail(){
     extremesBox(s)+
     '<div class="gridwrap">'+heatGrid(s)+'</div>'+legend()+
     '<div class="epinfo" id="epinfo">Tap any block for the episode\'s details.</div>'+
+    '<div class="progress" id="fill-prog">'+FILL.note(s)+'</div>'+
     '<div class="row" style="margin-top:10px"><button class="btn small" id="save-show">Save pictures for offline</button><span class="progress" id="save-prog" style="margin:0"></span></div>'+
   '</div>';
   EP.prefetchText(s.id);
+  FILL.auto(s);
 }
+/* Missing episode ratings: TVmaze has no rating for some episodes (usually too few votes).
+   With an OMDb key, the app fills them from IMDb's per-season ratings and keeps them in IndexedDB ('epx'). */
+const FILL = (function(){
+  let X = {r: {}, t: {}}; // r: showId -> {"s-e": rating*10}; t: showId -> last tried (ms)
+  const WEEK = 7 * 864e5, today = () => new Date().toISOString().slice(0, 10);
+  let busy = false, stopped = '';
+  async function load(){ const v = await IDB.get('epx'); if (v && v.r) X = v; }
+  function apply(s){
+    const m = X.r[s.id]; if (!m) return;
+    s.s.forEach(se => se.e.forEach(e => { if (!(e[1] > 0) || e[4]){ const v = m[se.n + '-' + e[0]]; if (v){ e[1] = v; e[4] = 1; } } }));
+  }
+  function gaps(s){ const t = today(); return s.s.filter(se => se.e.some(e => !(e[1] > 0) && e[3] && e[3] <= t)); }
+  function missing(s){ const t = today(); let n = 0; s.s.forEach(se => se.e.forEach(e => { if (!(e[1] > 0) && e[3] && e[3] <= t) n++; })); return n; }
+  function key(){ return LS.get('omdbKey', ''); }
+  function note(s){
+    const n = missing(s); if (!n) return '';
+    const a = n + ' aired episode' + (n === 1 ? ' has' : 's have') + ' no rating yet.';
+    if (!s.imdb) return a + ' IMDb doesn\'t list this show, so they can\'t be filled.';
+    if (!key()) return a + ' Add your OMDb key on the Data tab to fill them from IMDb.';
+    return a + (X.t[s.id] ? ' IMDb has no rating for them either.' : '');
+  }
+  // Fills one show. Returns the number of episodes filled, or throws Error('limit') when OMDb refuses.
+  async function fillShow(s, k, acc){
+    const seasons = gaps(s); let got = 0; acc = acc || {n: 0}; X.r[s.id] = X.r[s.id] || {};
+    for (const se of seasons){
+      const d = await getJSON('https://www.omdbapi.com/?i=' + s.imdb + '&Season=' + se.n + '&apikey=' + encodeURIComponent(k));
+      if (d.Response === 'False'){ if (/key|limit/i.test(d.Error || '')) throw new Error(d.Error || 'limit'); continue; }
+      (d.Episodes || []).forEach(ep => { const r = parseFloat(ep.imdbRating), n = parseInt(ep.Episode, 10);
+        if (r > 0 && n) { const e = se.e.find(x => x[0] === n); if (e && (!(e[1] > 0) || e[4])){ X.r[s.id][se.n + '-' + n] = Math.round(r * 10); got++; acc.n++; } } });
+      await sleep(120);
+    }
+    X.t[s.id] = Date.now(); return got;
+  }
+  function refresh(s){ const i = S.shows.indexOf(s); if (i >= 0){ S.shows[i] = enrich(s); index(); } }
+  async function auto(s){
+    const k = key(); if (busy || stopped || !k || !s.imdb || !navigator.onLine || !gaps(s).length) return;
+    if (X.t[s.id] && Date.now() - X.t[s.id] < WEEK) return;
+    busy = true; const el = $('#fill-prog'); if (el) el.textContent = 'Filling missing ratings from IMDb…';
+    try{ const n = await fillShow(s, k); await IDB.set('epx', X); refresh(s);
+      if (S.current === s.id){ renderDetail(); renderList(); const e2 = $('#fill-prog'); if (e2 && n) e2.textContent = 'Filled ' + n + ' missing rating' + (n === 1 ? '' : 's') + ' from IMDb.'; } }
+    catch(err){ if (/limit|key/i.test(err.message)){ stopped = err.message; } if (el) el.textContent = 'Couldn\'t fill ratings: ' + err.message; }
+    busy = false;
+  }
+  async function all(el, btn){
+    const k = key(); if (!k){ el.textContent = 'Paste your OMDb key above and tap Fetch scores first (that saves the key).'; return; }
+    if (!navigator.onLine) return offlineMsg(el);
+    const todo = S.shows.filter(s => s.imdb && gaps(s).length && !(X.t[s.id] && Date.now() - X.t[s.id] < WEEK));
+    if (!todo.length){ el.textContent = 'Nothing left to fill. Shows still showing "?" have no IMDb rating either.'; return; }
+    busy = true; btn.disabled = true; const acc = {n: 0}; let done = 0;
+    try{
+      for (const s of todo){
+        el.textContent = 'Filling ' + (done + 1) + ' of ' + todo.length + ': ' + s.n + ' (' + acc.n + ' ratings so far)';
+        await fillShow(s, k, acc); done++; refresh(s);
+        if (done % 10 === 0) await IDB.set('epx', X);
+      }
+      el.textContent = 'Done. Filled ' + acc.n + ' episode ratings across ' + done + ' shows.';
+    }catch(err){
+      todo.forEach(s => { s = enrich(s); }); index();
+      el.textContent = /limit/i.test(err.message) ? 'OMDb\'s daily limit was reached after ' + done + ' of ' + todo.length + ' shows (' + acc.n + ' ratings filled). Tap again tomorrow to finish the rest.' : 'Stopped: ' + err.message;
+    }
+    await IDB.set('epx', X); busy = false; btn.disabled = false; SIM = null; renderList(); renderDetail(); renderData();
+  }
+  function count(){ return Object.values(X.r).reduce((a, m) => a + Object.keys(m).length, 0); }
+  function clear(){ X = {r: {}, t: {}}; stopped = ''; return IDB.set('epx', X); }
+  return {load, apply, note, auto, all, count, clear, reset(){ stopped = ''; }};
+})();
 /* Episode details (summary, picture, runtime) come from TVmaze on demand and are kept in IndexedDB.
    Pictures are cached by the service worker, so anything viewed or saved works offline. */
 const EP = (function(){
@@ -447,7 +521,8 @@ function renderSheet(map, loading){
           '<div class="badge" style="background:'+c[0]+';color:'+c[1]+'">'+fmt(r)+'</div>'+
           '<dl><div><dt>Aired</dt><dd>'+esc(niceDate((d && d.d) || e[3]) || 'Unknown')+'</dd></div>'+
           (d && d.rt ? '<div><dt>Runtime</dt><dd>'+d.rt+' min</dd></div>' : s.rt ? '<div><dt>Runtime</dt><dd>about '+s.rt+' min</dd></div>' : '')+
-          (vsAvg ? '<div><dt>Compared</dt><dd>'+vsAvg+'</dd></div>' : '')+'</dl>'+
+          (vsAvg ? '<div><dt>Compared</dt><dd>'+vsAvg+'</dd></div>' : '')+
+          '<div><dt>Rating from</dt><dd>'+(e[1] ? (e[4] ? 'IMDb (via OMDb)' : 'TVmaze') : (!e[3] || e[3] > new Date().toISOString().slice(0,10)) ? 'Not aired yet' : 'Not rated yet')+'</dd></div>'+'</dl>'+
         '</div>'+
         '<p class="sheet-sum">'+(d && d.sum ? esc(d.sum) : loading ? '' : '<span class="muted">'+(map ? 'TVmaze has no summary for this episode.' : esc(noPicText))+'</span>')+'</p>'+
         '<div id="sheet-cast">'+castHTML(s, d, null, true)+'</div>'+
@@ -553,7 +628,7 @@ async function renderData(){
   let est = '';
   try{ if (navigator.storage && navigator.storage.estimate){ const e = await navigator.storage.estimate(); est = (e.usage/1048576).toFixed(1)+' MB used of '+(e.quota/1073741824).toFixed(1)+' GB allowed'; } }catch(e){}
   let persisted = null; try{ if (navigator.storage && navigator.storage.persisted) persisted = await navigator.storage.persisted(); }catch(e){}
-  const rows = [['Shows', S.shows.length], ['Episodes', eps.toLocaleString()], ['Data from', META.fetched ? new Date(META.fetched).toLocaleDateString() : '–'], ['App version', APP_VERSION + ' (' + APP_NOTE + ')'], ['Your ratings', Object.keys(S.my).length], ['RT/Metacritic scores', Object.keys(S.extra).length], ['Storage', est || 'Not reported by this browser'], ['Kept when space is low', persisted==null?'Unknown':persisted?'Yes':'Not yet']];
+  const rows = [['Shows', S.shows.length], ['Episodes', eps.toLocaleString()], ['Data from', META.fetched ? new Date(META.fetched).toLocaleDateString() : '–'], ['App version', APP_VERSION + ' (' + APP_NOTE + ')'], ['Your ratings', Object.keys(S.my).length], ['RT/Metacritic scores', Object.keys(S.extra).length], ['Episode ratings from IMDb', FILL.count()], ['Storage', est || 'Not reported by this browser'], ['Kept when space is low', persisted==null?'Unknown':persisted?'Yes':'Not yet']];
   $('#data-stats').innerHTML = rows.map(r=>'<dt>'+r[0]+'</dt><dd>'+esc(r[1])+'</dd>').join('');
   const standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
   const sw = 'serviceWorker' in navigator && SW_OK;
@@ -781,6 +856,7 @@ function wire(){
     index(); SIM = null; META.fetched = new Date().toISOString(); await saveShows();
     el.textContent = 'Done. Updated '+ok+' shows'+(fail?', '+fail+' failed':'')+'.'; btn.disabled = false; buildFilterOptions(); renderList(); renderData();
   });
+  $('#btn-fill').addEventListener('click', () => { FILL.reset(); FILL.all($('#fill-all-prog'), $('#btn-fill')); });
   $('#btn-omdb').addEventListener('click', async () => {
     const el = $('#omdb-prog'), key = $('#omdb-key').value.trim(); LS.set('omdbKey', key);
     if (!key){ el.textContent = 'Paste your OMDb key first.'; return; }
@@ -876,6 +952,7 @@ async function boot(){
     META = {fetched: base.fetched};
   } else META = meta || {};
   if (!shows){ $('#list').innerHTML = '<div class="empty">Couldn\'t load the show data. Open the app once while online.</div>'; return; }
+  await FILL.load();
   S.shows = shows.map(enrich); index();
   S.extra = (await IDB.get('extra')) || {};
   S.imported = (await IDB.get('imported')) || [];
