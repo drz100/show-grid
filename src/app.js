@@ -2,8 +2,8 @@
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '44', APP_NOTE = 'each intro picture is captioned with the name of its show, Nov 28';
-const APP_LABEL = '3.2';
+const APP_VERSION = '45', APP_NOTE = 'clearer Watchlist buttons and an easy Create Your Watchlist start, Nov 28';
+const APP_LABEL = '3.3';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1153,6 +1153,7 @@ function renderMine(){
   $('#mine-count').textContent = all.length ? (q ? items.length + ' of ' + all.length + ' rated shows' : all.length + ' rated show' + (all.length === 1 ? '' : 's')) : '';
   $('#mine-q').parentNode.hidden = all.length < 2;
   const tb = $('#mine-taste'); if (tb) tb.innerHTML = tasteHTML();
+  const wc = $('#mine-wlcta'); if (wc) wc.innerHTML = WL.empty() ? '<button class="wl-cta" data-gotab="wl"><span aria-hidden="true">🔖</span><span><b>Create Your Watchlist</b><small>Save shows to watch next. Search and add a few in seconds.</small></span><i aria-hidden="true">›</i></button>' : '';
   $('#mine-list').innerHTML = items.length ? items.map(([id]) => quickRateHTML(S.byId[id])).join('')
     : all.length ? '<div class="empty">None of your rated shows match that.</div>'
     : '<div class="empty">You haven\'t rated anything yet. Search above to add a show, then tap a number.</div>';
@@ -2188,10 +2189,10 @@ const WL = (function(){
   function topP(){ const ps = list('next').map(s => D[s.id].p || 0); return ps.length ? Math.min.apply(null, ps) - 1 : Date.now(); }
   function tag(id){ const st = get(id);
     return st === 'watched' ? '<span class="wl-tag done" title="Watched">✓</span>' : st === 'watching' ? '<span class="wl-tag on" title="Watching">▶</span>' : st === 'next' ? '<span class="wl-tag" title="On your Up Next list">🔖</span>' : ''; }
-  function plus(id){ const st = get(id);
-    return '<span class="wl-add' + (st ? ' in' : '') + '" role="button" tabindex="0" data-wl="' + id + '" aria-label="' + (st ? NAME[st] + ': change' : 'Add to watchlist') + '">' + (st === 'watched' ? '✓' : st ? '🔖' : '＋') + '</span>'; }
+  function plus(id){ const st = get(id), lab = st === 'watched' ? 'Watched' : st === 'watching' ? 'Watching' : st ? 'On List' : 'Watchlist';
+    return '<span class="wl-add' + (st ? ' in' : '') + '" role="button" tabindex="0" data-wl="' + id + '" aria-label="' + (st ? NAME[st] + ' on your watchlist: change' : 'Add to watchlist') + '"><b aria-hidden="true">' + (st === 'watching' ? '▶' : st ? '✓' : '＋') + '</b><small>' + lab + '</small></span>'; }
   function control(id){ const st = get(id);
-    if (!st) return '<div class="wl-ctl"><button class="btn primary wl-big" data-wlset="next" data-id="' + id + '">＋ Watchlist</button></div>';
+    if (!st) return '<div class="wl-ctl"><button class="btn primary wl-big" data-wlset="next" data-id="' + id + '">＋ Add to Watchlist</button></div>';
     return '<div class="wl-ctl" role="group" aria-label="Watchlist">' + ['next', 'watching', 'watched'].map(k => '<button class="wl-seg" data-wlset="' + k + '" data-id="' + id + '" aria-pressed="' + (st === k) + '">' + (k === 'watched' ? '✓ ' : k === 'watching' ? '▶ ' : '🔖 ') + NAME[k] + '</button>').join('') +
       '<button class="wl-seg wl-x" data-wlset="" data-id="' + id + '" aria-label="Remove from watchlist">✕</button></div>'; }
   // Sheets: change the status, then a quick 1 to 10 rating in the grid colors once watched.
@@ -2220,8 +2221,27 @@ const WL = (function(){
     const r = rng(seed); for (let i = recs.length - 1; i > 0; i--){ if (r() < 0.35){ const j = Math.floor(r() * (i + 1)); [recs[i], recs[j]] = [recs[j], recs[i]]; } }
     return recs.slice(0, n);
   }
+  function addRow(s){ const st = get(s.id);
+    return '<div class="wl-item"><button class="wl-open" data-open="' + s.id + '">' + badge(s._score) + '<span><b>' + esc(s.n) + '</b><small>' + esc([years(s), s.net].filter(Boolean).join(' · ')) + '</small></span></button>' +
+      (st ? '<span class="wl-added">✓ ' + NAME[st] + '</span>' : '<button class="btn small primary" data-wlset="next" data-id="' + s.id + '">＋ Add</button>') + '</div>'; }
+  function search(){
+    const box = $('#wl-sres'), q = norm(($('#wl-q') || {}).value || ''); if (!box) return;
+    if (!q){ box.innerHTML = ''; return; }
+    const hits = S.shows.filter(s => s._key.includes(q)).sort((a, b) => (b._key.startsWith(q) - a._key.startsWith(q)) || (b.w || 0) - (a.w || 0)).slice(0, 8);
+    box.innerHTML = hits.length ? '<div class="wl-list wl-sres">' + hits.map(addRow).join('') + '</div>' : '<p class="muted">No show by that name in Season Grid yet.</p>';
+  }
+  function empty(){ return !Object.keys(D).some(id => D[id].st && S.byId[id]); }
   function render(){
     const out = $('#wl-lists'); if (!out) return;
+    const none = empty();
+    $('#wl-title').textContent = none ? '🔖 Create Your Watchlist' : '🔖 Your Watchlist';
+    $('#wl-intro').innerHTML = none ? 'Keep track of what to watch next. Search for shows and tap <b>＋ Add</b>, as many as you like, or start with a few picks below.' : 'Tap <b>＋ Watchlist</b> on any show to save it. Move it to Watching when you start and Watched when you finish, then give it a quick rating.';
+    $('#wl-share').hidden = none; $('#wl-next-panel').hidden = none; $('#wl-find-l').textContent = none ? 'Find shows to add' : 'Add a show';
+    search();
+    if (none){
+      out.innerHTML = '<h4 class="wl-h">✨ Popular Picks to Start</h4><div class="wl-picks">' + picks(8).map(r => '<div class="wl-pick"><button class="tile" data-open="' + r.s.id + '">' + miniGrid(r.s) + '<b>' + esc(r.s.n) + '</b><span>' + esc(years(r.s)) + ' · ' + fmt(r.s._score) + '</span></button><button class="btn small primary wl-pick-add" data-wlset="next" data-id="' + r.s.id + '">＋ Add</button></div>').join('') + '</div>';
+      return;
+    }
     const sec = (st, h, empty) => { const l = list(st); return '<h4 class="wl-h">' + h + ' <span class="muted">' + l.length + '</span></h4>' + (l.length ? '<div class="wl-list">' + l.map(rowHTML).join('') + '</div>' : '<p class="muted wl-empty">' + empty + '</p>'); };
     out.innerHTML = sec('next', '🔖 Up Next', 'Nothing yet. Tap ＋ on any show, or pick one from Watch This Next below.') + sec('watching', '▶ Watching', 'Tap Start on a show when you begin it.') + sec('watched', '✓ Watched', 'Shows you finish land here.');
     $('#wl-next').innerHTML = '<div class="wl-picks">' + picks(8).map(r => '<div class="wl-pick"><button class="tile" data-open="' + r.s.id + '">' + miniGrid(r.s) + '<b>' + esc(r.s.n) + '</b><span>' + esc(years(r.s)) + ' · ' + fmt(r.s._score) + (BINGE.score(r.s) >= 70 ? ' · 🍿' : '') + '</span>' +
@@ -2268,13 +2288,15 @@ const WL = (function(){
       const mn = t.closest('[data-wlmenu]'); if (mn){ e.stopPropagation(); menu(+mn.dataset.wlmenu); return; }
       const tp = t.closest('[data-wltop]'); if (tp){ e.stopPropagation(); const id = +tp.dataset.wltop; D[id].p = topP(); D[id].t = Date.now(); save(); render(); return; }
       const all = t.closest('[data-wladdall]'); if (all){ e.stopPropagation(); const ids = all.dataset.wladdall.split('.').map(Number).filter(id => !get(id)); ids.forEach(id => { D[id] = {st: 'next', t: Date.now(), p: Date.now() + ids.indexOf(id)}; }); save(); close(); refresh(0); toast('Added ' + ids.length + ' show' + (ids.length === 1 ? '' : 's') + ' to Up Next'); return; }
+      const gt = t.closest('[data-gotab]'); if (gt){ e.stopPropagation(); setTab(gt.dataset.gotab); return; }
       if (t.closest('[data-wlclose]')){ close(); if (!t.closest('[data-open]')) e.stopPropagation(); }
     }, true);
     document.addEventListener('keydown', e => { const a = e.target.closest && e.target.closest('[data-wl]'); if (a && (e.key === 'Enter' || e.key === ' ')){ e.preventDefault(); a.click(); } if (e.key === 'Escape' && $('#wl-sheet') && !$('#wl-sheet').hidden){ e.stopImmediatePropagation(); close(); } }, true);
     $('#wl-share').addEventListener('click', share);
+    $('#wl-q').addEventListener('input', search);
     $('#wl-more').addEventListener('click', () => { seed++; render(); });
   }
-  return {get, tag, plus, control, render, count, top, data, merge, fromLink, wire, set};
+  return {get, tag, plus, control, render, count, top, data, merge, fromLink, wire, set, empty};
 })();
 
 /* ---------- Menu: All Shows, Discover, Mine and Settings, always on one line ---------- */
