@@ -2,8 +2,8 @@
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '63', APP_NOTE = 'Unicorn – The Band is now set entirely in Minnesota';
-const APP_LABEL = '3.15.1';
+const APP_VERSION = '64', APP_NOTE = 'Share links now always show the link with a big Copy button';
+const APP_LABEL = '3.15.2';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -740,16 +740,20 @@ const FRIENDS = (function(){
     const r = await fetch('https://api.github.com/gists', {method: 'POST', headers: h, body: JSON.stringify({public: false, description: 'Season Grid: my TV taste, shared with friends', files: {[FILE]: {content: body}}})});
     if (!r.ok) return null; id = (await r.json()).id; LS.set('tasteGist', id); LS.set('tastePub', Date.now()); return id;
   }
-  async function share(){
-    let name = LS.get('myName', '');
-    if (!name){ name = (window.prompt('Your first name, so friends know whose ratings these are:', '') || '').trim().slice(0, 30); if (!name) return; LS.set('myName', name); }
+  function share(){
     const n = Object.keys(myScores()).length; if (n < 5){ toast('Rate at least 5 shows first, so friends can compare.'); return; }
-    let url = null;
-    if (LS.get('ghToken', '') && navigator.onLine){ const id = await publish().catch(() => null); if (id) url = APP_URL + '#taste=g.' + id; }
-    if (!url) url = APP_URL + '#taste=' + enc({n: name, r: myScores()});
-    const data = {title: name + '\'s TV taste on Season Grid', text: 'See how our TV taste compares: ' + n + ' shows I have rated.', url};
-    if (navigator.share){ try{ await navigator.share(data); return; }catch(e){ if (e && e.name === 'AbortError') return; } }
-    try{ await navigator.clipboard.writeText(url); toast('Link copied. Send it to friends and family.'); }catch(e){ window.prompt('Copy this link and send it:', url); }
+    const name = LS.get('myName', '');
+    if (!name){ const el = $('#wl-sheet');
+      el.innerHTML = '<div class="sheet-back" data-wlclose></div><div class="sheet wl-sh ls-sh" role="dialog" aria-modal="true"><h3>Share My Taste</h3><p class="note">Your first name, so friends know whose ratings these are:</p>' +
+        '<input class="ls-url" id="fr-name" maxlength="30" autocomplete="given-name" placeholder="First name"><div class="wl-opts"><button class="wl-opt wl-all" id="fr-make">Make My Link</button><button class="wl-opt wl-cancel" data-wlclose>Cancel</button></div></div>';
+      el.hidden = false; document.body.classList.add('noscroll');
+      const go = () => { const v = $('#fr-name').value.trim().slice(0, 30); if (!v){ $('#fr-name').focus(); return; } LS.set('myName', v); share(); };
+      $('#fr-make').addEventListener('click', go); $('#fr-name').addEventListener('keydown', e => { if (e.key === 'Enter') go(); }); setTimeout(() => $('#fr-name').focus(), 50); return; }
+    const snap = APP_URL + '#taste=' + enc({n: name, r: myScores()});
+    const gid = LS.get('tasteGist', ''), live = !!LS.get('ghToken', '');
+    const ls = linkSheet({title: name + '\'s TV taste on Season Grid', text: 'See how our TV taste compares: ' + n + ' shows I have rated.', url: gid && live ? APP_URL + '#taste=g.' + gid : snap,
+      note: 'Friends who open this link can add you as one of their critics and see how much you agree. ' + (live ? 'Because sync is on, your link stays up to date as you rate more shows.' : 'The link holds your ratings as of today. Share it again later to send newer ones.')});
+    if (live && navigator.onLine) publish().then(id => { if (id) ls.set(APP_URL + '#taste=g.' + id); }).catch(() => {});
   }
   async function fetchLive(id){ const g = await fetch('https://api.github.com/gists/' + id, {cache: 'no-store'}).then(r => r.ok ? r.json() : null); const f = g && g.files && g.files[FILE]; if (!f) return null;
     let text = f.content; if (f.truncated && f.raw_url) text = await fetch(f.raw_url).then(r => r.text()); const d = JSON.parse(text); return {n: d.name, r: d.r}; }
@@ -2336,11 +2340,30 @@ const TOP = (function(){
 
 /* ---------- Share the app: the iPhone/iPad share sheet, or copy the link ---------- */
 const APP_URL = 'https://drz100.github.io/show-grid/';
-async function shareApp(){
-  const data = {title: 'Season Grid', text: 'Every TV show\'s episodes rated, season by season, at a glance.', url: APP_URL};
-  if (navigator.share){ try{ await navigator.share(data); return; }catch(e){ if (e && e.name === 'AbortError') return; } }
-  try{ await navigator.clipboard.writeText(APP_URL); toast('Link copied: ' + APP_URL); }
-  catch(e){ window.prompt('Copy this link to share Season Grid:', APP_URL); }
+/* Every share opens this sheet: the link in a box, a big Copy button, the phone's share menu, Text and Email.
+   Each button works on its own tap, so Brave and Safari never block it (the old automatic share could be refused silently). */
+function copyText(t, input){
+  const fallback = () => { try{ if (input){ input.focus(); input.select(); input.setSelectionRange(0, 99999); } return document.execCommand('copy'); }catch(e){ return false; } };
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(t).then(() => true, () => fallback());
+  return Promise.resolve(fallback());
+}
+function linkSheet(o){
+  const el = $('#wl-sheet'), tt = $('#toast'); if (tt) tt.className = '';
+  const body = (o.text ? o.text + ' ' : '') + o.url;
+  el.innerHTML = '<div class="sheet-back" data-wlclose></div><div class="sheet wl-sh ls-sh" role="dialog" aria-modal="true"><h3>' + esc(o.title) + '</h3>' +
+    (o.note ? '<p class="note">' + o.note + '</p>' : '') +
+    '<input class="ls-url" id="ls-url" readonly value="' + esc(o.url) + '" aria-label="Link" onfocus="this.select()">' +
+    '<div class="wl-opts"><button class="wl-opt wl-all" id="ls-copy">📋 Copy Link</button>' +
+    (navigator.share ? '<button class="wl-opt" id="ls-share">Share…</button>' : '') +
+    '<div class="ls-row"><a class="wl-opt" href="sms:?&body=' + encodeURIComponent(body) + '">💬 Text It</a><a class="wl-opt" href="mailto:?subject=' + encodeURIComponent(o.title) + '&body=' + encodeURIComponent(body) + '">✉️ Email It</a></div>' +
+    '<p class="ls-st" id="ls-st" aria-live="polite"></p><button class="wl-opt wl-cancel" data-wlclose>Done</button></div></div>';
+  el.hidden = false; document.body.classList.add('noscroll');
+  $('#ls-copy').addEventListener('click', () => { const i = $('#ls-url'); copyText(i.value, i).then(ok => { $('#ls-st').textContent = ok ? 'Copied! Paste it into a text or email.' : 'The link is selected. Tap and hold it, then choose Copy.'; if (!ok){ i.focus(); i.select(); } }); });
+  const sh = $('#ls-share'); if (sh) sh.addEventListener('click', () => { navigator.share({title: o.title, text: o.text || '', url: $('#ls-url').value}).catch(e => { if (!e || e.name !== 'AbortError') $('#ls-st').textContent = 'This browser blocked the share menu. Use Copy Link instead.'; }); });
+  return {set: (u, note) => { const i = $('#ls-url'); if (!i) return; i.value = u; el.querySelectorAll('a.wl-opt').forEach(a => { const b = encodeURIComponent((o.text ? o.text + ' ' : '') + u); a.href = a.href.startsWith('sms') ? 'sms:?&body=' + b : 'mailto:?subject=' + encodeURIComponent(o.title) + '&body=' + b; }); if (note){ const st = $('#ls-st'); st.textContent = note; } }};
+}
+function shareApp(){
+  linkSheet({title: 'Share Season Grid', text: 'Every TV show\'s episodes rated, season by season, at a glance.', url: APP_URL, note: 'Send this link to friends and family. On iPhone they can open it and use Add to Home Screen.'});
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-share]')){ e.preventDefault(); shareApp(); } });
 // 🦄 The Easter egg reveal.
@@ -2519,8 +2542,7 @@ const SETUP = (function(){
     const u = link(), el = $('#setup-prog');
     if (!u){ el.textContent = 'Add your TMDB or OMDb key above first.'; return; }
     const text = 'Season Grid setup link. Open it in the app (or paste it in Data & Keys (⚙ menu)) to turn on Where to watch and critic scores.';
-    if (navigator.share){ try{ await navigator.share({title: 'Season Grid setup', text, url: u}); el.textContent = 'Sent.'; return; }catch(e){ if (e.name === 'AbortError') return; } }
-    try{ await navigator.clipboard.writeText(u); el.textContent = 'Link copied. Paste it into a message.'; }catch(e){ el.textContent = u; }
+    el.textContent = ''; linkSheet({title: 'Season Grid setup', text, url: u, note: 'Only send this to people you trust: it carries your keys.'});
   }
   return {fromURL, apply, send};
 })();
@@ -3206,9 +3228,8 @@ const WL = (function(){
   async function share(){
     const ids = list('next').map(s => s.id);
     if (!ids.length){ toast('Add a few shows to your watchlist first.'); return; }
-    const url = APP_URL + '#wl=' + ids.join('.'), data = {title: 'My Season Grid watchlist', text: ids.length + ' shows I want to watch', url};
-    if (navigator.share){ try{ await navigator.share(data); return; }catch(e){ if (e && e.name === 'AbortError') return; } }
-    try{ await navigator.clipboard.writeText(url); toast('Watchlist link copied'); }catch(e){ window.prompt('Copy this link to share your watchlist:', url); }
+    const url = APP_URL + '#wl=' + ids.join('.');
+    linkSheet({title: 'My Season Grid watchlist', text: ids.length + ' shows I want to watch:', url, note: 'Anyone who opens this link sees your ' + ids.length + ' shows and can add them to their own watchlist.'});
   }
   function fromLink(){
     const m = /[#&]wl=([\d.]+)/.exec(location.hash); if (!m) return;

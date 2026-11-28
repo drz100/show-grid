@@ -989,3 +989,8 @@ details.cr-more > summary{cursor:pointer;font-size:13px;font-weight:650;color:va
 .egg-big{font-size:54px;text-align:center;line-height:1}
 .egg-sh h3{text-align:center;margin:6px 0 10px}
 .egg-sh a.wl-opt{text-decoration:none;display:flex;align-items:center;justify-content:center}
+
+/* 3.15.2: share sheet */
+.ls-url{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);margin:4px 0 12px}
+.ls-row{display:flex;gap:8px}.ls-row .wl-opt{flex:1;text-decoration:none}
+.ls-st{margin:2px 0;min-height:1.2em;font-size:14px;color:var(--muted);text-align:center}
