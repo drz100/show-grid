@@ -1,5 +1,6 @@
 (function(){
 'use strict';
+const APP_VERSION = '7', APP_NOTE = 'easier updates, Nov 28';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -552,7 +553,7 @@ async function renderData(){
   let est = '';
   try{ if (navigator.storage && navigator.storage.estimate){ const e = await navigator.storage.estimate(); est = (e.usage/1048576).toFixed(1)+' MB used of '+(e.quota/1073741824).toFixed(1)+' GB allowed'; } }catch(e){}
   let persisted = null; try{ if (navigator.storage && navigator.storage.persisted) persisted = await navigator.storage.persisted(); }catch(e){}
-  const rows = [['Shows', S.shows.length], ['Episodes', eps.toLocaleString()], ['Data from', META.fetched ? new Date(META.fetched).toLocaleDateString() : '–'], ['App version', '6 (actor photos, Nov 28)'], ['Your ratings', Object.keys(S.my).length], ['RT/Metacritic scores', Object.keys(S.extra).length], ['Storage', est || 'Not reported by this browser'], ['Kept when space is low', persisted==null?'Unknown':persisted?'Yes':'Not yet']];
+  const rows = [['Shows', S.shows.length], ['Episodes', eps.toLocaleString()], ['Data from', META.fetched ? new Date(META.fetched).toLocaleDateString() : '–'], ['App version', APP_VERSION + ' (' + APP_NOTE + ')'], ['Your ratings', Object.keys(S.my).length], ['RT/Metacritic scores', Object.keys(S.extra).length], ['Storage', est || 'Not reported by this browser'], ['Kept when space is low', persisted==null?'Unknown':persisted?'Yes':'Not yet']];
   $('#data-stats').innerHTML = rows.map(r=>'<dt>'+r[0]+'</dt><dd>'+esc(r[1])+'</dd>').join('');
   const standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
   const sw = 'serviceWorker' in navigator && SW_OK;
@@ -839,7 +840,10 @@ function wire(){
     el.addEventListener('touchstart', e => { const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; }, {passive: true});
     el.addEventListener('touchend', e => { if (x0 == null) return; const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
       if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5 && SHEET && !SHEET.person) stepSheet(dx < 0 ? 1 : -1); }, {passive: true}); })();
-  window.addEventListener('online', () => Sync.run());
+  window.addEventListener('online', () => { Sync.run(); checkForUpdate(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkForUpdate(); });
+  $('#btn-update').addEventListener('click', () => checkForUpdate(true));
+  document.addEventListener('click', e => { if (e.target.id === 'do-update') applyUpdate(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') Sync.run(); });
   $('#sync-connect').addEventListener('click', () => Sync.connect($('#sync-token').value.trim()));
   $('#sync-now').addEventListener('click', () => Sync.run(true));
@@ -876,11 +880,39 @@ async function boot(){
   S.extra = (await IDB.get('extra')) || {};
   S.imported = (await IDB.get('imported')) || [];
   if (base) saveShows();
-  buildFilterOptions(); renderList(); renderDetail(); renderSyncPanel(); Sync.run(); CAST.load();
+  buildFilterOptions(); renderList(); renderDetail(); renderSyncPanel(); Sync.run(); CAST.load(); checkForUpdate();
   if (window.innerWidth >= 740 && !S.current){ const first = filtered()[0]; if (first){ S.current = first.id; renderDetail(); renderList(); } }
 }
+/* ---------- updates ----------
+   version.json is fetched straight from the server (no cache). When it names a newer version,
+   a banner offers to update: it refreshes the service worker, then reloads the page. */
+let SW_REG = null;
+async function checkForUpdate(manual){
+  const el = $('#update-status');
+  if (!navigator.onLine){ if (manual && el) el.textContent = 'You\'re offline. Connect to check for updates.'; return; }
+  try{
+    const v = await fetch('version.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.ok ? r.json() : null);
+    if (SW_REG) SW_REG.update().catch(() => {});
+    if (v && +v.version > +APP_VERSION){ showUpdate(v); if (el) el.textContent = 'Version ' + v.version + ' is available.'; }
+    else if (manual && el) el.textContent = 'You have the latest version (' + APP_VERSION + ').';
+  }catch(e){ if (manual && el) el.textContent = 'Could not check right now.'; }
+}
+function showUpdate(v){
+  const b = $('#update-banner'); if (!b || !b.hidden) return;
+  b.innerHTML = '<span><b>Version ' + esc(v.version) + ' is ready.</b> ' + esc(v.note || '') + '</span><button class="btn small primary" id="do-update">Update now</button>';
+  b.hidden = false;
+}
+async function applyUpdate(){
+  const btn = $('#do-update'); if (btn){ btn.disabled = true; btn.textContent = 'Updating…'; }
+  try{
+    if (SW_REG){ await SW_REG.update(); }
+    // Drop the cached app files (not pictures) so the reload fetches fresh copies.
+    const keys = await caches.keys(); await Promise.all(keys.filter(k => k !== 'sg-img').map(k => caches.delete(k)));
+  }catch(e){}
+  location.reload();
+}
 if ('serviceWorker' in navigator){
-  try{ navigator.serviceWorker.register('sw.js').then(() => { SW_OK = true; }, () => {}); }catch(e){}
+  try{ navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).then(reg => { SW_OK = true; SW_REG = reg; }, () => {}); }catch(e){}
 }
 boot();
 })();

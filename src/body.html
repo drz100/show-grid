@@ -10,6 +10,7 @@
     </nav>
   </header>
 
+  <div class="update-banner" id="update-banner" role="status" hidden></div>
   <main>
     <section class="view" id="v-browse">
       <div class="split" id="split">
@@ -71,7 +72,9 @@
           <p class="note" id="install-note"></p>
           <div class="row" style="margin-top:10px">
             <button class="btn" id="btn-persist">Keep data on this device</button>
+            <button class="btn" id="btn-update">Check for updates</button>
           </div>
+          <div class="progress" id="update-status"></div>
         </div>
         <div class="panel">
           <h3>Sync ratings between devices</h3>

@@ -194,3 +194,7 @@ body.noscroll{overflow:hidden}
 .actor-name h3{margin:0}
 .sheet.person-mode .cover{aspect-ratio:auto;height:56px}
 .sheet.person-mode .cover img,.sheet.person-mode .cover-msg{display:none}
+
+.update-banner{position:sticky;top:calc(env(safe-area-inset-top,0px) + 58px);z-index:6;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;
+  background:var(--accent);color:var(--accent-fg);padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.update-banner .btn{background:var(--accent-fg);color:var(--accent);border-color:var(--accent-fg)}
