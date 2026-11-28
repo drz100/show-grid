@@ -2,8 +2,8 @@
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '59', APP_NOTE = 'New: I\'m Looking For… Describe the kind of show you want and get matches with reasons';
-const APP_LABEL = '3.13';
+const APP_VERSION = '60', APP_NOTE = 'Friends and family as critics: share your taste with a link and see who agrees with you';
+const APP_LABEL = '3.14';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -147,7 +147,7 @@ function buildSim(){
 let SIM = null;
 function critics(){
   const list = [];
-  const real = TRAKT.list();
+  const real = TRAKT.list().concat(FRIENDS.critics());
   real.forEach(c => list.push(c));
   if (S.useSim && real.length < 3){ if (!SIM) SIM = buildSim(); list.push.apply(list, SIM); }
   S.imported.forEach((c, i) => list.push({id:'imp'+norm(c.name), name:c.name, sim:false, scores:c.scores}));
@@ -651,6 +651,66 @@ const TRAKT = (function(){
     }finally{ busy = false; }
   }
   return {list: () => LIST ? LIST.list : [], when: () => LIST ? LIST.t : 0, busy: () => busy, build, slug, get};
+})();
+/* Friends and family: each person shares a link with their ratings. Opening it adds them as a critic on this device.
+   With sync on, the link points to a private GitHub file that stays up to date; otherwise it carries a snapshot. */
+const FRIENDS = (function(){
+  const FILE = 'season-grid-taste.json';
+  let list = LS.get('friends', []);
+  const save = () => LS.set('friends', list);
+  const enc = o => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const dec = t => JSON.parse(decodeURIComponent(escape(atob(t.replace(/-/g, '+').replace(/_/g, '/')))));
+  const myScores = () => { const o = {}; Object.entries(S.my).forEach(([id, v]) => { if (v && S.byId[id]) o[id] = v; }); return o; };
+  const asCritic = f => ({id: 'fr:' + f.k, name: f.name, friend: true, scores: Object.fromEntries(Object.entries(f.r).map(([id, v]) => [id, v * 10])), k: f.k, live: !!f.g, t: f.t});
+  async function publish(){
+    const tok = LS.get('ghToken', ''); if (!tok) return null;
+    const body = JSON.stringify({app: 'season-grid-taste', name: LS.get('myName', ''), updated: new Date().toISOString(), r: myScores()});
+    const h = {'Authorization': 'Bearer ' + tok, 'Accept': 'application/vnd.github+json', 'Content-Type': 'application/json'};
+    let id = LS.get('tasteGist', '');
+    if (id){ const r = await fetch('https://api.github.com/gists/' + id, {method: 'PATCH', headers: h, body: JSON.stringify({files: {[FILE]: {content: body}}})}); if (r.ok){ LS.set('tastePub', Date.now()); return id; } if (r.status !== 404) return null; }
+    const r = await fetch('https://api.github.com/gists', {method: 'POST', headers: h, body: JSON.stringify({public: false, description: 'Season Grid: my TV taste, shared with friends', files: {[FILE]: {content: body}}})});
+    if (!r.ok) return null; id = (await r.json()).id; LS.set('tasteGist', id); LS.set('tastePub', Date.now()); return id;
+  }
+  async function share(){
+    let name = LS.get('myName', '');
+    if (!name){ name = (window.prompt('Your first name, so friends know whose ratings these are:', '') || '').trim().slice(0, 30); if (!name) return; LS.set('myName', name); }
+    const n = Object.keys(myScores()).length; if (n < 5){ toast('Rate at least 5 shows first, so friends can compare.'); return; }
+    let url = null;
+    if (LS.get('ghToken', '') && navigator.onLine){ const id = await publish().catch(() => null); if (id) url = APP_URL + '#taste=g.' + id; }
+    if (!url) url = APP_URL + '#taste=' + enc({n: name, r: myScores()});
+    const data = {title: name + '\'s TV taste on Season Grid', text: 'See how our TV taste compares: ' + n + ' shows I have rated.', url};
+    if (navigator.share){ try{ await navigator.share(data); return; }catch(e){ if (e && e.name === 'AbortError') return; } }
+    try{ await navigator.clipboard.writeText(url); toast('Link copied. Send it to friends and family.'); }catch(e){ window.prompt('Copy this link and send it:', url); }
+  }
+  async function fetchLive(id){ const g = await fetch('https://api.github.com/gists/' + id, {cache: 'no-store'}).then(r => r.ok ? r.json() : null); const f = g && g.files && g.files[FILE]; if (!f) return null;
+    let text = f.content; if (f.truncated && f.raw_url) text = await fetch(f.raw_url).then(r => r.text()); const d = JSON.parse(text); return {n: d.name, r: d.r}; }
+  function add(name, r, g){ const k = g || name.toLowerCase().replace(/[^a-z0-9]+/g, '-'); list = list.filter(f => f.k !== k);
+    const rr = {}; Object.entries(r || {}).forEach(([id, v]) => { if (S.byId[id] && v >= 1 && v <= 10) rr[id] = +v; });
+    list.push({k, name: (name || 'A friend').slice(0, 30), r: rr, g: g || '', t: Date.now()}); save(); }
+  async function fromLink(){
+    const m = /[#&]taste=([A-Za-z0-9_.-]+)/.exec(location.hash); if (!m) return;
+    history.replaceState(null, '', location.pathname + location.search);
+    let d = null, g = '';
+    try{ if (m[1].startsWith('g.')){ g = m[1].slice(2); d = await fetchLive(g); } else d = dec(m[1]); }catch(e){ d = null; }
+    if (!d || !d.r){ toast('That taste link could not be read.'); return; }
+    const n = Object.keys(d.r).filter(id => S.byId[id]).length;
+    const go = () => { const el = $('#wl-sheet'); el.innerHTML = '<div class="sheet-back" data-wlclose></div><div class="sheet wl-sh" role="dialog" aria-modal="true"><h3>' + esc(d.n || 'A friend') + '\'s TV taste</h3>' +
+      '<p class="note">' + esc(d.n || 'Your friend') + ' shared ratings for ' + n + ' shows. Add them as one of your critics to see how much you agree and what they loved that you haven\'t seen.' + (g ? ' Their ratings stay up to date.' : '') + '</p>' +
+      '<div class="wl-opts"><button class="wl-opt wl-all" id="fr-add">＋ Add ' + esc(d.n || 'them') + ' as a Critic</button><button class="wl-opt wl-cancel" data-wlclose>Not Now</button></div></div>';
+      el.hidden = false; document.body.classList.add('noscroll');
+      $('#fr-add').addEventListener('click', () => { add(d.n, d.r, g); el.hidden = true; document.body.classList.remove('noscroll'); toast((d.n || 'Your friend') + ' added to your critics'); setTab('critics'); }); };
+    if ($('#splash')){ const t = setInterval(() => { if (!$('#splash')){ clearInterval(t); go(); } }, 300); } else go();
+  }
+  // Live friends refresh when the Critics page opens (at most every 6 hours); your own live file too.
+  async function refresh(){
+    if (!navigator.onLine) return false; let changed = false;
+    for (const f of list.filter(f => f.g && Date.now() - f.t > 6 * 36e5)){ try{ const d = await fetchLive(f.g); if (d){ f.r = d.r; f.name = d.n || f.name; f.t = Date.now(); changed = true; } }catch(e){} }
+    if (changed) save();
+    if (LS.get('tasteGist', '') && Date.now() - LS.get('tastePub', 0) > 6 * 36e5) publish().catch(() => {});
+    return changed;
+  }
+  function remove(k){ list = list.filter(f => f.k !== k); save(); }
+  return {critics: () => list.map(asCritic), share, fromLink, refresh, remove, count: () => list.length};
 })();
 const REVIEWS = (function(){
   async function tmdb(s){
@@ -1342,14 +1402,17 @@ async function traktFind(){
 }
 function SIM_PICK_RESET(){ if (Array.isArray(S.picked) && TRAKT.list().length >= 3 && S.picked.every(id => String(id).startsWith('sim'))){ S.picked = null; LS.set('picked', null); } }
 let TRAKT_AUTO = false;
+let FR_AUTO = 0;
 function renderCritics(){
+  if (Date.now() - FR_AUTO > 6 * 36e5){ FR_AUTO = Date.now(); FRIENDS.refresh().then(ch => { if (ch && S.tab === 'critics') renderCritics(); }); }
   if (!TRAKT_AUTO && navigator.onLine && Date.now() - TRAKT.when() > 7 * 864e5 && Object.keys(S.my).length >= 3){ TRAKT_AUTO = true; setTimeout(traktFind, 300); }
   const nMine = Object.keys(S.my).filter(id => S.byId[id]).length;
   const {pred, use, matched, pick} = predictions();
   const sim = S.useSim, imp = S.imported.length;
   $('#critic-note').innerHTML = (nMine < 3 ? '<b>Tell us about at least 3 shows you have seen to find your matches.</b> You have ' + nMine + ' so far. <button class="btn small" data-gotab="mine">Rate Shows</button> ' : 'Based on the ' + nMine + ' shows you have rated. ') +
-    (TRAKT.list().length >= 3 ? 'Your critics are <b>real Trakt members</b> who wrote about shows you liked; their public ratings are compared with yours. ' :
+    (FRIENDS.count() ? FRIENDS.count() + ' friend' + (FRIENDS.count() > 1 ? 's' : '') + ' added. ' : '') + (TRAKT.list().length >= 3 ? 'Your critics are <b>real Trakt members</b> who wrote about shows you liked; their public ratings are compared with yours. ' :
       sim ? 'Until real critics are found, these are <b>simulated example critics</b>, each built with a different taste so you can see how matching works. ' : '') +
+    '<span class="tr-find"><button class="btn small" id="fr-share">👪 Share My Taste with Friends</button></span> ' +
     '<span class="tr-find"><button class="btn small" id="trakt-go">' + (TRAKT.when() ? 'Look again on Trakt' : 'Find real critics on Trakt') + '</button> <span id="trakt-prog">' + (TRAKT.when() ? 'Last looked ' + new Date(TRAKT.when()).toLocaleDateString() + '.' : '') + '</span></span> ' +
     (imp ? imp + ' real critic' + (imp > 1 ? 's' : '') + ' imported. ' : 'Real critic scores can be added under Data &amp; Keys.');
   const chip = (x, ok) => { const s = S.byId[x.id]; return '<button class="cr-chip' + (ok ? '' : ' no') + '" data-open="' + x.id + '" title="' + (ok ? (x.u ? 'You both liked it' : 'Neither of you liked it') : (x.u ? 'You liked it, they did not' : 'They liked it, you did not')) + '">' + (ok ? '✓ ' : '✗ ') + esc(s.n) + '<small>' + (ok ? (x.u ? 'both liked' : 'both didn\'t') : (x.u ? 'they didn\'t' : 'they did')) + '</small></button>'; };
@@ -1365,7 +1428,7 @@ function renderCritics(){
     const rows = c.yes.map(x => [x, true]).concat(c.no.map(x => [x, false])).sort((a, b) => (S.my[b[0].id] || 0) - (S.my[a[0].id] || 0));
     const names = both.slice(0, 3).map(x => esc(S.byId[x.id].n));
     const nameList = names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0] || '';
-    return '<div class="critic2"><div class="cr-top"><div style="min-width:0"><div class="nm">' + (c.url ? '<a href="' + esc(c.url) + '" target="_blank" rel="noopener">' + esc(c.name) + '</a><span class="tag tr">Trakt member</span>' : esc(c.name)) + (c.sim ? '<span class="tag">simulated</span>' : '') + '</div>' +
+    return '<div class="critic2"><div class="cr-top"><div style="min-width:0"><div class="nm">' + (c.url ? '<a href="' + esc(c.url) + '" target="_blank" rel="noopener">' + esc(c.name) + '</a><span class="tag tr">Trakt member</span>' : c.friend ? esc(c.name) + '<span class="tag fr">Friend</span><button class="fr-x" data-frx="' + esc(c.k) + '" aria-label="Remove ' + esc(c.name) + '">Remove</button>' : esc(c.name)) + (c.sim ? '<span class="tag">simulated</span>' : '') + '</div>' +
       '<div class="cr-ag" style="color:' + col + '"><b>' + pct + '% agreement</b> on ' + n + ' shows you both rated</div></div>' +
       '<label class="cr-use"><input type="checkbox" data-critic="' + esc(c.id) + '" ' + (pick.has(c.id) ? 'checked' : '') + '> Use for picks</label></div>' +
       '<div class="cr-bar" aria-hidden="true"><i style="width:' + pct + '%;background:' + col + '"></i></div>' +
@@ -1377,6 +1440,8 @@ function renderCritics(){
     (Array.isArray(S.picked) ? '<div class="row" style="margin-top:8px"><button class="btn small" id="auto-pick">Pick the best matches for me</button></div>' : '')
     : '<div class="empty">' + (few ? few + ' possible match' + (few > 1 ? 'es' : '') + ' so far, but you share fewer than ' + MIN + ' rated shows with each, which is not enough to judge. Rate a few more shows you have seen.' :
       'No matches yet. Tap ❤️ 👍 or 👎 on a few shows you have seen and the people who agree with you show up here.') + '</div>';
+  const thin = matched.filter(c => c.friend && c.overlap < MIN);
+  if (thin.length) $('#critic-list').insertAdjacentHTML('beforeend', '<div class="fr-thin">' + thin.map(c => '<p><b>' + esc(c.name) + '</b> <span class="tag fr">Friend</span> You have ' + c.overlap + ' rated show' + (c.overlap === 1 ? '' : 's') + ' in common so far. Once you share ' + MIN + ', you\'ll see how much you agree. <button class="fr-x" data-frx="' + esc(c.k) + '">Remove</button></p>').join('') + '</div>');
   LIKE.pics();
   const recs = Object.entries(pred).filter(([id]) => !S.my[id]).sort((a,b)=>b[1].v-a[1].v).slice(0, 40);
   $('#rec-list').innerHTML = recs.length ? recs.map(([id, p]) => { const s = S.byId[id];
@@ -1711,6 +1776,8 @@ function wire(){
     if (e.target.id === 'flip'){ S.gridMode = S.gridMode==='cols'?'rows':'cols'; LS.set('gridMode', S.gridMode); renderDetail(); return; }
     if (e.target.id === 'auto-pick'){ S.picked = null; LS.set('picked', null); renderCritics(); return; }
     if (e.target.id === 'trakt-go'){ traktFind(); return; }
+    if (e.target.id === 'fr-share'){ FRIENDS.share(); return; }
+    const frx = e.target.closest('[data-frx]'); if (frx){ FRIENDS.remove(frx.dataset.frx); renderCritics(); return; }
     if (e.target.closest('[data-semon]')){ SEM.enable(true); const b = e.target.closest('.sem-offer'); if (b) b.outerHTML = '<p class="muted sem-st">' + SEM.label() + '</p>'; return; }
     if (e.target.closest('[data-semretry]')){ SEM.load(); return; }
     const hb = e.target.closest('table.heat button[data-s], .xt-ep'); if (hb){ epDetail(hb.dataset.s, hb.dataset.e); return; }
@@ -3164,7 +3231,7 @@ async function boot(){
   S.extra = (await IDB.get('extra')) || {};
   S.imported = (await IDB.get('imported')) || [];
   if (base) saveShows();
-  buildFilterOptions(); renderList(); renderDetail(); renderSyncPanel(); Sync.run(); FAV.render(); WL.count(); SPLASH.upNext(); SPLASH.relabel(); WL.fromLink(); setTimeout(SPLASH.warm, 5000); CAST.load().then(() => { if (S.current) renderDetail(); }); checkForUpdate();
+  buildFilterOptions(); renderList(); renderDetail(); renderSyncPanel(); Sync.run(); FAV.render(); WL.count(); SPLASH.upNext(); SPLASH.relabel(); WL.fromLink(); FRIENDS.fromLink(); setTimeout(SPLASH.warm, 5000); CAST.load().then(() => { if (S.current) renderDetail(); }); checkForUpdate();
   EMMY.load().then(() => TAGS.load()).then(() => { buildFilterOptions(); renderList(); renderDetail(); if (S.tab === 'emmys') EMMY.renderTab(); });
 }
 /* ---------- updates ----------
