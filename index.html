@@ -458,6 +458,9 @@ body.ov-on{overflow:hidden}
 
 .ov-body .titlecard .tc-pic{max-height:190px}
 .ov-body .titlecard .tc-txt{display:none}
+
+/* 2.5: show panel stays fully visible below the header and scrolls on its own */
+@media (min-width:740px){ .detailcol{top:calc(env(safe-area-inset-top,0px) + var(--hdr,70px) + 10px);max-height:calc(100dvh - env(safe-area-inset-top,0px) - var(--hdr,70px) - 20px);overscroll-behavior:contain;-webkit-overflow-scrolling:touch} }
 </style>
 </head><body>
 <div id="splash" aria-hidden="true"><div class="sp-bg"></div><div class="sp-c"><div class="sp-grid"><b style="--d:0"></b><b style="--d:7"></b><b style="--d:14"></b><b style="--d:1"></b><b style="--d:8"></b><b style="--d:15"></b><b style="--d:2"></b><b style="--d:9"></b><b style="--d:16"></b><b style="--d:3"></b><b style="--d:10"></b><b style="--d:17"></b><b style="--d:4"></b><b style="--d:11"></b><b style="--d:18"></b><b style="--d:5"></b><b style="--d:12"></b><b style="--d:19"></b><b style="--d:6"></b><b style="--d:13"></b></div><h1>Season Grid</h1><p>Every season, every episode, at a glance</p></div><span class="sp-tap">Tap to start</span></div>
@@ -702,8 +705,8 @@ body.ov-on{overflow:hidden}
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '27', APP_NOTE = 'Top 25 tab, Series overview pop-out, bigger Start here, Nov 28';
-const APP_LABEL = '2.4';
+const APP_VERSION = '28', APP_NOTE = 'show panel stays in place while the list scrolls, Nov 28';
+const APP_LABEL = '2.5';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2232,6 +2235,9 @@ function wire(){
     catch(e){ el.textContent = 'TMDB didn\'t accept that key. Use the "API Key" (v3), not the long read access token.'; }
   });
   $('#home-btn').addEventListener('click', goHome);
+  // Keep the show panel pinned just below the header (the header height changes when its tabs wrap).
+  const hdr = $('header.top'); const setHdr = () => document.documentElement.style.setProperty('--hdr', hdr.offsetHeight + 'px');
+  setHdr(); if (window.ResizeObserver) new ResizeObserver(setHdr).observe(hdr); window.addEventListener('resize', setHdr);
   $('#start-here').addEventListener('click', goHome);
   $('#top-genre').addEventListener('change', () => { $('#top-sub').value = ''; LS.set('top', {g: $('#top-genre').value, s: ''}); TOP.render(); });
   $('#top-sub').addEventListener('change', TOP.render);

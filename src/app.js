@@ -2,8 +2,8 @@
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '27', APP_NOTE = 'Top 25 tab, Series overview pop-out, bigger Start here, Nov 28';
-const APP_LABEL = '2.4';
+const APP_VERSION = '28', APP_NOTE = 'show panel stays in place while the list scrolls, Nov 28';
+const APP_LABEL = '2.5';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1532,6 +1532,9 @@ function wire(){
     catch(e){ el.textContent = 'TMDB didn\'t accept that key. Use the "API Key" (v3), not the long read access token.'; }
   });
   $('#home-btn').addEventListener('click', goHome);
+  // Keep the show panel pinned just below the header (the header height changes when its tabs wrap).
+  const hdr = $('header.top'); const setHdr = () => document.documentElement.style.setProperty('--hdr', hdr.offsetHeight + 'px');
+  setHdr(); if (window.ResizeObserver) new ResizeObserver(setHdr).observe(hdr); window.addEventListener('resize', setHdr);
   $('#start-here').addEventListener('click', goHome);
   $('#top-genre').addEventListener('change', () => { $('#top-sub').value = ''; LS.set('top', {g: $('#top-genre').value, s: ''}); TOP.render(); });
   $('#top-sub').addEventListener('change', TOP.render);
