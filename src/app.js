@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const APP_VERSION = '17', APP_NOTE = 'big update with 769 more shows, Nov 28';
+const APP_VERSION = '18', APP_NOTE = 'easy way back to all shows, Nov 28';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -246,10 +246,13 @@ function badge(v){ const c = color(v); return '<div class="badge" style="backgro
 function renderList(){
   const list = filtered();
   const f = S.f;
-  let label = list.length + ' show' + (list.length===1?'':'s');
+  const narrowed = !!norm(f.q) || activeFilters().length > 0;
+  let label = narrowed ? list.length + ' of ' + S.shows.length.toLocaleString() + ' shows' : S.shows.length.toLocaleString() + ' shows';
   const af = activeFilters();
   if (af.length) label += norm(f.q) ? ' · searching all shows' : ' · filtered by ' + af.join(', ');
-  $('#f-reset').classList.toggle('primary', af.length > 0 && !norm(f.q));
+  $('#f-reset').classList.toggle('primary', narrowed);
+  $('#f-reset').textContent = narrowed ? 'Show all' : 'Reset';
+  $('#f-clear').hidden = !f.q;
   if (f.sort==='critics'){ const k = list.filter(s => PRED && PRED[s.id] && !S.my[s.id]).length; label += k ? ' · '+k+' with critic picks' : ' · rate shows to get critic picks'; }
   $('#count').textContent = label;
   const shown = list.slice(0, S.limit);
@@ -565,6 +568,12 @@ function homeHTML(){
     '<li>Use the list to search by name or filter by genre, category, Emmys and rating.</li></ul>'+
     legend()+
   '</div>';
+}
+// Back to the start: all shows, no search or filters, no show open, Browse tab.
+function goHome(){
+  S.f = {q:'',genre:'',sub:'',type:'',status:'',emmy:'',binge:'',min:'0',sort:S.f.sort || 'rating'}; LS.set('filters', S.f);
+  S.current = null; S.limit = 80; if (typeof closeSheet === 'function' && SHEET) closeSheet();
+  buildFilterOptions(); setTab('browse'); renderDetail(); renderList(); window.scrollTo(0, 0);
 }
 function closeShow(){ S.current = null; renderDetail(); renderList(); if (window.innerWidth < 740) window.scrollTo(0, S.scrollY||0); }
 function renderDetail(){
@@ -1277,6 +1286,9 @@ function wire(){
     try{ const d = await getJSON('https://api.themoviedb.org/3/configuration?api_key=' + encodeURIComponent(k)); el.textContent = d && d.images ? 'Saved. Shows will list where to watch in ' + c + '.' : 'TMDB didn\'t accept that key.'; }
     catch(e){ el.textContent = 'TMDB didn\'t accept that key. Use the "API Key" (v3), not the long read access token.'; }
   });
+  $('#home-btn').addEventListener('click', goHome);
+  $('#f-clear').addEventListener('click', () => { S.f.q = ''; $('#f-q').value = ''; LS.set('filters', S.f); S.limit = 80; renderList(); $('#f-q').focus(); });
+  $('#f-reset').addEventListener('click', () => { if (S.current && window.innerWidth < 740) closeShow(); });
   $('#ix-mode').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b){ S.ixMode = b.dataset.mode; LS.set('ixMode', S.ixMode); renderIndex(); window.scrollTo(0, 0); } });
   $('#v-shows').addEventListener('click', e => { const a = e.target.closest('[data-jump]'); if (a){ e.preventDefault(); const t = document.getElementById(a.dataset.jump); if (t) window.scrollTo({top: t.getBoundingClientRect().top + window.scrollY - $('header.top').offsetHeight - 8}); } });
   S.ixMode = LS.get('ixMode', 'cat');

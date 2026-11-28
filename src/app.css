@@ -304,3 +304,11 @@ table.heat td button.imdb::after{content:"";position:absolute;top:3px;right:3px;
 .wp-p{display:inline-flex;align-items:center;gap:6px;font-size:13px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:3px 8px 3px 3px}
 .wp-p img{width:26px;height:26px;border-radius:6px}
 .wp-src{font-size:12px;color:var(--muted);margin:6px 0 0}
+
+/* home button + search clear */
+button.brand{border:0;background:transparent;color:inherit;font-family:inherit;padding:0;cursor:pointer;text-align:left}
+button.brand:active{opacity:.7}
+.qwrap{position:relative;display:block}
+.qwrap input{width:100%;padding-right:40px}
+.qwrap input::-webkit-search-cancel-button{display:none}
+.qclear{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:30px;height:30px;border-radius:50%;border:0;background:var(--chip);color:var(--fg);font-size:13px;cursor:pointer}
