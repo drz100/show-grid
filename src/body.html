@@ -1,3 +1,4 @@
+<div id="splash" aria-hidden="true"><div class="sp-bg"></div><div class="sp-c"><div class="sp-grid"><b style="--d:0"></b><b style="--d:7"></b><b style="--d:14"></b><b style="--d:1"></b><b style="--d:8"></b><b style="--d:15"></b><b style="--d:2"></b><b style="--d:9"></b><b style="--d:16"></b><b style="--d:3"></b><b style="--d:10"></b><b style="--d:17"></b><b style="--d:4"></b><b style="--d:11"></b><b style="--d:18"></b><b style="--d:5"></b><b style="--d:12"></b><b style="--d:19"></b><b style="--d:6"></b><b style="--d:13"></b></div><h1>Season Grid</h1><p>Every season, every episode, at a glance</p></div><span class="sp-tap">Tap to start</span></div>
 <div class="app">
   <header class="top">
     <button class="brand" id="home-btn" aria-label="Season Grid home: show all shows"><i aria-hidden="true"><b style="background:#1a7f37"></b><b style="background:#7cc24a"></b><b style="background:#f2c94c"></b><b style="background:#f2994a"></b><b style="background:#1a7f37"></b><b style="background:#e05252"></b></i>Season Grid</button>
@@ -27,6 +28,7 @@
             <label>Sub-genre<select id="f-sub"></select></label>
             <label>Category<select id="f-type"></select></label>
             <label>Status<select id="f-status"><option value="">Any</option><option>Running</option><option>Ended</option></select></label>
+            <div class="full tagf"><label for="f-tag">Tags</label><div id="f-tags-sel" class="tagsel"></div><input type="search" id="f-tag" placeholder="twist ending, time travel, anime…" autocomplete="off"><div id="f-tag-sugg" class="tagsugg"></div></div>
             <label>Binge-worthy<select id="f-binge"><option value="">Any</option><option value="1">Binge-worthy only</option></select></label>
             <label>Emmys<select id="f-emmy"><option value="">Any</option><option value="won">Emmy winners</option><option value="nom">Nominated</option></select></label>
             <label>Minimum rating<select id="f-min"><option value="0">Any</option><option value="7">7+</option><option value="7.5">7.5+</option><option value="8">8+</option><option value="8.5">8.5+</option><option value="9">9+</option></select></label>
@@ -182,6 +184,9 @@
           <p class="note">Streaming info comes from TMDB (data by JustWatch). Get a free key at themoviedb.org under Settings, then API, and paste the <b>API Key</b> (v3) here. It stays on this device.</p>
           <div class="row"><input type="password" id="tmdb-key" placeholder="TMDB API key" autocomplete="off"><input id="tmdb-country" maxlength="2" style="width:56px" aria-label="Country code" placeholder="US"><button class="btn" id="tmdb-save">Save</button></div>
           <div class="progress" id="tmdb-prog"></div>
+          <p class="note">TMDB also has detailed tags like "twist ending" for most shows. Download them once to search by them offline (takes a minute or two).</p>
+          <div class="row"><button class="btn" id="tmdb-tags">Download tags</button></div>
+          <div class="progress" id="tmdb-tags-prog"></div>
         </div>
         <div class="panel">
           <h3>Import critic scores</h3>
@@ -207,5 +212,5 @@
     </section>
   </main>
   <div id="ep-sheet" hidden></div>
-  <footer class="src">Show and episode ratings from <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVmaze</a> (CC BY-SA). Rotten Tomatoes and Metacritic scores via <a href="https://www.omdbapi.com" target="_blank" rel="noopener">OMDb</a> when a key is added. Where to watch from <a href="https://www.justwatch.com" target="_blank" rel="noopener">JustWatch</a> via <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a> (this product uses the TMDB API but is not endorsed or certified by TMDB). Emmy awards from <a href="https://en.wikipedia.org/wiki/Primetime_Emmy_Award" target="_blank" rel="noopener">Wikipedia</a> (CC BY-SA). Simulated critics are generated examples, not real people.</footer>
+  <footer class="src">Show and episode ratings from <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVmaze</a> (CC BY-SA). Rotten Tomatoes and Metacritic scores via <a href="https://www.omdbapi.com" target="_blank" rel="noopener">OMDb</a> when a key is added. Where to watch from <a href="https://www.justwatch.com" target="_blank" rel="noopener">JustWatch</a> via <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a> (this product uses the TMDB API but is not endorsed or certified by TMDB). Anime tags from <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a>. Emmy awards from <a href="https://en.wikipedia.org/wiki/Primetime_Emmy_Award" target="_blank" rel="noopener">Wikipedia</a> (CC BY-SA). Simulated critics are generated examples, not real people.</footer>
 </div>
