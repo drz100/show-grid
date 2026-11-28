@@ -6,6 +6,7 @@
       <button data-tab="browse" aria-current="true">Browse</button>
       <button data-tab="critics">Critics</button>
       <button data-tab="mine">My ratings</button>
+      <button data-tab="emmys">Emmys</button>
       <button data-tab="data">Data</button>
     </nav>
   </header>
@@ -21,6 +22,7 @@
             <label>Sub-genre<select id="f-sub"></select></label>
             <label>Category<select id="f-type"></select></label>
             <label>Status<select id="f-status"><option value="">Any</option><option>Running</option><option>Ended</option></select></label>
+            <label>Emmys<select id="f-emmy"><option value="">Any</option><option value="won">Emmy winners</option><option value="nom">Nominated</option></select></label>
             <label>Minimum rating<select id="f-min"><option value="0">Any</option><option value="7">7+</option><option value="7.5">7.5+</option><option value="8">8+</option><option value="8.5">8.5+</option><option value="9">9+</option></select></label>
             <label>Sort by<select id="f-sort">
               <option value="rating">Highest rated</option>
@@ -30,6 +32,7 @@
               <option value="critics">Like-minded critics' pick</option>
               <option value="rt">Rotten Tomatoes</option>
               <option value="mc">Metacritic</option>
+              <option value="emmy">Most Emmy wins</option>
               <option value="new">Newest</option>
               <option value="name">Name A–Z</option>
             </select></label>
@@ -61,6 +64,20 @@
         <h3>Your ratings</h3>
         <p class="note">Rate shows from their page. These drive the critic matching. Rate at least 3 shows you loved and a couple you didn't.</p>
         <div id="mine-list"></div>
+      </div>
+    </section>
+
+    <section class="view" id="v-emmys" hidden>
+      <div class="panel">
+        <h3>Primetime Emmy Awards</h3>
+        <div class="filters em-filters">
+          <label>Year<select id="em-year"></select></label>
+          <label>Award<select id="em-group"><option value="">All awards</option><option value="Series">Best series</option><option value="Acting">Acting</option><option value="Writing">Writing</option><option value="Directing">Directing</option><option value="Craft">Craft and technical</option></select></label>
+          <label class="full">Show<input type="search" id="em-q" placeholder="Any show" autocomplete="off"></label>
+          <label class="row" style="font-size:14px;flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="em-won"> Winners only</label>
+        </div>
+        <div id="emmy-out"></div>
+        <p class="note">Emmys from 1949 to 2026, from Wikipedia's ceremony pages (CC BY-SA). Craft awards such as animation, guest acting and editing are included from 2005 on.</p>
       </div>
     </section>
 
@@ -137,5 +154,5 @@
     </section>
   </main>
   <div id="ep-sheet" hidden></div>
-  <footer class="src">Show and episode ratings from <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVmaze</a> (CC BY-SA). Rotten Tomatoes and Metacritic scores via <a href="https://www.omdbapi.com" target="_blank" rel="noopener">OMDb</a> when a key is added. Simulated critics are generated examples, not real people.</footer>
+  <footer class="src">Show and episode ratings from <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVmaze</a> (CC BY-SA). Rotten Tomatoes and Metacritic scores via <a href="https://www.omdbapi.com" target="_blank" rel="noopener">OMDb</a> when a key is added. Emmy awards from <a href="https://en.wikipedia.org/wiki/Primetime_Emmy_Award" target="_blank" rel="noopener">Wikipedia</a> (CC BY-SA). Simulated critics are generated examples, not real people.</footer>
 </div>
