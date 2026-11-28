@@ -2,8 +2,8 @@
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '29', APP_NOTE = 'spoilers no longer cut off, and include the finale when Wikipedia has a separate article for it, Nov 28';
-const APP_LABEL = '2.6';
+const APP_VERSION = '30', APP_NOTE = 'light and dark mode, longer intro with pictures saved ahead of time, Nov 28';
+const APP_LABEL = '2.7';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -356,7 +356,7 @@ const TITLE = (function(){
       if (p.t === 'background'){ const seen = LS.get('tiSeen', []).filter(x => x[0] !== s.id); seen.unshift([s.id, src]); LS.set('tiSeen', seen.slice(0, 60)); } };
     img.src = src;
   }
-  return {html, fill};
+  return {html, fill, get};
 })();
 /* ---------- Like this: offline recommendations ----------
    Similarity blends genres, summary keywords, shared cast, network, country, era, tone and rating level.
@@ -1532,6 +1532,7 @@ function wire(){
     catch(e){ el.textContent = 'TMDB didn\'t accept that key. Use the "API Key" (v3), not the long read access token.'; }
   });
   $('#home-btn').addEventListener('click', goHome);
+  $('#theme-btn').addEventListener('click', THEME.next);
   // Keep the show panel pinned just below the header (the header height changes when its tabs wrap).
   const hdr = $('header.top'); const setHdr = () => document.documentElement.style.setProperty('--hdr', hdr.offsetHeight + 'px');
   setHdr(); if (window.ResizeObserver) new ResizeObserver(setHdr).observe(hdr); window.addEventListener('resize', setHdr);
@@ -1834,10 +1835,11 @@ const SPLASH = (function(){
   const el = () => $('#splash');
   let gone = false, timer = null;
   async function pictures(){
-    const seen = LS.get('tiSeen', []); if (!seen.length) return [];
-    let cached = null;
-    try{ if (window.caches){ const c = await caches.open('sg-img'); cached = new Set((await c.keys()).map(r => r.url)); } }catch(e){}
-    const ok = seen.filter(([, u]) => navigator.onLine || !cached || cached.has(u));
+    // Only pictures already saved on this device are used, so the intro never shows a blank or half-loaded picture.
+    const seen = LS.get('tiSeen', []); if (!seen.length || !window.caches) return [];
+    let cached;
+    try{ const c = await caches.open('sg-img'); cached = new Set((await c.keys()).map(r => r.url)); }catch(e){ return []; }
+    const ok = seen.filter(([, u]) => cached.has(u));
     for (let i = ok.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [ok[i], ok[j]] = [ok[j], ok[i]]; }
     return ok.slice(0, 4).map(x => x[1]);
   }
@@ -1845,11 +1847,14 @@ const SPLASH = (function(){
     const s = el(); if (!s) return;
     if (/nosplash/.test(location.search)){ s.remove(); return; }
     s.addEventListener('click', done); document.addEventListener('keydown', done, {once: true});
-    timer = setTimeout(done, 1800);
+    timer = setTimeout(done, 3800);
     const pics = await pictures();
     if (pics.length && !gone){
-      const bg = s.querySelector('.sp-bg'); s.classList.add('has-pics');
-      bg.innerHTML = pics.map((u, i) => '<img src="' + esc(u) + '" alt="" style="animation-delay:' + (i * 0.6) + 's">').join('');
+      // Load the pictures from the device before showing them, then fade through them one after another.
+      const imgs = await Promise.all(pics.slice(0, 3).map(u => new Promise(res => { const im = new Image(); im.alt = ''; im.onload = () => (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(() => res(im)); im.onerror = () => res(null); im.src = u; setTimeout(() => res(null), 1200); })));
+      const good = imgs.filter(Boolean);
+      if (good.length && !gone){ const bg = s.querySelector('.sp-bg'); s.classList.add('has-pics');
+        good.forEach((im, i) => { im.style.animationDelay = (i * 1.1) + 's'; bg.appendChild(im); }); }
     }
   }
   function done(){
@@ -1881,10 +1886,45 @@ const SPLASH = (function(){
     let h = ''; for (let r = 0; r < 4; r++){ for (let c = 0; c < 7; c++){ const v = Math.abs(Math.sin((r + 1) * (c + 3) * (seed + 2))) ; h += '<b style="background:' + cols[Math.min(5, Math.floor(v * v * 6))] + '"></b>'; } }
     return '<div class="wl-grid">' + h + '</div>';
   }
-  return {start};
+  // Save title pictures of top shows ahead of time (while online) so the intro always has pictures, even offline.
+  async function warm(){
+    if (!navigator.onLine || !window.caches) return;
+    try{
+      const c = await caches.open('sg-img'), have = new Set((await c.keys()).map(r => r.url));
+      let seen = LS.get('tiSeen', []), count = seen.filter(([, u]) => have.has(u)).length;
+      const ids = new Set(seen.map(x => x[0]));
+      const pool = S.shows.filter(s => !ids.has(s.id) && s._score >= 8).sort((a, b) => b._score - a._score).slice(0, 60);
+      for (const s of pool){
+        if (count >= 16 || !navigator.onLine) break;
+        const p = await TITLE.get(s.id); if (!p || p.t !== 'background') continue;
+        const u = p.big || p.u;
+        if (!have.has(u)){ const r = await fetch(u, {mode: 'no-cors'}).catch(() => null); if (!r) continue; await c.put(u, r); }
+        seen = LS.get('tiSeen', []).filter(x => x[0] !== s.id); seen.push([s.id, u]); LS.set('tiSeen', seen.slice(-60)); count++;
+        await new Promise(r => setTimeout(r, 400));
+      }
+    }catch(e){}
+  }
+  return {start, warm};
+})();
+
+/* ---------- Light and dark mode: Auto follows the device; tap the header button to switch ---------- */
+const THEME = (function(){
+  const ORDER = ['auto', 'light', 'dark'], LABEL = {auto: 'Auto', light: 'Light', dark: 'Dark'}, ICON = {auto: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor"/></svg>', light: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>', dark: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>'};
+  const mq = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+  function apply(){
+    const m = LS.get('theme', 'auto'), root = document.documentElement;
+    if (m === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', m);
+    const dark = m === 'dark' || (m === 'auto' && mq && mq.matches);
+    const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.setAttribute('content', dark ? '#171a21' : '#ffffff');
+    const b = $('#theme-btn'); if (b){ b.innerHTML = '<span aria-hidden="true">' + ICON[m] + '</span><em>' + LABEL[m] + '</em>'; b.setAttribute('aria-label', 'Appearance: ' + LABEL[m] + '. Tap to change.'); }
+  }
+  function next(){ const m = LS.get('theme', 'auto'); const n = ORDER[(ORDER.indexOf(m) + 1) % ORDER.length]; LS.set('theme', n); apply(); toast(n === 'auto' ? 'Appearance follows your device' : LABEL[n] + ' mode'); }
+  if (mq && mq.addEventListener) mq.addEventListener('change', apply);
+  return {apply, next};
 })();
 
 async function boot(){
+  THEME.apply();
   SPLASH.start();
   wire();
   let shows = await IDB.get('shows'); const meta = await IDB.get('meta');
@@ -1906,7 +1946,7 @@ async function boot(){
   S.extra = (await IDB.get('extra')) || {};
   S.imported = (await IDB.get('imported')) || [];
   if (base) saveShows();
-  buildFilterOptions(); renderList(); renderDetail(); renderSyncPanel(); Sync.run(); CAST.load().then(() => { if (S.current) renderDetail(); }); checkForUpdate();
+  buildFilterOptions(); renderList(); renderDetail(); renderSyncPanel(); Sync.run(); setTimeout(SPLASH.warm, 5000); CAST.load().then(() => { if (S.current) renderDetail(); }); checkForUpdate();
   EMMY.load().then(() => TAGS.load()).then(() => { buildFilterOptions(); renderList(); renderDetail(); if (S.tab === 'emmys') EMMY.renderTab(); });
 }
 /* ---------- updates ----------
