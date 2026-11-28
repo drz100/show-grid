@@ -469,3 +469,14 @@ body.ov-on{overflow:hidden}
 @media (max-width:739px){ .sheet{max-height:calc(var(--vvh,100dvh) * .92)} }
 .ov-box{max-height:calc(var(--vvh,100dvh) * .92)}
 @media (min-width:740px){ .sheet{max-height:calc(var(--vvh,100dvh) - 32px)} .ov-box{max-height:calc(var(--vvh,100dvh) * .88)} }
+
+/* 2.10: intro pictures are shown whole in a 16:9 frame (never cropped), centered above the title */
+#splash.has-pics{place-items:center;align-content:center;grid-auto-flow:row;gap:22px}
+#splash.has-pics::after{display:none}
+#splash.has-pics .sp-bg{position:relative;inset:auto;width:min(92vw,960px,calc((100dvh - 300px) * 16 / 9));aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#0a0e16;box-shadow:0 18px 50px rgba(0,0,0,.45);z-index:1}
+#splash.has-pics .sp-bg img{object-fit:contain;transform:none;animation-name:spfade2}
+@keyframes spfade2{0%{opacity:0}30%{opacity:1}100%{opacity:1}}
+#splash.has-pics .sp-c{padding-top:0}
+#splash.has-pics .sp-c h1{margin-top:10px}
+#splash.has-pics .sp-grid{grid-template-columns:repeat(5,14px);gap:3px}
+#splash.has-pics .sp-grid b{width:14px;height:14px;border-radius:3px}
