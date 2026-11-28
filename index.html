@@ -73,7 +73,7 @@ input[type=search],input[type=text],input[type=password],select,textarea{width:1
 textarea{font-family:var(--mono);font-size:12px;min-height:90px}
 .count{font-size:13px;color:var(--muted);margin:4px 0 8px;display:flex;justify-content:space-between;gap:8px}
 .list{display:flex;flex-direction:column;gap:6px}
-.card{display:grid;grid-template-columns:44px minmax(0,1fr) 34px;gap:10px;align-items:center;text-align:left;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 10px}
+.card{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 10px}
 .card[aria-selected="true"]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
 .badge{width:44px;height:44px;border-radius:8px;display:grid;place-items:center;font-weight:700;font-variant-numeric:tabular-nums;font-size:16px}
 .card .t{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -560,9 +560,12 @@ body.ov-on{overflow:hidden}
 .wl-tab em{font-style:normal;font-size:11px;font-weight:800;background:var(--accent);color:var(--accent-fg);border-radius:999px;min-width:18px;height:18px;padding:0 5px;display:inline-flex;align-items:center;justify-content:center;margin-left:2px}
 .wl-tab em:empty{display:none}
 @media (max-width:739px){ nav.menu > .wl-tab{flex:0 0 auto;padding:8px 8px} }
-@media (max-width:439px){ .wl-lbl{display:none} }
-.wl-add{width:32px;height:32px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-size:18px;font-weight:700;color:var(--accent);background:var(--chip);border:1px solid var(--line);justify-self:end;cursor:pointer}
-.wl-add.in{background:transparent;font-size:15px}
+@media (max-width:439px){ nav.menu > button,.dd-b{font-size:14px;padding:8px 4px} .wl-ic{display:none} nav.menu{gap:0} }
+@media (max-width:359px){ .wl-lbl{display:none} .wl-ic{display:inline} }
+.wl-add{min-width:58px;padding:5px 6px;border-radius:10px;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:var(--accent);background:var(--chip);border:1px solid var(--line);justify-self:end;cursor:pointer;line-height:1.1}
+.wl-add b{font-size:17px;font-weight:800}
+.wl-add small{font-size:10.5px;font-weight:750;letter-spacing:.01em;white-space:nowrap}
+.wl-add.in{background:transparent;color:#2f9e55;border-color:#2f9e55}
 .wl-tag{display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;margin-right:5px;vertical-align:1px}
 .wl-tag.done{width:16px;height:16px;border-radius:999px;background:#1a7f37;color:#fff;font-size:10px}
 .wl-tag.on{color:#1a7f37}
@@ -625,6 +628,17 @@ body.ov-on{overflow:hidden}
   -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);text-shadow:0 1px 4px rgba(0,0,0,.6);opacity:0;transition:opacity 1.2s ease-in-out;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 .sp-cap.on{opacity:1}
 @media (min-width:740px){ .sp-cap{font-size:15px;top:calc(24px + env(safe-area-inset-top,0px));left:calc(24px + env(safe-area-inset-left,0px))} }
+
+/* 3.3: Create Your Watchlist */
+.wl-find{margin-top:6px}
+.wl-sres{margin:8px 0 4px}
+.wl-added{font-size:13px;font-weight:700;color:#2f9e55;white-space:nowrap;padding:0 4px}
+.wl-cta{display:flex;align-items:center;gap:12px;width:100%;margin-top:10px;text-align:left;border:1px solid var(--accent);background:var(--panel2);color:var(--fg);font:inherit;padding:12px 14px;border-radius:12px;cursor:pointer}
+.wl-cta > span:first-child{font-size:24px}
+.wl-cta span{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.wl-cta b{font-size:16px}
+.wl-cta small{color:var(--muted);font-size:13px}
+.wl-cta i{font-style:normal;font-size:24px;color:var(--accent)}
 </style>
 </head><body>
 <div id="splash" role="dialog" aria-label="Season Grid intro"><div class="sp-bg"></div><div class="sp-c"><div class="sp-grid"><b style="--d:0"></b><b style="--d:7"></b><b style="--d:14"></b><b style="--d:1"></b><b style="--d:8"></b><b style="--d:15"></b><b style="--d:2"></b><b style="--d:9"></b><b style="--d:16"></b><b style="--d:3"></b><b style="--d:10"></b><b style="--d:17"></b><b style="--d:4"></b><b style="--d:11"></b><b style="--d:18"></b><b style="--d:5"></b><b style="--d:12"></b><b style="--d:19"></b><b style="--d:6"></b><b style="--d:13"></b></div><h1>Season Grid</h1><p>Every Season, Every Episode, at a Glance</p><button type="button" class="sp-start" id="sp-start">Start</button></div></div>
@@ -646,6 +660,7 @@ body.ov-on{overflow:hidden}
         </div></div>
       <div class="dd"><button class="dd-b" data-dd="mine" aria-haspopup="true" aria-expanded="false">Mine<i aria-hidden="true">▾</i></button>
         <div class="dd-m" id="dd-mine" hidden>
+          <button data-tab="wl">🔖 My Watchlist</button>
           <button data-tab="mine">⭐ My Ratings</button>
           <button data-tab="critics">🎬 Critics</button>
         </div></div>
@@ -755,11 +770,13 @@ body.ov-on{overflow:hidden}
 
     <section class="view" id="v-wl" hidden>
       <div class="panel">
-        <div class="sectionh" style="margin-top:0"><h3>🔖 Your Watchlist</h3><button class="btn small" id="wl-share">Share My Watchlist</button></div>
-        <p class="note">Tap ＋ on any show to save it. Move it to Watching when you start and Watched when you finish, then give it a quick rating.</p>
+        <div class="sectionh" style="margin-top:0"><h3 id="wl-title">🔖 Your Watchlist</h3><button class="btn small" id="wl-share">Share My Watchlist</button></div>
+        <p class="note" id="wl-intro">Tap <b>＋ Watchlist</b> on any show to save it. Move it to Watching when you start and Watched when you finish, then give it a quick rating.</p>
+        <label class="full wl-find"><span id="wl-find-l">Add a show</span><input type="search" id="wl-q" placeholder="Search for a show to add…" autocomplete="off"></label>
+        <div id="wl-sres"></div>
         <div id="wl-lists"></div>
       </div>
-      <div class="panel">
+      <div class="panel" id="wl-next-panel">
         <div class="sectionh" style="margin-top:0"><h3>✨ Watch This Next</h3><button class="btn small" id="wl-more">Shuffle</button></div>
         <p class="note">Picked from your ratings, the shows you saved and how bingeable each one is.</p>
         <div id="wl-next"></div>
@@ -771,6 +788,7 @@ body.ov-on{overflow:hidden}
         <h3>Your Ratings</h3><div class="tip-slot" data-slot="mine"></div>
         <p class="note">Tap ❤️ 👍 or 👎 for a quick read on your taste, or rate 1 to 10 for more detail.</p>
         <div id="mine-taste"></div>
+        <div id="mine-wlcta"></div>
         <label class="full">Add a show<input type="search" id="mine-add" placeholder="Search any show to rate it" autocomplete="off"></label>
         <div id="mine-add-res"></div>
       </div>
@@ -930,8 +948,8 @@ body.ov-on{overflow:hidden}
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '44', APP_NOTE = 'each intro picture is captioned with the name of its show, Nov 28';
-const APP_LABEL = '3.2';
+const APP_VERSION = '45', APP_NOTE = 'clearer Watchlist buttons and an easy Create Your Watchlist start, Nov 28';
+const APP_LABEL = '3.3';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2081,6 +2099,7 @@ function renderMine(){
   $('#mine-count').textContent = all.length ? (q ? items.length + ' of ' + all.length + ' rated shows' : all.length + ' rated show' + (all.length === 1 ? '' : 's')) : '';
   $('#mine-q').parentNode.hidden = all.length < 2;
   const tb = $('#mine-taste'); if (tb) tb.innerHTML = tasteHTML();
+  const wc = $('#mine-wlcta'); if (wc) wc.innerHTML = WL.empty() ? '<button class="wl-cta" data-gotab="wl"><span aria-hidden="true">🔖</span><span><b>Create Your Watchlist</b><small>Save shows to watch next. Search and add a few in seconds.</small></span><i aria-hidden="true">›</i></button>' : '';
   $('#mine-list').innerHTML = items.length ? items.map(([id]) => quickRateHTML(S.byId[id])).join('')
     : all.length ? '<div class="empty">None of your rated shows match that.</div>'
     : '<div class="empty">You haven\'t rated anything yet. Search above to add a show, then tap a number.</div>';
@@ -3116,10 +3135,10 @@ const WL = (function(){
   function topP(){ const ps = list('next').map(s => D[s.id].p || 0); return ps.length ? Math.min.apply(null, ps) - 1 : Date.now(); }
   function tag(id){ const st = get(id);
     return st === 'watched' ? '<span class="wl-tag done" title="Watched">✓</span>' : st === 'watching' ? '<span class="wl-tag on" title="Watching">▶</span>' : st === 'next' ? '<span class="wl-tag" title="On your Up Next list">🔖</span>' : ''; }
-  function plus(id){ const st = get(id);
-    return '<span class="wl-add' + (st ? ' in' : '') + '" role="button" tabindex="0" data-wl="' + id + '" aria-label="' + (st ? NAME[st] + ': change' : 'Add to watchlist') + '">' + (st === 'watched' ? '✓' : st ? '🔖' : '＋') + '</span>'; }
+  function plus(id){ const st = get(id), lab = st === 'watched' ? 'Watched' : st === 'watching' ? 'Watching' : st ? 'On List' : 'Watchlist';
+    return '<span class="wl-add' + (st ? ' in' : '') + '" role="button" tabindex="0" data-wl="' + id + '" aria-label="' + (st ? NAME[st] + ' on your watchlist: change' : 'Add to watchlist') + '"><b aria-hidden="true">' + (st === 'watching' ? '▶' : st ? '✓' : '＋') + '</b><small>' + lab + '</small></span>'; }
   function control(id){ const st = get(id);
-    if (!st) return '<div class="wl-ctl"><button class="btn primary wl-big" data-wlset="next" data-id="' + id + '">＋ Watchlist</button></div>';
+    if (!st) return '<div class="wl-ctl"><button class="btn primary wl-big" data-wlset="next" data-id="' + id + '">＋ Add to Watchlist</button></div>';
     return '<div class="wl-ctl" role="group" aria-label="Watchlist">' + ['next', 'watching', 'watched'].map(k => '<button class="wl-seg" data-wlset="' + k + '" data-id="' + id + '" aria-pressed="' + (st === k) + '">' + (k === 'watched' ? '✓ ' : k === 'watching' ? '▶ ' : '🔖 ') + NAME[k] + '</button>').join('') +
       '<button class="wl-seg wl-x" data-wlset="" data-id="' + id + '" aria-label="Remove from watchlist">✕</button></div>'; }
   // Sheets: change the status, then a quick 1 to 10 rating in the grid colors once watched.
@@ -3148,8 +3167,27 @@ const WL = (function(){
     const r = rng(seed); for (let i = recs.length - 1; i > 0; i--){ if (r() < 0.35){ const j = Math.floor(r() * (i + 1)); [recs[i], recs[j]] = [recs[j], recs[i]]; } }
     return recs.slice(0, n);
   }
+  function addRow(s){ const st = get(s.id);
+    return '<div class="wl-item"><button class="wl-open" data-open="' + s.id + '">' + badge(s._score) + '<span><b>' + esc(s.n) + '</b><small>' + esc([years(s), s.net].filter(Boolean).join(' · ')) + '</small></span></button>' +
+      (st ? '<span class="wl-added">✓ ' + NAME[st] + '</span>' : '<button class="btn small primary" data-wlset="next" data-id="' + s.id + '">＋ Add</button>') + '</div>'; }
+  function search(){
+    const box = $('#wl-sres'), q = norm(($('#wl-q') || {}).value || ''); if (!box) return;
+    if (!q){ box.innerHTML = ''; return; }
+    const hits = S.shows.filter(s => s._key.includes(q)).sort((a, b) => (b._key.startsWith(q) - a._key.startsWith(q)) || (b.w || 0) - (a.w || 0)).slice(0, 8);
+    box.innerHTML = hits.length ? '<div class="wl-list wl-sres">' + hits.map(addRow).join('') + '</div>' : '<p class="muted">No show by that name in Season Grid yet.</p>';
+  }
+  function empty(){ return !Object.keys(D).some(id => D[id].st && S.byId[id]); }
   function render(){
     const out = $('#wl-lists'); if (!out) return;
+    const none = empty();
+    $('#wl-title').textContent = none ? '🔖 Create Your Watchlist' : '🔖 Your Watchlist';
+    $('#wl-intro').innerHTML = none ? 'Keep track of what to watch next. Search for shows and tap <b>＋ Add</b>, as many as you like, or start with a few picks below.' : 'Tap <b>＋ Watchlist</b> on any show to save it. Move it to Watching when you start and Watched when you finish, then give it a quick rating.';
+    $('#wl-share').hidden = none; $('#wl-next-panel').hidden = none; $('#wl-find-l').textContent = none ? 'Find shows to add' : 'Add a show';
+    search();
+    if (none){
+      out.innerHTML = '<h4 class="wl-h">✨ Popular Picks to Start</h4><div class="wl-picks">' + picks(8).map(r => '<div class="wl-pick"><button class="tile" data-open="' + r.s.id + '">' + miniGrid(r.s) + '<b>' + esc(r.s.n) + '</b><span>' + esc(years(r.s)) + ' · ' + fmt(r.s._score) + '</span></button><button class="btn small primary wl-pick-add" data-wlset="next" data-id="' + r.s.id + '">＋ Add</button></div>').join('') + '</div>';
+      return;
+    }
     const sec = (st, h, empty) => { const l = list(st); return '<h4 class="wl-h">' + h + ' <span class="muted">' + l.length + '</span></h4>' + (l.length ? '<div class="wl-list">' + l.map(rowHTML).join('') + '</div>' : '<p class="muted wl-empty">' + empty + '</p>'); };
     out.innerHTML = sec('next', '🔖 Up Next', 'Nothing yet. Tap ＋ on any show, or pick one from Watch This Next below.') + sec('watching', '▶ Watching', 'Tap Start on a show when you begin it.') + sec('watched', '✓ Watched', 'Shows you finish land here.');
     $('#wl-next').innerHTML = '<div class="wl-picks">' + picks(8).map(r => '<div class="wl-pick"><button class="tile" data-open="' + r.s.id + '">' + miniGrid(r.s) + '<b>' + esc(r.s.n) + '</b><span>' + esc(years(r.s)) + ' · ' + fmt(r.s._score) + (BINGE.score(r.s) >= 70 ? ' · 🍿' : '') + '</span>' +
@@ -3196,13 +3234,15 @@ const WL = (function(){
       const mn = t.closest('[data-wlmenu]'); if (mn){ e.stopPropagation(); menu(+mn.dataset.wlmenu); return; }
       const tp = t.closest('[data-wltop]'); if (tp){ e.stopPropagation(); const id = +tp.dataset.wltop; D[id].p = topP(); D[id].t = Date.now(); save(); render(); return; }
       const all = t.closest('[data-wladdall]'); if (all){ e.stopPropagation(); const ids = all.dataset.wladdall.split('.').map(Number).filter(id => !get(id)); ids.forEach(id => { D[id] = {st: 'next', t: Date.now(), p: Date.now() + ids.indexOf(id)}; }); save(); close(); refresh(0); toast('Added ' + ids.length + ' show' + (ids.length === 1 ? '' : 's') + ' to Up Next'); return; }
+      const gt = t.closest('[data-gotab]'); if (gt){ e.stopPropagation(); setTab(gt.dataset.gotab); return; }
       if (t.closest('[data-wlclose]')){ close(); if (!t.closest('[data-open]')) e.stopPropagation(); }
     }, true);
     document.addEventListener('keydown', e => { const a = e.target.closest && e.target.closest('[data-wl]'); if (a && (e.key === 'Enter' || e.key === ' ')){ e.preventDefault(); a.click(); } if (e.key === 'Escape' && $('#wl-sheet') && !$('#wl-sheet').hidden){ e.stopImmediatePropagation(); close(); } }, true);
     $('#wl-share').addEventListener('click', share);
+    $('#wl-q').addEventListener('input', search);
     $('#wl-more').addEventListener('click', () => { seed++; render(); });
   }
-  return {get, tag, plus, control, render, count, top, data, merge, fromLink, wire, set};
+  return {get, tag, plus, control, render, count, top, data, merge, fromLink, wire, set, empty};
 })();
 
 /* ---------- Menu: All Shows, Discover, Mine and Settings, always on one line ---------- */
