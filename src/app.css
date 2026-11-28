@@ -462,3 +462,10 @@ body.ov-on{overflow:hidden}
 .howto ol{margin:0 0 12px;padding-left:20px;font-size:14px;line-height:1.5}
 .howto li{margin:4px 0}
 .howto a{color:var(--accent)}
+
+/* 2.9: pop-ups fit the visible screen (browser bars included), so they open with the picture at the top */
+#ep-sheet,#ov{height:var(--vvh,100dvh);bottom:auto}
+.sheet,.ov-box{overflow-anchor:none}
+@media (max-width:739px){ .sheet{max-height:calc(var(--vvh,100dvh) * .92)} }
+.ov-box{max-height:calc(var(--vvh,100dvh) * .92)}
+@media (min-width:740px){ .sheet{max-height:calc(var(--vvh,100dvh) - 32px)} .ov-box{max-height:calc(var(--vvh,100dvh) * .88)} }
