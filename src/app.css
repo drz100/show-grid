@@ -470,17 +470,14 @@ body.ov-on{overflow:hidden}
 .ov-box{max-height:calc(var(--vvh,100dvh) * .92)}
 @media (min-width:740px){ .sheet{max-height:calc(var(--vvh,100dvh) - 32px)} .ov-box{max-height:calc(var(--vvh,100dvh) * .88)} }
 
-/* 2.10: intro pictures are shown whole in a 16:9 frame (never cropped), centered above the title */
-#splash.has-pics{place-items:center;align-content:center;grid-auto-flow:row;gap:22px}
-#splash.has-pics::after{display:none}
-#splash.has-pics .sp-bg{position:relative;inset:auto;width:min(92vw,960px,calc((100dvh - 300px) * 16 / 9));aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#0a0e16;box-shadow:0 18px 50px rgba(0,0,0,.45);z-index:1}
-#splash.has-pics .sp-bg img{object-fit:contain;transform:none;animation-name:spfade2}
+/* 2.13: intro pictures fill the screen at full resolution; each is framed on its subject */
+#splash.has-pics .sp-bg img{object-fit:cover;transform:none;animation:spfade2 1.6s ease-in-out forwards}
 @keyframes spfade2{0%{opacity:0}30%{opacity:1}100%{opacity:1}}
-#splash.has-pics .sp-c{padding-top:0}
-#splash.has-pics .sp-c h1{margin-top:10px}
+#splash.has-pics::after{background:linear-gradient(180deg,rgba(10,14,22,.15) 0%,rgba(10,14,22,.1) 35%,rgba(10,14,22,.75) 70%,rgba(10,14,22,.92) 100%)}
+#splash.has-pics .sp-c{align-self:end;padding-bottom:calc(70px + env(safe-area-inset-bottom))}
 #splash.has-pics .sp-grid{grid-template-columns:repeat(5,14px);gap:3px}
 #splash.has-pics .sp-grid b{width:14px;height:14px;border-radius:3px}
-
+#splash.has-pics .sp-c h1{text-shadow:0 2px 12px rgba(0,0,0,.6)}
 /* 2.11: bigger start instructions with three ways in */
 .start .start-hint{font-size:16px;line-height:1.4;color:var(--fg);font-weight:550;margin-top:4px}
 .start-ways{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 10px}
