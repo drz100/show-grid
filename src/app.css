@@ -976,3 +976,8 @@ details.cr-more > summary{cursor:pointer;font-size:13px;font-weight:650;color:va
 .fr-x{margin-left:8px;border:0;background:transparent;color:var(--muted);font:inherit;font-size:12px;text-decoration:underline;cursor:pointer}
 .fr-thin{margin-top:10px;font-size:14px}
 .fr-thin p{margin:6px 0}
+
+/* 3.14.1: show name on the mini title card picture (top left), not below it once the picture is in */
+.tp-name{position:absolute;z-index:2;top:6px;left:6px;max-width:calc(100% - 12px);display:none;padding:3px 8px;border-radius:7px;background:rgba(10,14,22,.78);color:#fff;font-size:13px;font-weight:750;line-height:1.2;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.tpic.has-pic .tp-name{display:block}
+.tpic.has-pic ~ b.tname{display:none}
