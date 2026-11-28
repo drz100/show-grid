@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const APP_VERSION = '14', APP_NOTE = 'Shows tab by category and A to Z, Nov 28';
+const APP_VERSION = '15', APP_NOTE = 'title cards never crop, Nov 28';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -315,7 +315,7 @@ const TITLE = (function(){
   const mem = {};
   function pick(list){
     const by = t => list.filter(i => i.type === t && i.resolutions).sort((a, b) => (b.main ? 1 : 0) - (a.main ? 1 : 0));
-    for (const t of ['background', 'banner', 'poster']){ const i = by(t)[0]; if (i){ const r = i.resolutions; return {u: (r.medium || r.original).url, big: r.original && r.original.url, t}; } }
+    for (const t of ['background', 'poster', 'banner']){ const i = by(t)[0]; if (i){ const r = i.resolutions; return {u: (r.medium || r.original).url, big: r.original && r.original.url, t}; } }
     return null;
   }
   async function get(id){
@@ -326,15 +326,20 @@ const TITLE = (function(){
   }
   function html(s){
     const hue = (s.id * 47) % 360;
-    return '<div class="titlecard" id="titlecard" style="--h:'+hue+'"><div class="tc-art">'+miniGrid(s)+'</div>'+
+    return '<div class="titlecard" id="titlecard" style="--h:'+hue+'"><div class="tc-pic"><div class="tc-art">'+miniGrid(s)+'</div></div>'+
       '<div class="tc-txt"><h2>'+esc(s.n)+'</h2><span>'+esc([years(s), s.net].filter(Boolean).join(' · '))+'</span></div></div>';
   }
   async function fill(s){
     const p = await get(s.id); if (!p || S.current !== s.id) return;
     const el = $('#titlecard'); if (!el || el.classList.contains('has-img')) return;
-    const img = new Image(); img.alt = ''; img.className = 'tc-img' + (p.t === 'poster' ? ' poster' : '');
-    img.onload = () => { if (S.current === s.id && el.isConnected){ el.classList.add('has-img'); el.prepend(img); } };
-    img.src = p.t === 'poster' ? p.u : (p.big || p.u);
+    // The whole picture is shown (never cropped, so logo text stays intact); a blurred copy fills the sides.
+    const src = p.t === 'poster' ? p.u : (p.big || p.u);
+    const img = new Image(); img.alt = ''; img.className = 'tc-img';
+    img.onload = () => { if (S.current !== s.id || !el.isConnected) return;
+      const pic = el.querySelector('.tc-pic'), fillImg = document.createElement('img');
+      fillImg.className = 'tc-fill'; fillImg.alt = ''; fillImg.src = src;
+      pic.prepend(fillImg); pic.appendChild(img); el.classList.add('has-img'); };
+    img.src = src;
   }
   return {html, fill};
 })();
