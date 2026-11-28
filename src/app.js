@@ -2,8 +2,8 @@
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '25', APP_NOTE = 'Deep dive with spoilers on every show, Nov 28';
-const APP_LABEL = '2.2';
+const APP_VERSION = '26', APP_NOTE = 'green Start here resets the list, title cards fit their picture, Nov 28';
+const APP_LABEL = '2.3';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -342,13 +342,17 @@ const TITLE = (function(){
   async function fill(s){
     const p = await get(s.id); if (!p || S.current !== s.id) return;
     const el = $('#titlecard'); if (!el || el.classList.contains('has-img')) return;
-    // The whole picture is shown (never cropped, so logo text stays intact); a blurred copy fills the sides.
+    // The frame takes the picture's own shape, so the whole picture shows (never cropped) with no empty space.
     const src = p.t === 'poster' ? p.u : (p.big || p.u);
     const img = new Image(); img.alt = ''; img.className = 'tc-img';
     img.onload = () => { if (S.current !== s.id || !el.isConnected) return;
-      const pic = el.querySelector('.tc-pic'), fillImg = document.createElement('img');
-      fillImg.className = 'tc-fill'; fillImg.alt = ''; fillImg.src = src;
-      pic.prepend(fillImg); pic.appendChild(img); el.classList.add('has-img');
+      const pic = el.querySelector('.tc-pic');
+      const nw = img.naturalWidth, nh = img.naturalHeight;
+      if (nw && nh){ pic.style.aspectRatio = nw + ' / ' + nh;
+        // Very tall pictures (posters) are capped in height; the frame narrows to match instead of leaving gaps inside it.
+        const cap = Math.min(440, window.innerHeight * 0.62), w = pic.clientWidth || el.clientWidth;
+        if (w * nh / nw > cap){ const pw = Math.round(cap * nw / nh) + 'px'; pic.style.width = pw; el.style.width = pw; el.style.marginLeft = el.style.marginRight = 'auto'; } }
+      pic.appendChild(img); el.classList.add('has-img');
       if (p.t === 'background'){ const seen = LS.get('tiSeen', []).filter(x => x[0] !== s.id); seen.unshift([s.id, src]); LS.set('tiSeen', seen.slice(0, 60)); } };
     img.src = src;
   }
@@ -1525,6 +1529,7 @@ function wire(){
     catch(e){ el.textContent = 'TMDB didn\'t accept that key. Use the "API Key" (v3), not the long read access token.'; }
   });
   $('#home-btn').addEventListener('click', goHome);
+  $('#start-here').addEventListener('click', goHome);
   $('#mine-add').addEventListener('input', renderMineAdd);
   $('#mine-q').addEventListener('input', renderMine);
   $('#v-mine').addEventListener('click', e => {
