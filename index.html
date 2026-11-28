@@ -133,6 +133,8 @@ table.heat tr.avg td button{height:24px;font-size:11px;opacity:.95}
 footer.src{font-size:11px;color:var(--muted);padding-block:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 footer.src a{color:inherit}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+.steps{padding-left:20px;margin:6px 0 10px;display:flex;flex-direction:column;gap:4px}
+.steps a{color:var(--accent)}
 </style>
 </head><body>
 <div class="app">
@@ -209,6 +211,23 @@ footer.src a{color:inherit}
           <div class="row" style="margin-top:10px">
             <button class="btn" id="btn-persist">Keep data on this device</button>
           </div>
+        </div>
+        <div class="panel">
+          <h3>Sync ratings between devices</h3>
+          <div id="sync-setup">
+            <p class="note">Your ratings are stored in a private file in your GitHub account, so your iPhone and iPad stay in step. Do this once on each device.</p>
+            <ol class="note steps">
+              <li>Open <a href="https://github.com/settings/tokens/new?scopes=gist&amp;description=Season%20Grid%20sync" target="_blank" rel="noopener">GitHub's new token page</a>. It opens with only the <b>gist</b> box ticked.</li>
+              <li>Set <b>Expiration</b> to <b>No expiration</b> (or a date you prefer), scroll down and tap <b>Generate token</b>.</li>
+              <li>Copy the token (it starts with <code>ghp_</code>) and paste it here.</li>
+            </ol>
+            <div class="row"><input type="password" id="sync-token" placeholder="GitHub token" autocomplete="off"><button class="btn primary" id="sync-connect">Turn on sync</button></div>
+          </div>
+          <div id="sync-active" hidden>
+            <p class="note">Sync is on. Ratings sync when the app opens, when you get back online, and a few seconds after you rate something.</p>
+            <div class="row"><button class="btn" id="sync-now">Sync now</button><button class="btn" id="sync-off">Turn off on this device</button></div>
+          </div>
+          <div class="progress" id="sync-status"></div>
         </div>
         <div class="panel">
           <h3>Add a show <span class="tag">online</span></h3>
@@ -288,6 +307,7 @@ const S = {
   extra: {},                        // showId -> {rt, mc, imdb}
   imported: [],                     // [{name, scores:{showId:0..100}}]
   useSim: LS.get('useSim', true),
+  myT: LS.get('myT', {}),           // showId -> last change time (ms), kept after clearing so deletes sync
   picked: LS.get('picked', null),   // array of critic ids, or null = auto
   tab: 'browse', current: null, limit: 80, sel: null,
   f: Object.assign({q:'',genre:'',sub:'',type:'',status:'',min:'0',sort:'rating'}, LS.get('filters', {})),
@@ -598,6 +618,98 @@ async function renderData(){
   $('#use-sim').checked = S.useSim;
 }
 
+/* ---------- ratings + GitHub sync ---------- */
+function setRating(id, v, quiet){
+  if (v) S.my[id] = v; else delete S.my[id];
+  S.myT[id] = Date.now();
+  if (!quiet){ LS.set('my', S.my); LS.set('myT', S.myT); Sync.soon(); }
+}
+const Sync = (function(){
+  const FILE = 'season-grid-ratings.json', API = 'https://api.github.com';
+  let timer = null, busy = false;
+  const token = () => LS.get('ghToken', ''), gist = () => LS.get('ghGist', '');
+  const status = (msg) => { const el = $('#sync-status'); if (el) el.textContent = msg; };
+  function hdr(){ return {'Authorization': 'Bearer ' + token(), 'Accept': 'application/vnd.github+json'}; }
+  async function gh(path, opts){
+    const r = await fetch(API + path, Object.assign({headers: Object.assign(hdr(), opts && opts.body ? {'Content-Type':'application/json'} : {})}, opts||{}));
+    if (r.status === 401) throw new Error('GitHub rejected the token. Check that it is pasted correctly and has the gist permission.');
+    if (r.status === 404) throw new Error('not-found');
+    if (!r.ok) throw new Error('GitHub error ' + r.status);
+    return r.json();
+  }
+  function payload(){
+    const ratings = {};
+    const ids = new Set(Object.keys(S.my).concat(Object.keys(S.myT)));
+    ids.forEach(id => { ratings[id] = {v: S.my[id] || 0, t: S.myT[id] || 0, n: S.byId[id] ? S.byId[id].n : undefined}; });
+    return {app: 'season-grid', version: 1, updated: new Date().toISOString(), ratings};
+  }
+  async function readRemote(id){
+    const g = await gh('/gists/' + id);
+    const f = g.files && g.files[FILE]; if (!f) return {ratings:{}};
+    let text = f.content;
+    if (f.truncated && f.raw_url) text = await fetch(f.raw_url).then(r => r.text());
+    try{ return JSON.parse(text || '{}'); }catch(e){ return {ratings:{}}; }
+  }
+  async function write(id){
+    await gh('/gists/' + id, {method: 'PATCH', body: JSON.stringify({files: {[FILE]: {content: JSON.stringify(payload())}}})});
+  }
+  async function findOrCreate(){
+    for (let page = 1; page <= 5; page++){
+      const list = await gh('/gists?per_page=100&page=' + page);
+      const hit = list.find(g => g.files && g.files[FILE]);
+      if (hit) return hit.id;
+      if (list.length < 100) break;
+    }
+    const g = await gh('/gists', {method: 'POST', body: JSON.stringify({description: 'Season Grid ratings (synced by the app)', public: false, files: {[FILE]: {content: JSON.stringify(payload())}}})});
+    return g.id;
+  }
+  function merge(remote){
+    let changedLocal = false, needPush = false;
+    const r = (remote && remote.ratings) || {};
+    const ids = new Set(Object.keys(r).concat(Object.keys(S.my), Object.keys(S.myT)));
+    ids.forEach(id => {
+      const L = {v: S.my[id] || 0, t: S.myT[id] || 0}, R = r[id] || {v: 0, t: -1};
+      if (R.t > L.t){ if (R.v) S.my[id] = R.v; else delete S.my[id]; S.myT[id] = R.t; if (R.v !== L.v) changedLocal = true; }
+      else if (L.t > R.t || R.v !== L.v) needPush = true;
+    });
+    if (changedLocal){ LS.set('my', S.my); LS.set('myT', S.myT); }
+    return {changedLocal, needPush};
+  }
+  async function run(manual){
+    if (!token()){ if (manual) status('Paste a GitHub token first.'); return; }
+    if (!navigator.onLine){ status('Offline. Your ratings are saved here and will sync when you are back online.'); return; }
+    if (busy) return; busy = true; status('Syncing…');
+    try{
+      let id = gist();
+      if (!id){ id = await findOrCreate(); LS.set('ghGist', id); }
+      let remote;
+      try{ remote = await readRemote(id); }
+      catch(e){ if (e.message !== 'not-found') throw e; LS.set('ghGist', ''); id = await findOrCreate(); LS.set('ghGist', id); remote = await readRemote(id); }
+      const res = merge(remote);
+      if (res.needPush) await write(id);
+      LS.set('ghLast', Date.now());
+      status('Synced ' + new Date().toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}) + ' · ' + Object.keys(S.my).length + ' ratings');
+      if (res.changedLocal){ renderList(); if (S.current) renderDetail(); if (S.tab==='mine') renderMine(); if (S.tab==='critics') renderCritics(); }
+    }catch(e){ status(e.message === 'not-found' ? 'Could not find your sync file on GitHub.' : e.message === 'Failed to fetch' ? 'Could not reach GitHub. Will try again later.' : e.message); }
+    busy = false; renderSyncPanel();
+  }
+  function soon(){ clearTimeout(timer); if (token()) timer = setTimeout(run, 2500); }
+  async function connect(t){
+    if (!t){ status('Paste your GitHub token in the box first.'); return; }
+    LS.set('ghToken', t); LS.set('ghGist', ''); $('#sync-token').value = '';
+    renderSyncPanel(); await run(true);
+  }
+  function disconnect(){ LS.set('ghToken', ''); LS.set('ghGist', ''); status('Sync is off on this device. Your ratings stay here.'); renderSyncPanel(); }
+  return {run, soon, connect, disconnect, on: () => !!token()};
+})();
+function renderSyncPanel(){
+  const on = Sync.on();
+  const show = (sel, v) => { const el = $(sel); if (el) el.hidden = !v; };
+  show('#sync-setup', !on); show('#sync-active', on);
+  const last = LS.get('ghLast', 0), st = $('#sync-status');
+  if (st && !st.textContent) st.textContent = on ? (last ? 'Last synced ' + new Date(last).toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}) : 'Not synced yet.') : '';
+}
+
 /* ---------- online actions ---------- */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function getJSON(url){
@@ -636,7 +748,7 @@ function wire(){
     if (e.target.id === 'flip'){ S.gridMode = S.gridMode==='cols'?'rows':'cols'; LS.set('gridMode', S.gridMode); renderDetail(); return; }
     if (e.target.id === 'auto-pick'){ S.picked = null; LS.set('picked', null); renderCritics(); return; }
     const hb = e.target.closest('table.heat button[data-s]'); if (hb){ epDetail(hb.dataset.s, hb.dataset.e); return; }
-    const rb = e.target.closest('[data-rate]'); if (rb){ const v = +rb.dataset.rate; if (v) S.my[S.current] = v; else delete S.my[S.current]; LS.set('my', S.my); renderDetail(); renderList(); return; }
+    const rb = e.target.closest('[data-rate]'); if (rb){ const v = +rb.dataset.rate; setRating(S.current, v); renderDetail(); renderList(); return; }
     const ad = e.target.closest('[data-add]'); if (ad){
       ad.disabled = true; ad.textContent = 'Adding…';
       try{ const s = enrich(await fetchShow(+ad.dataset.add)); S.shows = S.shows.filter(x=>x.id!==s.id); S.shows.push(s); index(); SIM = null; await saveShows(); buildFilterOptions(); ad.textContent = 'Added'; renderList(); }
@@ -721,14 +833,19 @@ function wire(){
     try{ navigator.clipboard.writeText(t.value).then(()=>{el.textContent='Copied.';}, ()=>{ t.select(); el.textContent='Selected. Use Copy from the menu.'; }); }catch(e){ t.select(); el.textContent='Selected. Use Copy from the menu.'; } });
   $('#btn-import').addEventListener('click', () => { const el = $('#backup-prog');
     try{ const d = JSON.parse($('#backup').value); let n = 0;
-      Object.values(d.ratings||{}).forEach(r => { if (S.byId[r.id] && r.rating>=1 && r.rating<=10){ S.my[r.id] = r.rating; n++; } });
-      LS.set('my', S.my); el.textContent = 'Restored '+n+' ratings.'; renderList();
+      Object.values(d.ratings||{}).forEach(r => { if (S.byId[r.id] && r.rating>=1 && r.rating<=10){ setRating(r.id, r.rating, true); n++; } });
+      LS.set('my', S.my); LS.set('myT', S.myT); Sync.soon(); el.textContent = 'Restored '+n+' ratings.'; renderList();
     }catch(e){ el.textContent = 'That text isn\'t a valid backup.'; } });
   $('#btn-persist').addEventListener('click', async () => {
     try{ const ok = navigator.storage && navigator.storage.persist ? await navigator.storage.persist() : false; $('#install-note').textContent = ok ? 'Done. This device will keep the data.' : 'This browser decides for itself. On iPad, adding the app to your Home Screen keeps its data.'; }catch(e){}
     renderData();
   });
   const net = () => { const on = navigator.onLine; const el = $('#net'); el.textContent = on ? 'Online' : 'Offline'; el.classList.toggle('off', !on); };
+  window.addEventListener('online', () => Sync.run());
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') Sync.run(); });
+  $('#sync-connect').addEventListener('click', () => Sync.connect($('#sync-token').value.trim()));
+  $('#sync-now').addEventListener('click', () => Sync.run(true));
+  $('#sync-off').addEventListener('click', () => Sync.disconnect());
   window.addEventListener('online', net); window.addEventListener('offline', net); net();
 }
 function setTab(t){
@@ -761,7 +878,7 @@ async function boot(){
   S.extra = (await IDB.get('extra')) || {};
   S.imported = (await IDB.get('imported')) || [];
   if (base) saveShows();
-  buildFilterOptions(); renderList(); renderDetail();
+  buildFilterOptions(); renderList(); renderDetail(); renderSyncPanel(); Sync.run();
   if (window.innerWidth >= 740 && !S.current){ const first = filtered()[0]; if (first){ S.current = first.id; renderDetail(); renderList(); } }
 }
 if ('serviceWorker' in navigator){

@@ -119,3 +119,5 @@ table.heat tr.avg td button{height:24px;font-size:11px;opacity:.95}
 footer.src{font-size:11px;color:var(--muted);padding-block:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 footer.src a{color:inherit}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+.steps{padding-left:20px;margin:6px 0 10px;display:flex;flex-direction:column;gap:4px}
+.steps a{color:var(--accent)}

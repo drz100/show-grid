@@ -74,6 +74,23 @@
           </div>
         </div>
         <div class="panel">
+          <h3>Sync ratings between devices</h3>
+          <div id="sync-setup">
+            <p class="note">Your ratings are stored in a private file in your GitHub account, so your iPhone and iPad stay in step. Do this once on each device.</p>
+            <ol class="note steps">
+              <li>Open <a href="https://github.com/settings/tokens/new?scopes=gist&amp;description=Season%20Grid%20sync" target="_blank" rel="noopener">GitHub's new token page</a>. It opens with only the <b>gist</b> box ticked.</li>
+              <li>Set <b>Expiration</b> to <b>No expiration</b> (or a date you prefer), scroll down and tap <b>Generate token</b>.</li>
+              <li>Copy the token (it starts with <code>ghp_</code>) and paste it here.</li>
+            </ol>
+            <div class="row"><input type="password" id="sync-token" placeholder="GitHub token" autocomplete="off"><button class="btn primary" id="sync-connect">Turn on sync</button></div>
+          </div>
+          <div id="sync-active" hidden>
+            <p class="note">Sync is on. Ratings sync when the app opens, when you get back online, and a few seconds after you rate something.</p>
+            <div class="row"><button class="btn" id="sync-now">Sync now</button><button class="btn" id="sync-off">Turn off on this device</button></div>
+          </div>
+          <div class="progress" id="sync-status"></div>
+        </div>
+        <div class="panel">
           <h3>Add a show <span class="tag">online</span></h3>
           <div class="row"><input type="search" id="add-q" placeholder="Show name"><button class="btn primary" id="add-go">Search</button></div>
           <div id="add-results"></div>
