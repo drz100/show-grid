@@ -495,8 +495,9 @@ body.ov-on{overflow:hidden}
 @media (min-width:740px){ .sheet{max-height:calc(var(--vvh,100dvh) - 32px)} .ov-box{max-height:calc(var(--vvh,100dvh) * .88)} }
 
 /* 2.13: intro pictures fill the screen at full resolution; each is framed on its subject */
-#splash.has-pics .sp-bg img{object-fit:cover;opacity:0;transform:scale(1);animation:none;transition:opacity 1.2s ease-in-out}
-#splash.has-pics .sp-bg img.on{opacity:1;animation:spzoom 5s ease-out forwards}
+#splash.has-pics .sp-bg img{object-fit:cover;opacity:0;transform:scale(1);animation:none;transition:none;z-index:0;will-change:opacity,transform;backface-visibility:hidden}
+#splash.has-pics .sp-bg img.top{opacity:1;z-index:2;transition:opacity 1.5s ease-in-out;animation:spzoom 7s ease-out forwards}
+#splash.has-pics .sp-bg img.under{opacity:1;z-index:1;animation:spzoom 7s ease-out forwards}
 @keyframes spzoom{from{transform:scale(1)}to{transform:scale(1.05)}}
 @keyframes spfade2{0%{opacity:0}30%{opacity:1}100%{opacity:1}}
 #splash.has-pics::after{background:linear-gradient(180deg,rgba(10,14,22,.15) 0%,rgba(10,14,22,.1) 35%,rgba(10,14,22,.75) 70%,rgba(10,14,22,.92) 100%)}
@@ -550,7 +551,8 @@ body.ov-on{overflow:hidden}
 .sp-start:hover{background:#1f9142}.sp-start:active{background:#14662c;transform:scale(.98)}
 .sp-start:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #splash.has-pics .sp-c{padding-bottom:calc(44px + env(safe-area-inset-bottom))}
-@media (prefers-reduced-motion: reduce){#splash.has-pics .sp-bg img.on{animation:none}}
+@media (prefers-reduced-motion: reduce){#splash.has-pics .sp-bg img.top,#splash.has-pics .sp-bg img.under{animation:none}}
+#splash .sp-bg{z-index:0;isolation:isolate;pointer-events:none}
 </style>
 </head><body>
 <div id="splash" role="dialog" aria-label="Season Grid intro"><div class="sp-bg"></div><div class="sp-c"><div class="sp-grid"><b style="--d:0"></b><b style="--d:7"></b><b style="--d:14"></b><b style="--d:1"></b><b style="--d:8"></b><b style="--d:15"></b><b style="--d:2"></b><b style="--d:9"></b><b style="--d:16"></b><b style="--d:3"></b><b style="--d:10"></b><b style="--d:17"></b><b style="--d:4"></b><b style="--d:11"></b><b style="--d:18"></b><b style="--d:5"></b><b style="--d:12"></b><b style="--d:19"></b><b style="--d:6"></b><b style="--d:13"></b></div><h1>Season Grid</h1><p>Every Season, Every Episode, at a Glance</p><button type="button" class="sp-start" id="sp-start">Start</button></div></div>
@@ -839,8 +841,8 @@ body.ov-on{overflow:hidden}
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '39', APP_NOTE = 'intro uses only high-resolution pictures (at least 1920 by 1080, several in 4K), Nov 28';
-const APP_LABEL = '2.16';
+const APP_VERSION = '40', APP_NOTE = 'smooth crossfade between intro pictures, no more jump cuts, Nov 28';
+const APP_LABEL = '2.17';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2726,15 +2728,29 @@ const SPLASH = (function(){
     const pics = await pictures(); if (!pics.length || gone) return;
     const bg = s.querySelector('.sp-bg'), shown = [];
     // Show each picture only once it has fully loaded, so nothing ever appears half drawn.
-    const add = im => { if (!im || gone) return; bg.appendChild(im); shown.push(im); if (shown.length === 1){ s.classList.add('has-pics'); requestAnimationFrame(() => requestAnimationFrame(() => im.classList.add('on'))); } };
+    const add = im => { if (!im || gone) return; bg.appendChild(im); shown.push(im); if (shown.length === 1){ s.classList.add('has-pics'); requestAnimationFrame(() => requestAnimationFrame(() => im.classList.add('top'))); } };
     add(await load(pics[0]));
     (async () => { for (const p of pics.slice(1)){ if (gone) return; add(await load(p)); } })();
     let at = 0;
-    timer = setInterval(() => { if (gone || shown.length < 2) return; shown[at].classList.remove('on'); at = (at + 1) % shown.length; const im = shown[at]; im.classList.remove('on'); void im.offsetWidth; im.classList.add('on'); }, 3600);
+    // True crossfade: the current picture stays fully visible underneath while the next one (already decoded) fades in on top.
+    // The next switch is only scheduled once that fade has finished, so a fade is never cut short.
+    const HOLD = 3800, FADE = 1500;
+    const step = async () => {
+      if (gone) return;
+      if (shown.length < 2){ timer = setTimeout(step, 600); return; }
+      const prev = shown[at], nx = (at + 1) % shown.length, im = shown[nx];
+      try{ if (im.decode) await im.decode(); }catch(e){}
+      if (gone) return;
+      im.className = ''; void im.offsetWidth;
+      prev.classList.replace('top', 'under');
+      im.classList.add('top'); at = nx;
+      timer = setTimeout(() => { prev.classList.remove('under'); timer = setTimeout(step, HOLD); }, FADE + 100);
+    };
+    timer = setTimeout(step, HOLD);
   }
   function key(e){ if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape'){ e.preventDefault(); done(); } }
   function done(){
-    if (gone) return; gone = true; clearInterval(timer); document.removeEventListener('keydown', key);
+    if (gone) return; gone = true; clearTimeout(timer); document.removeEventListener('keydown', key);
     const s = el(); if (s){ s.classList.add('out'); setTimeout(() => s.remove(), 350); }
     if (!LS.get('welcomed', false)) welcome();
   }
