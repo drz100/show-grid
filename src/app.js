@@ -2,8 +2,8 @@
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '30', APP_NOTE = 'light and dark mode, longer intro with pictures saved ahead of time, Nov 28';
-const APP_LABEL = '2.7';
+const APP_VERSION = '31', APP_NOTE = 'step-by-step key instructions, and setup links to share your keys, Nov 28';
+const APP_LABEL = '2.8';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -11,6 +11,9 @@ const norm = s => String(s||'').toLowerCase().replace(/^the /,'').replace(/[^a-z
 const TVMAZE = 'https://api.tvmaze.com';
 
 /* ---------- storage ---------- */
+// Keys built into the app for everyone (empty = each person adds their own on the Data tab).
+// Anything put here is visible to anyone who looks at the app's code.
+const SHARED_KEYS = {tmdb: '', omdb: ''};
 const LS = {
   get(k, d){ try{ const v = localStorage.getItem('sg.'+k); return v==null?d:JSON.parse(v); }catch(e){ return d; } },
   set(k, v){ try{ localStorage.setItem('sg.'+k, JSON.stringify(v)); }catch(e){} }
@@ -487,7 +490,7 @@ const BINGE = (function(){
    Needs the user's free TMDB key (Data tab). Results are kept per show with their date, so the last list shows offline. */
 const WATCH = (function(){
   const IMG = 'https://image.tmdb.org/t/p/w92';
-  const key = () => LS.get('tmdbKey', ''), country = () => LS.get('tmdbCountry', 'US');
+  const key = () => LS.get('tmdbKey', '') || SHARED_KEYS.tmdb, country = () => LS.get('tmdbCountry', 'US');
   async function tmdb(path){ const sep = path.includes('?') ? '&' : '?'; return getJSON('https://api.themoviedb.org/3' + path + sep + 'api_key=' + encodeURIComponent(key())); }
   async function tmdbId(s){
     const k = 'tm:' + s.id; const v = await IDB.get(k); if (v) return v;
@@ -804,7 +807,7 @@ const FILL = (function(){
   }
   function gaps(s){ const t = today(); return s.s.filter(se => se.e.some(e => !(e[1] > 0) && e[3] && e[3] <= t)); }
   function missing(s){ const t = today(); let n = 0; s.s.forEach(se => se.e.forEach(e => { if (!(e[1] > 0) && e[3] && e[3] <= t) n++; })); return n; }
-  function key(){ return LS.get('omdbKey', ''); }
+  function key(){ return LS.get('omdbKey', '') || SHARED_KEYS.omdb; }
   function note(s){
     const n = missing(s); if (!n) return '';
     const a = n + ' aired episode' + (n === 1 ? ' has' : 's have') + ' no rating yet.';
@@ -1533,6 +1536,11 @@ function wire(){
   });
   $('#home-btn').addEventListener('click', goHome);
   $('#theme-btn').addEventListener('click', THEME.next);
+  $('#setup-send').addEventListener('click', SETUP.send);
+  $('#setup-use').addEventListener('click', () => { const el = $('#setup-prog'), got = SETUP.apply($('#setup-code').value);
+    if (got == null){ el.textContent = 'That doesn\'t look like a setup link. Copy the whole link and try again.'; return; }
+    $('#setup-code').value = ''; $('#tmdb-key').value = LS.get('tmdbKey', ''); $('#omdb-key').value = LS.get('omdbKey', ''); $('#tmdb-country').value = LS.get('tmdbCountry', 'US');
+    el.textContent = got.length ? 'Done: ' + got.join(' and ') + ' now work on this device.' : 'You already have your own keys, so they were kept.'; renderDetail(); });
   // Keep the show panel pinned just below the header (the header height changes when its tabs wrap).
   const hdr = $('header.top'); const setHdr = () => document.documentElement.style.setProperty('--hdr', hdr.offsetHeight + 'px');
   setHdr(); if (window.ResizeObserver) new ResizeObserver(setHdr).observe(hdr); window.addEventListener('resize', setHdr);
@@ -1907,6 +1915,41 @@ const SPLASH = (function(){
   return {start, warm};
 })();
 
+/* ---------- Setup links: share your TMDB and OMDb keys with people you choose ----------
+   The keys travel inside the link itself (after the #, which is never sent to any server) and are saved on
+   the other person's device. Nothing goes into the app's public code. */
+const SETUP = (function(){
+  const enc = o => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/=+$/, '');
+  const dec = s => { try{ return JSON.parse(decodeURIComponent(escape(atob(s.replace(/\s/g, ''))))); }catch(e){ return null; } };
+  function link(){
+    const o = {}; const t = LS.get('tmdbKey', ''), m = LS.get('omdbKey', '');
+    if (t) o.t = t; if (m) o.o = m; if (t) o.c = LS.get('tmdbCountry', 'US');
+    return (o.t || o.o) ? location.origin + location.pathname + '#setup=' + enc(o) : '';
+  }
+  // Saves keys from a link or pasted code. Keys someone already added themselves are kept.
+  function apply(text){
+    const m = String(text || '').match(/setup=([A-Za-z0-9+\/_-]+)/) || String(text || '').trim().match(/^([A-Za-z0-9+\/]{16,})$/);
+    const o = m && dec(m[1]); if (!o || !(o.t || o.o)) return null;
+    const got = [];
+    if (o.t && !LS.get('tmdbKey', '')){ LS.set('tmdbKey', o.t); if (o.c) LS.set('tmdbCountry', o.c); got.push('Where to watch'); }
+    if (o.o && !LS.get('omdbKey', '')){ LS.set('omdbKey', o.o); got.push('critic scores'); }
+    return got;
+  }
+  function fromURL(){
+    if (!/[#&]setup=/.test(location.hash)) return;
+    const got = apply(location.hash); history.replaceState(null, '', location.pathname + location.search);
+    setTimeout(() => toast(got == null ? 'That setup link didn\'t work. Ask for a new one.' : got.length ? 'Set up: ' + got.join(' and ') + ' now work on this device.' : 'You already have your own keys, so they were kept.'), 4200);
+  }
+  async function send(){
+    const u = link(), el = $('#setup-prog');
+    if (!u){ el.textContent = 'Add your TMDB or OMDb key above first.'; return; }
+    const text = 'Season Grid setup link. Open it in the app (or paste it on the Data tab) to turn on Where to watch and critic scores.';
+    if (navigator.share){ try{ await navigator.share({title: 'Season Grid setup', text, url: u}); el.textContent = 'Sent.'; return; }catch(e){ if (e.name === 'AbortError') return; } }
+    try{ await navigator.clipboard.writeText(u); el.textContent = 'Link copied. Paste it into a message.'; }catch(e){ el.textContent = u; }
+  }
+  return {fromURL, apply, send};
+})();
+
 /* ---------- Light and dark mode: Auto follows the device; tap the header button to switch ---------- */
 const THEME = (function(){
   const ORDER = ['auto', 'light', 'dark'], LABEL = {auto: 'Auto', light: 'Light', dark: 'Dark'}, ICON = {auto: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor"/></svg>', light: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>', dark: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>'};
@@ -1924,7 +1967,7 @@ const THEME = (function(){
 })();
 
 async function boot(){
-  THEME.apply();
+  THEME.apply(); SETUP.fromURL();
   SPLASH.start();
   wire();
   let shows = await IDB.get('shows'); const meta = await IDB.get('meta');
