@@ -2,8 +2,8 @@
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '68', APP_NOTE = 'Home buttons light up only when there is somewhere to go back to';
-const APP_LABEL = '3.16.2';
+const APP_VERSION = '69', APP_NOTE = 'Small fixes and polish';
+const APP_LABEL = '3.16.3';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -80,6 +80,7 @@ function enrich(s){
 }
 function index(){
   S.byId = {}; S.shows.forEach(s => { S.byId[s.id] = s; });
+  if (S.egg) S.byId[S.egg.id] = S.egg;   // 🦄 openable, rateable and saveable, but not in any list
 }
 
 /* ---------- colors ---------- */
@@ -234,7 +235,9 @@ function filtered(){
   const f = S.f, q = norm(f.q), min = +f.min || 0, max = f.max === undefined || f.max === '' ? 10 : +f.max;
   if (f.sort === 'critics') PRED = predictions().pred;
   // A name search looks through every show, so a leftover genre or rating filter can't hide it.
-  if (q) { const list = S.shows.filter(s => s._key.includes(q) || norm(s.net).includes(q)); return sortList(list, f); }
+  if (q) { const list = S.shows.filter(s => s._key.includes(q) || norm(s.net).includes(q));
+    if (S.egg && q.length >= 3 && S.egg._key.includes(q)) list.push(S.egg);   // 🦄 only a typed search finds it
+    return sortList(list, f); }
   let list = S.shows.filter(s =>
     (!f.genre || s._broad.includes(f.genre) || (s.g||[]).includes(f.genre)) &&
     (!f.sub || s._sub.includes(f.sub)) &&
@@ -3364,7 +3367,7 @@ async function boot(){
   }
   if (!shows){ $('#list').innerHTML = '<div class="empty">Couldn\'t load the show data. Open the app once while online.</div>'; return; }
   await FILL.load();
-  S.shows = shows.filter(s => !EGG.is(s.id)).concat([EGG.show]).map(enrich); index();
+  S.egg = enrich(EGG.show); S.shows = shows.filter(s => !EGG.is(s.id)).map(enrich); index();
   S.extra = (await IDB.get('extra')) || {};
   S.imported = (await IDB.get('imported')) || [];
   if (base) saveShows();
