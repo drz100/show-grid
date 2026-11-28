@@ -1,0 +1,111 @@
+<div class="app">
+  <header class="top">
+    <div class="brand"><i aria-hidden="true"><b style="background:#1a7f37"></b><b style="background:#7cc24a"></b><b style="background:#f2c94c"></b><b style="background:#f2994a"></b><b style="background:#1a7f37"></b><b style="background:#e05252"></b></i>Season Grid</div>
+    <span class="net" id="net">Online</span>
+    <nav class="tabs" aria-label="Sections">
+      <button data-tab="browse" aria-current="true">Browse</button>
+      <button data-tab="critics">Critics</button>
+      <button data-tab="mine">My ratings</button>
+      <button data-tab="data">Data</button>
+    </nav>
+  </header>
+
+  <main>
+    <section class="view" id="v-browse">
+      <div class="split" id="split">
+        <div class="listcol">
+          <div class="filters">
+            <label class="full">Search by name<input type="search" id="f-q" placeholder="Breaking Bad, Severance…" autocomplete="off"></label>
+            <label>Genre<select id="f-genre"></select></label>
+            <label>Sub-genre<select id="f-sub"></select></label>
+            <label>Category<select id="f-type"></select></label>
+            <label>Status<select id="f-status"><option value="">Any</option><option>Running</option><option>Ended</option></select></label>
+            <label>Minimum rating<select id="f-min"><option value="0">Any</option><option value="7">7+</option><option value="7.5">7.5+</option><option value="8">8+</option><option value="8.5">8.5+</option><option value="9">9+</option></select></label>
+            <label>Sort by<select id="f-sort">
+              <option value="rating">Highest rated</option>
+              <option value="epavg">Best episode average</option>
+              <option value="peak">Best single episode</option>
+              <option value="steady">Most consistent</option>
+              <option value="critics">Like-minded critics' pick</option>
+              <option value="rt">Rotten Tomatoes</option>
+              <option value="mc">Metacritic</option>
+              <option value="new">Newest</option>
+              <option value="name">Name A–Z</option>
+            </select></label>
+          </div>
+          <div class="count"><span id="count"></span><button class="btn small" id="f-reset">Reset</button></div>
+          <div class="list" id="list" role="listbox" aria-label="Shows"></div>
+        </div>
+        <div class="detailcol" id="detailcol"></div>
+      </div>
+    </section>
+
+    <section class="view" id="v-critics" hidden>
+      <div class="cols">
+        <div class="panel">
+          <h3>Critics who match your taste</h3>
+          <p class="note" id="critic-note"></p>
+          <div id="critic-list"></div>
+        </div>
+        <div class="panel">
+          <h3>What they recommend</h3>
+          <p class="note">Shows you haven't rated, ranked by how the critics you picked scored them compared with their usual scores.</p>
+          <div id="rec-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="v-mine" hidden>
+      <div class="panel">
+        <h3>Your ratings</h3>
+        <p class="note">Rate shows from their page. These drive the critic matching. Rate at least 3 shows you loved and a couple you didn't.</p>
+        <div id="mine-list"></div>
+      </div>
+    </section>
+
+    <section class="view" id="v-data" hidden>
+      <div class="cols">
+        <div class="panel">
+          <h3>On this device</h3>
+          <dl class="kv" id="data-stats"></dl>
+          <p class="note" id="install-note"></p>
+          <div class="row" style="margin-top:10px">
+            <button class="btn" id="btn-persist">Keep data on this device</button>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>Add a show <span class="tag">online</span></h3>
+          <div class="row"><input type="search" id="add-q" placeholder="Show name"><button class="btn primary" id="add-go">Search</button></div>
+          <div id="add-results"></div>
+        </div>
+        <div class="panel">
+          <h3>Refresh ratings <span class="tag">online</span></h3>
+          <p class="note">Pulls the latest episode ratings from TVmaze for every show on this device. Takes about a second per show.</p>
+          <div class="row"><button class="btn" id="btn-refresh">Refresh all shows</button></div>
+          <div class="progress" id="refresh-prog"></div>
+        </div>
+        <div class="panel">
+          <h3>Rotten Tomatoes and Metacritic scores <span class="tag">online</span></h3>
+          <p class="note">These come from OMDb, which needs a free key from omdbapi.com. The free key allows 1,000 lookups a day.</p>
+          <div class="row"><input type="password" id="omdb-key" placeholder="OMDb API key" autocomplete="off"><button class="btn" id="btn-omdb">Fetch scores</button></div>
+          <div class="progress" id="omdb-prog"></div>
+        </div>
+        <div class="panel">
+          <h3>Import critic scores</h3>
+          <p class="note">Paste CSV lines of <code>critic, show name, score</code> with scores from 0 to 100. Imported critics join the matching.</p>
+          <textarea id="csv-in" placeholder="Jane Doe, Severance, 90"></textarea>
+          <div class="row" style="margin-top:8px"><button class="btn" id="btn-csv">Import</button><label class="row" style="font-size:13px"><input type="checkbox" id="use-sim" checked> Include simulated critics</label></div>
+          <div class="progress" id="csv-prog"></div>
+        </div>
+        <div class="panel">
+          <h3>Back up your ratings</h3>
+          <p class="note">Copy this text somewhere safe, or paste a backup here and restore it.</p>
+          <textarea id="backup"></textarea>
+          <div class="row" style="margin-top:8px"><button class="btn" id="btn-export">Show backup</button><button class="btn" id="btn-copy">Copy</button><button class="btn" id="btn-import">Restore</button></div>
+          <div class="progress" id="backup-prog"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="src">Show and episode ratings from <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVmaze</a> (CC BY-SA). Rotten Tomatoes and Metacritic scores via <a href="https://www.omdbapi.com" target="_blank" rel="noopener">OMDb</a> when a key is added. Simulated critics are generated examples, not real people.</footer>
+</div>

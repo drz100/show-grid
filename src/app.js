@@ -1,0 +1,522 @@
+(function(){
+'use strict';
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = s => String(s||'').toLowerCase().replace(/^the /,'').replace(/[^a-z0-9]/g,'');
+const TVMAZE = 'https://api.tvmaze.com';
+
+/* ---------- storage ---------- */
+const LS = {
+  get(k, d){ try{ const v = localStorage.getItem('sg.'+k); return v==null?d:JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem('sg.'+k, JSON.stringify(v)); }catch(e){} }
+};
+const IDB = (function(){
+  let dbp = null;
+  function open(){
+    if (dbp) return dbp;
+    dbp = new Promise((res) => {
+      try{
+        const r = indexedDB.open('season-grid', 1);
+        r.onupgradeneeded = () => { r.result.createObjectStore('kv'); };
+        r.onsuccess = () => res(r.result);
+        r.onerror = () => res(null);
+      }catch(e){ res(null); }
+    });
+    return dbp;
+  }
+  async function get(k){ const db = await open(); if(!db) return null;
+    return new Promise(res => { try{ const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess=()=>res(q.result||null); q.onerror=()=>res(null);}catch(e){res(null);} }); }
+  async function set(k, v){ const db = await open(); if(!db) return false;
+    return new Promise(res => { try{ const t = db.transaction('kv','readwrite'); t.objectStore('kv').put(v, k); t.oncomplete=()=>res(true); t.onerror=()=>res(false);}catch(e){res(false);} }); }
+  return {get, set};
+})();
+
+/* ---------- state ---------- */
+const S = {
+  shows: [], byId: {},
+  my: LS.get('my', {}),            // showId -> 1..10
+  extra: {},                        // showId -> {rt, mc, imdb}
+  imported: [],                     // [{name, scores:{showId:0..100}}]
+  useSim: LS.get('useSim', true),
+  picked: LS.get('picked', null),   // array of critic ids, or null = auto
+  tab: 'browse', current: null, limit: 80, sel: null,
+  f: Object.assign({q:'',genre:'',sub:'',type:'',status:'',min:'0',sort:'rating'}, LS.get('filters', {})),
+  gridMode: LS.get('gridMode', 'cols'),
+};
+
+/* ---------- genres ---------- */
+const BROAD = ['Drama','Comedy','Action','Adventure','Family','Children','Music','Anime'];
+function enrich(s){
+  const eps = [];
+  s.s.forEach(se => se.e.forEach(e => { if (e[1] > 0) eps.push(e[1]/10); }));
+  const n = eps.length;
+  const mean = n ? eps.reduce((a,b)=>a+b,0)/n : null;
+  const sd = n>1 ? Math.sqrt(eps.reduce((a,b)=>a+(b-mean)*(b-mean),0)/(n-1)) : null;
+  s._epavg = mean; s._sd = sd; s._peak = n ? Math.max.apply(null, eps) : null; s._nr = n;
+  s._neps = s.s.reduce((a,se)=>a+se.e.length,0);
+  s._score = s.r || mean || null;
+  const g = s.g || [];
+  s._broad = g.filter(x => BROAD.includes(x));
+  s._sub = g.filter(x => !BROAD.includes(x));
+  if (g.includes('Drama') && g.includes('Comedy')) s._sub.push('Dramedy');
+  if (g.includes('Comedy') && s.t === 'Scripted' && s.rt && s.rt <= 35) s._sub.push('Sitcom');
+  if (s.s.length === 1 && s.st === 'Ended') s._sub.push('Miniseries');
+  if (g.includes('Science-Fiction') && g.includes('Drama')) s._sub.push('Sci-Fi Drama');
+  if (g.includes('Crime') && g.includes('Drama')) s._sub.push('Crime Drama');
+  if (!s._broad.length && s.t && s.t !== 'Scripted') s._broad.push(s.t);
+  s._key = norm(s.n);
+  return s;
+}
+function index(){
+  S.byId = {}; S.shows.forEach(s => { S.byId[s.id] = s; });
+}
+
+/* ---------- colors ---------- */
+const BINS = [
+  [9.0, '#0e6b2f', '#fff', 'Awesome 9+'],
+  [8.5, '#2e9e48', '#fff', 'Great 8.5'],
+  [8.0, '#86c95a', '#10210a', 'Good 8'],
+  [7.5, '#e9d84c', '#2a2300', 'Decent 7.5'],
+  [7.0, '#f2a33a', '#2b1700', 'Okay 7'],
+  [6.0, '#e0623c', '#fff', 'Weak 6'],
+  [0.1, '#a8324a', '#fff', 'Bad <6'],
+];
+function color(r){ if (r==null || r<=0) return ['var(--empty)','var(--empty-fg)']; for (const b of BINS) if (r >= b[0]) return [b[1], b[2]]; return [BINS[6][1], BINS[6][2]]; }
+function fmt(r){ return r==null ? '–' : (Math.round(r*10)/10).toFixed(1); }
+
+/* ---------- simulated critics ---------- */
+function rng(seed){ let t = seed >>> 0; return function(){ t += 0x6D2B79F5; let x = t; x = Math.imul(x ^ x>>>15, x|1); x ^= x + Math.imul(x ^ x>>>7, x|61); return ((x ^ x>>>14) >>> 0) / 4294967296; }; }
+const ARCH = [
+  ['Prestige drama', {Drama:6,Crime:5,History:4,Thriller:3,Comedy:-5,Reality:-12,Children:-10}],
+  ['Laugh track lover', {Comedy:10,Family:4,Romance:2,Drama:-4,Horror:-8,Thriller:-4}],
+  ['Dark crime', {Crime:9,Thriller:6,Mystery:4,Legal:3,Comedy:-6,Family:-8}],
+  ['Space and sci-fi', {'Science-Fiction':10,Adventure:4,Action:2,Romance:-5,Legal:-4,Medical:-4}],
+  ['Fantasy epics', {Fantasy:10,Adventure:6,War:3,Supernatural:3,Comedy:-3,Legal:-6}],
+  ['Horror hound', {Horror:12,Supernatural:7,Thriller:4,Mystery:2,Romance:-5,Family:-8}],
+  ['Animation fan', {Animation:10,Anime:8,Comedy:3,Children:3,Legal:-4}],
+  ['Anime specialist', {Anime:14,Animation:6,Action:3,Fantasy:2,Reality:-10}],
+  ['Period piece', {History:9,Romance:5,War:5,Drama:3,'Science-Fiction':-6,Horror:-6}],
+  ['Action junkie', {Action:9,Adventure:5,Espionage:6,War:4,Thriller:3,Romance:-5}],
+  ['Spy thriller', {Espionage:12,Thriller:7,Action:3,Comedy:-4}],
+  ['Mystery solver', {Mystery:10,Crime:5,Supernatural:3,Action:-3}],
+  ['Reality and food', {Reality:12,Food:10,Travel:8,Documentary:3,Fantasy:-5,'Science-Fiction':-5}],
+  ['Documentary buff', {Documentary:12,Nature:10,History:5,Sports:4,Fantasy:-6}],
+  ['Romance and heart', {Romance:10,Family:5,Comedy:4,Drama:3,Horror:-10,War:-6}],
+  ['Cult weird', {Supernatural:7,'Science-Fiction':5,Mystery:5,Comedy:2,Family:-5,Reality:-8}],
+  ['Workplace comedy', {Comedy:9,Legal:3,Medical:3,Drama:-2,Fantasy:-4}],
+  ['Westerns and war', {Western:12,War:9,History:4,Action:3,Comedy:-4}],
+  ['Contrarian', {Comedy:3,Drama:-3,Crime:-4,Reality:5,Fantasy:2}],
+  ['Tough grader', {Drama:2,Crime:2}],
+  ['Generous grader', {Comedy:2,Family:2}],
+  ['Teen and coming of age', {Romance:5,Drama:3,Supernatural:4,Comedy:3,History:-4,War:-6}],
+  ['Legal and medical', {Legal:10,Medical:10,Drama:4,Fantasy:-6,Horror:-6}],
+  ['British TV', {}],
+];
+function buildSim(){
+  return ARCH.map((a, i) => {
+    const r = rng(9001 + i*7919), aff = a[1], scores = {};
+    const tough = a[0]==='Tough grader' ? -10 : a[0]==='Generous grader' ? 8 : 0;
+    const noise = 4 + r()*5;
+    S.shows.forEach(s => {
+      const base = s._score; if (base == null) return;
+      const tags = (s.g||[]).concat(s.t && s.t!=='Scripted' ? [s.t] : []);
+      let affv = 0; tags.forEach(g => { if (aff[g]) affv += aff[g]; });
+      if (a[0]==='British TV') affv += s.c==='GB' ? 10 : -3;
+      if (a[0]==='Contrarian') affv += (7.8 - base)*8;
+      const rr = rng(s.id*131 + i*977);
+      const p = Math.min(.9, Math.max(.08, .3 + affv/30 + (base-7.5)*.08));
+      if (rr() > p) return;
+      const g1 = rr(), g2 = rr();
+      const gauss = Math.sqrt(-2*Math.log(g1||1e-9))*Math.cos(2*Math.PI*g2);
+      scores[s.id] = Math.max(5, Math.min(100, Math.round((base-7.6)*14 + 70 + affv*1.6 + tough + gauss*noise)));
+    });
+    return {id:'sim'+i, name:'Critic '+String(i+1).padStart(2,'0')+' · '+a[0], sim:true, scores};
+  });
+}
+let SIM = null;
+function critics(){
+  const list = [];
+  if (S.useSim){ if (!SIM) SIM = buildSim(); list.push.apply(list, SIM); }
+  S.imported.forEach((c, i) => list.push({id:'imp'+norm(c.name), name:c.name, sim:false, scores:c.scores}));
+  list.forEach(c => { const v = Object.values(c.scores); c.mean = v.length ? v.reduce((a,b)=>a+b,0)/v.length : 70; c.n = v.length; });
+  return list;
+}
+function matchCritics(){
+  const mine = Object.entries(S.my).filter(([id]) => S.byId[id]);
+  const out = critics().map(c => {
+    const pairs = mine.filter(([id]) => c.scores[id] != null).map(([id, v]) => [v*10, c.scores[id]]);
+    const n = pairs.length;
+    let match = 0, r = null, diff = null;
+    if (n){
+      diff = pairs.reduce((a,p)=>a+Math.abs(p[0]-p[1]),0)/n;
+      const agree = Math.max(-1, 1 - diff/25);
+      if (n >= 3){
+        const mx = pairs.reduce((a,p)=>a+p[0],0)/n, my = pairs.reduce((a,p)=>a+p[1],0)/n;
+        let sxy=0,sxx=0,syy=0; pairs.forEach(p=>{ sxy+=(p[0]-mx)*(p[1]-my); sxx+=(p[0]-mx)**2; syy+=(p[1]-my)**2; });
+        r = (sxx>0 && syy>0) ? sxy/Math.sqrt(sxx*syy) : null;
+      }
+      const sim = r==null ? agree : .6*r + .4*agree;
+      match = sim * (n/(n+2));
+    }
+    return Object.assign({}, c, {overlap:n, r, diff, match});
+  });
+  out.sort((a,b) => b.match - a.match || b.overlap - a.overlap);
+  return out;
+}
+function pickedSet(matched){
+  if (Array.isArray(S.picked)) return new Set(S.picked);
+  return new Set(matched.filter(c => c.match > 0.15).slice(0, 5).map(c => c.id));
+}
+function predictions(){
+  const matched = matchCritics(); const pick = pickedSet(matched);
+  const use = matched.filter(c => pick.has(c.id) && c.match > 0);
+  const myVals = Object.values(S.my); const myMean = myVals.length ? myVals.reduce((a,b)=>a+b,0)/myVals.length : 7.5;
+  const pred = {};
+  if (!use.length) return {pred, use, matched, pick};
+  S.shows.forEach(s => {
+    let wsum=0, dsum=0, k=0;
+    use.forEach(c => { const v = c.scores[s.id]; if (v==null) return; wsum += c.match; dsum += c.match*(v - c.mean); k++; });
+    if (k) pred[s.id] = {v: Math.max(1, Math.min(10, myMean + (dsum/wsum)/10)), k};
+  });
+  return {pred, use, matched, pick};
+}
+
+/* ---------- filters ---------- */
+function fillSelect(el, label, items){
+  const cur = el.value;
+  el.innerHTML = '<option value="">'+label+'</option>' + items.map(x => '<option>'+esc(x)+'</option>').join('');
+  el.value = items.includes(cur) ? cur : '';
+}
+function buildFilterOptions(){
+  const b = new Set(), sub = new Set(), t = new Set();
+  S.shows.forEach(s => { s._broad.forEach(x=>b.add(x)); s._sub.forEach(x=>sub.add(x)); if (s.t) t.add(s.t); });
+  fillSelect($('#f-genre'), 'Any genre', Array.from(b).sort());
+  fillSelect($('#f-sub'), 'Any sub-genre', Array.from(sub).sort());
+  fillSelect($('#f-type'), 'Any category', Array.from(t).sort());
+  ['q','genre','sub','type','status','min','sort'].forEach(k => { const el = $('#f-'+k); if (el) el.value = S.f[k] || (k==='min'?'0':k==='sort'?'rating':''); });
+}
+let PRED = null;
+function filtered(){
+  const f = S.f, q = norm(f.q), min = +f.min || 0;
+  if (f.sort === 'critics') PRED = predictions().pred;
+  let list = S.shows.filter(s =>
+    (!q || s._key.includes(q) || norm(s.net).includes(q)) &&
+    (!f.genre || s._broad.includes(f.genre) || (s.g||[]).includes(f.genre)) &&
+    (!f.sub || s._sub.includes(f.sub)) &&
+    (!f.type || s.t === f.type) &&
+    (!f.status || s.st === f.status) &&
+    (!min || (s._score||0) >= min));
+  const by = {
+    rating: s => s._score, epavg: s => s._epavg, peak: s => s._peak,
+    steady: s => s._sd==null || s._nr < 6 ? null : -s._sd,
+    critics: s => PRED && PRED[s.id] && !S.my[s.id] ? PRED[s.id].v : null,
+    rt: s => S.extra[s.id] && S.extra[s.id].rt, mc: s => S.extra[s.id] && S.extra[s.id].mc,
+    new: s => +(s.y||0), name: null };
+  const key = by[f.sort];
+  if (!key) list.sort((a,b) => a.n.localeCompare(b.n));
+  else list.sort((a,b) => { const x = key(a), y = key(b); if (x==null && y==null) return (b._score||0)-(a._score||0); if (x==null) return 1; if (y==null) return -1; return y - x || (b._score||0)-(a._score||0); });
+  return list;
+}
+function years(s){ return s.y ? s.y + (s.st==='Ended' ? (s.e && s.e!==s.y ? '–'+s.e : '') : '–') : ''; }
+function strip(s){
+  const parts = [];
+  s.s.forEach((se, i) => { if (i) parts.push('<span class="gap"></span>'); se.e.forEach(e => { const c = color(e[1]/10)[0]; parts.push('<span style="background:'+c+'"></span>'); }); });
+  return '<div class="strip" aria-hidden="true">'+parts.join('')+'</div>';
+}
+function badge(v){ const c = color(v); return '<div class="badge" style="background:'+c[0]+';color:'+c[1]+'">'+fmt(v)+'</div>'; }
+function renderList(){
+  const list = filtered();
+  const f = S.f;
+  let label = list.length + ' show' + (list.length===1?'':'s');
+  if (f.sort==='critics'){ const k = list.filter(s => PRED && PRED[s.id] && !S.my[s.id]).length; label += k ? ' · '+k+' with critic picks' : ' · rate shows to get critic picks'; }
+  $('#count').textContent = label;
+  const shown = list.slice(0, S.limit);
+  $('#list').innerHTML = shown.map(s => {
+    let v = s._score, extra = '';
+    if (f.sort==='epavg') v = s._epavg; else if (f.sort==='peak') v = s._peak;
+    else if (f.sort==='critics' && PRED && PRED[s.id] && !S.my[s.id]) { v = PRED[s.id].v; extra = ' · predicted for you from '+PRED[s.id].k+' critic'+(PRED[s.id].k>1?'s':''); }
+    else if (f.sort==='rt' && S.extra[s.id] && S.extra[s.id].rt!=null) extra = ' · RT '+S.extra[s.id].rt+'%';
+    else if (f.sort==='mc' && S.extra[s.id] && S.extra[s.id].mc!=null) extra = ' · MC '+S.extra[s.id].mc;
+    const mine = S.my[s.id] ? ' · you: '+S.my[s.id] : '';
+    return '<button class="card" role="option" data-id="'+s.id+'" aria-selected="'+(S.current===s.id)+'">'+badge(v)+
+      '<div style="min-width:0"><div class="t">'+esc(s.n)+'</div><div class="m">'+esc([years(s), s.net, (s.g||[]).slice(0,3).join(', ')].filter(Boolean).join(' · '))+esc(mine+extra)+'</div>'+strip(s)+'</div></button>';
+  }).join('') + (list.length > S.limit ? '<button class="btn more" id="more">Show more ('+(list.length-S.limit)+' left)</button>' : '') +
+    (list.length ? '' : '<div class="empty">No shows match these filters.</div>');
+}
+
+/* ---------- detail ---------- */
+function seasonAvg(se){ const v = se.e.filter(e=>e[1]>0).map(e=>e[1]/10); return v.length ? v.reduce((a,b)=>a+b,0)/v.length : null; }
+function heatGrid(s){
+  const seasons = s.s; if (!seasons.length) return '<div class="empty">No episode list yet.</div>';
+  const maxE = Math.max.apply(null, seasons.map(se => se.e.length));
+  const cell = (se, e) => { if (!e) return '<td></td>'; const r = e[1]/10, c = color(r);
+    return '<td><button data-s="'+se.n+'" data-e="'+e[0]+'" style="background:'+c[0]+';color:'+c[1]+'" aria-label="Season '+se.n+' episode '+e[0]+', rated '+fmt(e[1]?r:null)+'">'+(e[1]?fmt(r):'–')+'</button></td>'; };
+  const avgCell = se => { const a = seasonAvg(se), c = color(a); return '<td><button data-avg="'+se.n+'" style="background:'+c[0]+';color:'+c[1]+'">'+fmt(a)+'</button></td>'; };
+  let h = '<table class="heat">';
+  if (S.gridMode === 'cols'){
+    h += '<tr><th></th>'+seasons.map(se=>'<th>S'+se.n+'</th>').join('')+'</tr>';
+    for (let i=0;i<maxE;i++) h += '<tr><th>E'+(i+1)+'</th>'+seasons.map(se=>cell(se, se.e[i])).join('')+'</tr>';
+    h += '<tr class="avg"><th>Avg</th>'+seasons.map(avgCell).join('')+'</tr>';
+  } else {
+    h += '<tr><th></th>'+Array.from({length:maxE},(_,i)=>'<th>E'+(i+1)+'</th>').join('')+'<th>Avg</th></tr>';
+    seasons.forEach(se => { h += '<tr><th>S'+se.n+'</th>'; for (let i=0;i<maxE;i++) h += cell(se, se.e[i]); h += avgCell(se)+'</tr>'; });
+  }
+  return h + '</table>';
+}
+function legend(){ return '<div class="legend">'+BINS.map(b=>'<span><i style="background:'+b[1]+'"></i>'+b[3]+'</span>').join('')+'<span><i style="background:var(--empty)"></i>No rating</span></div>'; }
+function renderDetail(){
+  const col = $('#detailcol'), s = S.byId[S.current];
+  $('#split').classList.toggle('detail-open', !!s);
+  if (!s){ col.innerHTML = '<div class="detail"><div class="empty">Pick a show to see its season grid.</div></div>'; return; }
+  const ex = S.extra[s.id] || {};
+  const p = (S.f.sort==='critics' && PRED) ? PRED[s.id] : predictions().pred[s.id];
+  const mine = S.my[s.id] || 0;
+  const best = []; s.s.forEach(se => se.e.forEach(e => { if (e[1]) best.push([e[1], se.n, e[0], e[2]]); }));
+  best.sort((a,b)=>b[0]-a[0]);
+  col.innerHTML = '<div class="detail">'+
+    '<button class="btn small back" id="back">‹ Back to shows</button>'+
+    '<h2>'+esc(s.n)+'</h2>'+
+    '<div class="meta"><span>'+esc(years(s))+'</span><span>'+esc(s.net)+'</span><span>'+s.s.length+' season'+(s.s.length===1?'':'s')+' · '+s._neps+' episodes</span>'+(s.rt?'<span>'+s.rt+' min</span>':'')+'<span>'+esc(s.st||'')+'</span></div>'+
+    '<div class="chips">'+(s.t?'<span class="chip">'+esc(s.t)+'</span>':'')+s._broad.filter(x=>x!==s.t).map(g=>'<span class="chip">'+esc(g)+'</span>').join('')+s._sub.map(g=>'<span class="chip sub">'+esc(g)+'</span>').join('')+'</div>'+
+    '<div class="scores">'+
+      '<div class="score"><small>TVmaze</small><b>'+fmt(s.r)+'</b></div>'+
+      '<div class="score"><small>Episode avg</small><b>'+fmt(s._epavg)+'</b></div>'+
+      (ex.imdb!=null?'<div class="score"><small>IMDb</small><b>'+fmt(ex.imdb)+'</b></div>':'')+
+      (ex.rt!=null?'<div class="score"><small>Rotten Tomatoes</small><b>'+ex.rt+'%</b></div>':'')+
+      (ex.mc!=null?'<div class="score"><small>Metacritic</small><b>'+ex.mc+'</b></div>':'')+
+      (p && !mine?'<div class="score"><small>Critics predict</small><b>'+fmt(p.v)+'</b></div>':'')+
+    '</div>'+
+    (s.sum?'<p class="summary">'+esc(s.sum)+(s.sum.length>=258?'…':'')+'</p>':'')+
+    '<div class="myrate" role="group" aria-label="Your rating"><span style="font-weight:650;margin-right:6px">Your rating</span>'+
+      Array.from({length:10},(_,i)=>'<button data-rate="'+(i+1)+'" aria-pressed="'+(mine===i+1)+'">'+(i+1)+'</button>').join('')+
+      (mine?'<button data-rate="0" style="width:auto;padding:0 10px">Clear</button>':'')+'</div>'+
+    '<div class="sectionh"><h3>Episode ratings by season</h3><button class="btn small" id="flip">'+(S.gridMode==='cols'?'Seasons as rows':'Seasons as columns')+'</button></div>'+
+    '<div class="gridwrap">'+heatGrid(s)+'</div>'+legend()+
+    '<div class="epinfo" id="epinfo">'+(best.length?'Top episode: <b>S'+best[0][1]+'E'+best[0][2]+'</b> '+esc(best[0][3])+' · <b>'+fmt(best[0][0]/10)+'</b>. Tap any block for details.':'')+'</div>'+
+  '</div>';
+}
+function epDetail(sn, en){
+  const s = S.byId[S.current]; const se = s.s.find(x=>x.n==sn); const e = se && se.e.find(x=>x[0]==en); if (!e) return;
+  $$('table.heat td button.sel').forEach(b=>b.classList.remove('sel'));
+  const b = document.querySelector('table.heat button[data-s="'+sn+'"][data-e="'+en+'"]'); if (b) b.classList.add('sel');
+  $('#epinfo').innerHTML = '<b>S'+sn+'E'+en+'</b> '+esc(e[2])+(e[3]?' · aired '+esc(e[3]):'')+' · rating <b>'+(e[1]?fmt(e[1]/10):'not rated yet')+'</b>';
+}
+
+/* ---------- critics view ---------- */
+function renderCritics(){
+  const nMine = Object.keys(S.my).length;
+  const {pred, use, matched, pick} = predictions();
+  const sim = S.useSim, imp = S.imported.length;
+  $('#critic-note').innerHTML = (nMine < 3 ? '<b>Rate at least 3 shows to get good matches.</b> You have rated '+nMine+'. ' : 'Based on your '+nMine+' ratings. ') +
+    'Tick the critics you trust. '+(sim?'The panel includes <b>simulated example critics</b> with different tastes, so you can see how matching works. ':'')+
+    (imp?imp+' imported critic'+(imp>1?'s':'')+'. ':'Add real critic scores under Data.');
+  const top = matched.filter(c => c.overlap > 0).slice(0, 15);
+  $('#critic-list').innerHTML = top.length ? top.map(c =>
+    '<label class="critic"><input type="checkbox" data-critic="'+esc(c.id)+'" '+(pick.has(c.id)?'checked':'')+'>'+
+    '<div style="min-width:0"><div class="nm">'+esc(c.name)+(c.sim?'<span class="tag">simulated</span>':'')+'</div>'+
+    '<div class="sm">Scored '+c.overlap+' of your shows · off by '+(c.diff==null?'–':(c.diff/10).toFixed(1))+' points on average · '+c.n+' reviews</div></div>'+
+    '<div class="pct" style="color:'+(c.match>0.3?'#2e9e48':c.match>0?'var(--fg)':'#e0623c')+'">'+Math.round(c.match*100)+'%</div></label>').join('') +
+    (Array.isArray(S.picked)?'<div class="row" style="margin-top:8px"><button class="btn small" id="auto-pick">Pick the best matches for me</button></div>':'')
+    : '<div class="empty">No critic overlaps yet. Open a show you love and give it a rating.</div>';
+  const recs = Object.entries(pred).filter(([id]) => !S.my[id]).sort((a,b)=>b[1].v-a[1].v).slice(0, 40);
+  $('#rec-list').innerHTML = recs.length ? recs.map(([id, p]) => { const s = S.byId[id];
+    return '<button class="rec" data-open="'+id+'">'+badge(p.v)+'<div style="min-width:0"><div class="t" style="font-weight:650">'+esc(s.n)+'</div><div class="m" style="font-size:12px;color:var(--muted)">'+esc([years(s), (s.g||[]).slice(0,3).join(', ')].join(' · '))+' · '+p.k+' of your critics</div>'+strip(s)+'</div></button>'; }).join('')
+    : '<div class="empty">'+(use.length?'Your critics haven\'t scored anything you haven\'t rated.':'Pick at least one critic to see recommendations.')+'</div>';
+}
+function renderMine(){
+  const items = Object.entries(S.my).filter(([id]) => S.byId[id]).sort((a,b)=>b[1]-a[1]);
+  $('#mine-list').innerHTML = items.length ? items.map(([id, v]) => { const s = S.byId[id];
+    return '<button class="rec" data-open="'+id+'">'+badge(v)+'<div style="min-width:0"><div style="font-weight:650">'+esc(s.n)+'</div><div style="font-size:12px;color:var(--muted)">TVmaze '+fmt(s._score)+' · '+esc(years(s))+'</div></div></button>'; }).join('')
+    : '<div class="empty">You haven\'t rated anything yet. Open a show and tap a number under "Your rating".</div>';
+}
+
+/* ---------- data view ---------- */
+let META = {};
+async function renderData(){
+  const eps = S.shows.reduce((a,s)=>a+s._neps,0);
+  let est = '';
+  try{ if (navigator.storage && navigator.storage.estimate){ const e = await navigator.storage.estimate(); est = (e.usage/1048576).toFixed(1)+' MB used of '+(e.quota/1073741824).toFixed(1)+' GB allowed'; } }catch(e){}
+  let persisted = null; try{ if (navigator.storage && navigator.storage.persisted) persisted = await navigator.storage.persisted(); }catch(e){}
+  const rows = [['Shows', S.shows.length], ['Episodes', eps.toLocaleString()], ['Data from', META.fetched ? new Date(META.fetched).toLocaleDateString() : '–'], ['Your ratings', Object.keys(S.my).length], ['RT/Metacritic scores', Object.keys(S.extra).length], ['Storage', est || 'Not reported by this browser'], ['Kept when space is low', persisted==null?'Unknown':persisted?'Yes':'Not yet']];
+  $('#data-stats').innerHTML = rows.map(r=>'<dt>'+r[0]+'</dt><dd>'+esc(r[1])+'</dd>').join('');
+  const standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
+  const sw = 'serviceWorker' in navigator && SW_OK;
+  $('#install-note').innerHTML = standalone ? 'Installed. Everything here works in airplane mode.' :
+    sw ? 'To use this offline on iPad or iPhone: tap the Share button in Safari, then <b>Add to Home Screen</b>, and open it from there once while online.' :
+    'This preview can\'t install. Open the hosted version in Safari and add it to your Home Screen to use it offline.';
+  $('#omdb-key').value = LS.get('omdbKey', '');
+  $('#use-sim').checked = S.useSim;
+}
+
+/* ---------- online actions ---------- */
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function getJSON(url){
+  for (let i=0;i<4;i++){
+    const r = await fetch(url);
+    if (r.status === 429){ await sleep(2000); continue; }
+    if (!r.ok) throw new Error('HTTP '+r.status);
+    return r.json();
+  }
+  throw new Error('Too many requests');
+}
+function stripHTML(h){ const d = document.createElement('div'); d.innerHTML = h||''; return (d.textContent||'').trim(); }
+async function fetchShow(id, q){
+  const s = await getJSON(TVMAZE+'/shows/'+id);
+  await sleep(300);
+  const eps = await getJSON(TVMAZE+'/shows/'+id+'/episodes');
+  const seasons = {};
+  eps.forEach(e => { if (e.number==null) return; (seasons[e.season] = seasons[e.season] || []).push([e.number, e.rating && e.rating.average!=null ? Math.round(e.rating.average*10) : 0, e.name, e.airdate]); });
+  const net = s.network || s.webChannel || {};
+  return {id:s.id, n:s.name, q:q||s.name, y:(s.premiered||'').slice(0,4), e:(s.ended||'').slice(0,4), g:s.genres, t:s.type, l:s.language, st:s.status,
+    net:net.name||'', c:(net.country&&net.country.code)||'', r:s.rating&&s.rating.average, w:s.weight, imdb:s.externals&&s.externals.imdb, rt:s.runtime||s.averageRuntime,
+    sum:stripHTML(s.summary).slice(0,260), s:Object.keys(seasons).sort((a,b)=>a-b).map(k=>({n:+k, e:seasons[k].sort((a,b)=>a[0]-b[0])}))};
+}
+async function saveShows(){ await IDB.set('shows', S.shows.map(s => { const o = {}; for (const k in s) if (k[0] !== '_') o[k] = s[k]; return o; })); await IDB.set('meta', META); }
+function offlineMsg(el){ el.textContent = 'You\'re offline. Connect to the internet to use this.'; }
+function wire(){
+  $$('nav.tabs button').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
+  const fl = () => { S.limit = 80; LS.set('filters', S.f); renderList(); };
+  ['q','genre','sub','type','status','min','sort'].forEach(k => $('#f-'+k).addEventListener(k==='q'?'input':'change', e => { S.f[k] = e.target.value; fl(); }));
+  $('#f-reset').addEventListener('click', () => { S.f = {q:'',genre:'',sub:'',type:'',status:'',min:'0',sort:'rating'}; buildFilterOptions(); fl(); });
+  document.addEventListener('click', async e => {
+    const card = e.target.closest('.card'); if (card){ openShow(+card.dataset.id); return; }
+    const op = e.target.closest('[data-open]'); if (op){ setTab('browse'); openShow(+op.dataset.open); return; }
+    if (e.target.id === 'more'){ S.limit += 120; renderList(); return; }
+    if (e.target.id === 'back'){ S.current = null; renderDetail(); renderList(); window.scrollTo(0, S.scrollY||0); return; }
+    if (e.target.id === 'flip'){ S.gridMode = S.gridMode==='cols'?'rows':'cols'; LS.set('gridMode', S.gridMode); renderDetail(); return; }
+    if (e.target.id === 'auto-pick'){ S.picked = null; LS.set('picked', null); renderCritics(); return; }
+    const hb = e.target.closest('table.heat button[data-s]'); if (hb){ epDetail(hb.dataset.s, hb.dataset.e); return; }
+    const rb = e.target.closest('[data-rate]'); if (rb){ const v = +rb.dataset.rate; if (v) S.my[S.current] = v; else delete S.my[S.current]; LS.set('my', S.my); renderDetail(); renderList(); return; }
+    const ad = e.target.closest('[data-add]'); if (ad){
+      ad.disabled = true; ad.textContent = 'Adding…';
+      try{ const s = enrich(await fetchShow(+ad.dataset.add)); S.shows = S.shows.filter(x=>x.id!==s.id); S.shows.push(s); index(); SIM = null; await saveShows(); buildFilterOptions(); ad.textContent = 'Added'; renderList(); }
+      catch(err){ ad.textContent = navigator.onLine ? 'Failed, try again' : 'Offline'; ad.disabled = false; }
+      return;
+    }
+  });
+  document.addEventListener('change', e => {
+    if (e.target.dataset && e.target.dataset.critic){
+      const {matched, pick} = predictions(); const set = new Set(pick);
+      if (e.target.checked) set.add(e.target.dataset.critic); else set.delete(e.target.dataset.critic);
+      S.picked = Array.from(set); LS.set('picked', S.picked); renderCritics();
+    }
+    if (e.target.id === 'use-sim'){ S.useSim = e.target.checked; LS.set('useSim', S.useSim); }
+  });
+  $('#add-go').addEventListener('click', async () => {
+    const q = $('#add-q').value.trim(), out = $('#add-results'); if (!q) return;
+    if (!navigator.onLine) return offlineMsg(out);
+    out.textContent = 'Searching…';
+    try{
+      const res = await getJSON(TVMAZE+'/search/shows?q='+encodeURIComponent(q));
+      out.innerHTML = res.slice(0, 8).map(x => { const s = x.show, have = !!S.byId[s.id];
+        return '<div class="critic"><span></span><div style="min-width:0"><div class="nm">'+esc(s.name)+'</div><div class="sm">'+esc([(s.premiered||'').slice(0,4), (s.network||s.webChannel||{}).name, s.genres.join(', ')].filter(Boolean).join(' · '))+'</div></div><button class="btn small" data-add="'+s.id+'">'+(have?'Update':'Add')+'</button></div>'; }).join('') || 'No matches on TVmaze.';
+    }catch(err){ out.textContent = 'Search failed: '+err.message; }
+  });
+  $('#add-q').addEventListener('keydown', e => { if (e.key==='Enter') $('#add-go').click(); });
+  $('#btn-refresh').addEventListener('click', async () => {
+    const el = $('#refresh-prog'), btn = $('#btn-refresh'); if (!navigator.onLine) return offlineMsg(el);
+    btn.disabled = true; let ok = 0, fail = 0;
+    for (let i=0;i<S.shows.length;i++){
+      const old = S.shows[i]; el.textContent = 'Refreshing '+(i+1)+' of '+S.shows.length+': '+old.n;
+      try{ S.shows[i] = enrich(await fetchShow(old.id, old.q)); ok++; }catch(err){ fail++; }
+      await sleep(350);
+      if (i % 25 === 24){ index(); await saveShows(); }
+    }
+    index(); SIM = null; META.fetched = new Date().toISOString(); await saveShows();
+    el.textContent = 'Done. Updated '+ok+' shows'+(fail?', '+fail+' failed':'')+'.'; btn.disabled = false; buildFilterOptions(); renderList(); renderData();
+  });
+  $('#btn-omdb').addEventListener('click', async () => {
+    const el = $('#omdb-prog'), key = $('#omdb-key').value.trim(); LS.set('omdbKey', key);
+    if (!key){ el.textContent = 'Paste your OMDb key first.'; return; }
+    if (!navigator.onLine) return offlineMsg(el);
+    const todo = S.shows.filter(s => s.imdb); let ok = 0;
+    for (let i=0;i<todo.length;i++){
+      const s = todo[i]; el.textContent = 'Looking up '+(i+1)+' of '+todo.length+': '+s.n;
+      try{
+        const d = await getJSON('https://www.omdbapi.com/?i='+s.imdb+'&apikey='+encodeURIComponent(key));
+        if (d.Response === 'False'){ if (/key|limit/i.test(d.Error||'')){ el.textContent = 'OMDb said: '+d.Error; break; } continue; }
+        const x = {}; (d.Ratings||[]).forEach(r => { if (r.Source==='Rotten Tomatoes') x.rt = parseInt(r.Value,10); if (r.Source==='Metacritic') x.mc = parseInt(r.Value,10); });
+        if (d.imdbRating && d.imdbRating!=='N/A') x.imdb = parseFloat(d.imdbRating);
+        if (d.Metascore && d.Metascore!=='N/A') x.mc = parseInt(d.Metascore,10);
+        S.extra[s.id] = x; ok++;
+      }catch(err){}
+      if (i % 20 === 19) await IDB.set('extra', S.extra);
+      await sleep(120);
+    }
+    await IDB.set('extra', S.extra);
+    if (!/OMDb said/.test(el.textContent)) el.textContent = 'Done. Got scores for '+ok+' shows. Many TV series have no Rotten Tomatoes or Metacritic score on OMDb.';
+    renderList(); renderData();
+  });
+  $('#btn-csv').addEventListener('click', async () => {
+    const el = $('#csv-prog'), lines = $('#csv-in').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+    const byName = {}; S.shows.forEach(s => { byName[s._key] = s.id; byName[norm(s.q)] = s.id; });
+    const map = {}; S.imported.forEach(c => { map[c.name] = c; });
+    let ok = 0, miss = [];
+    lines.forEach(l => {
+      const parts = l.split(',').map(x=>x.trim().replace(/^"|"$/g,'')); if (parts.length < 3) return;
+      const score = parseFloat(parts[parts.length-1]), critic = parts[0], show = parts.slice(1, -1).join(',');
+      if (isNaN(score) || /^critic$/i.test(critic)) return;
+      const id = byName[norm(show)]; if (!id){ miss.push(show); return; }
+      (map[critic] = map[critic] || {name:critic, scores:{}}).scores[id] = score <= 10 ? score*10 : score; ok++;
+    });
+    S.imported = Object.values(map); await IDB.set('imported', S.imported);
+    el.textContent = 'Imported '+ok+' scores from '+S.imported.length+' critics.'+(miss.length?' Not found: '+Array.from(new Set(miss)).slice(0,8).join(', ')+(miss.length>8?'…':''):'');
+  });
+  $('#btn-export').addEventListener('click', () => {
+    const named = {}; Object.entries(S.my).forEach(([id,v]) => { if (S.byId[id]) named[S.byId[id].n] = {id:+id, rating:v}; });
+    $('#backup').value = JSON.stringify({app:'season-grid', saved:new Date().toISOString(), ratings:named, picked:S.picked}, null, 1);
+  });
+  $('#btn-copy').addEventListener('click', () => { const t = $('#backup'); const el = $('#backup-prog');
+    if (!t.value) $('#btn-export').click();
+    try{ navigator.clipboard.writeText(t.value).then(()=>{el.textContent='Copied.';}, ()=>{ t.select(); el.textContent='Selected. Use Copy from the menu.'; }); }catch(e){ t.select(); el.textContent='Selected. Use Copy from the menu.'; } });
+  $('#btn-import').addEventListener('click', () => { const el = $('#backup-prog');
+    try{ const d = JSON.parse($('#backup').value); let n = 0;
+      Object.values(d.ratings||{}).forEach(r => { if (S.byId[r.id] && r.rating>=1 && r.rating<=10){ S.my[r.id] = r.rating; n++; } });
+      LS.set('my', S.my); el.textContent = 'Restored '+n+' ratings.'; renderList();
+    }catch(e){ el.textContent = 'That text isn\'t a valid backup.'; } });
+  $('#btn-persist').addEventListener('click', async () => {
+    try{ const ok = navigator.storage && navigator.storage.persist ? await navigator.storage.persist() : false; $('#install-note').textContent = ok ? 'Done. This device will keep the data.' : 'This browser decides for itself. On iPad, adding the app to your Home Screen keeps its data.'; }catch(e){}
+    renderData();
+  });
+  const net = () => { const on = navigator.onLine; const el = $('#net'); el.textContent = on ? 'Online' : 'Offline'; el.classList.toggle('off', !on); };
+  window.addEventListener('online', net); window.addEventListener('offline', net); net();
+}
+function setTab(t){
+  S.tab = t; window.scrollTo(0, 0); $$('nav.tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.tab===t));
+  ['browse','critics','mine','data'].forEach(v => { $('#v-'+v).hidden = v !== t; });
+  if (t==='critics') renderCritics(); if (t==='mine') renderMine(); if (t==='data') renderData(); if (t==='browse') renderList();
+}
+function openShow(id){
+  if (!S.current) S.scrollY = window.scrollY;
+  S.current = id; renderDetail();
+  $$('.card').forEach(c => c.setAttribute('aria-selected', +c.dataset.id===id));
+  if (window.innerWidth < 740) window.scrollTo(0, 0); else { const d = $('#detailcol'); if (d) d.scrollTop = 0; }
+}
+
+/* ---------- boot ---------- */
+let SW_OK = false;
+async function boot(){
+  wire();
+  let shows = await IDB.get('shows'); const meta = await IDB.get('meta');
+  let base = null;
+  try{ base = await fetch('data.json').then(r => r.ok ? r.json() : null); }catch(e){}
+  if (base && (!shows || !meta || (base.fetched > (meta.fetched||'') && !meta.local))){
+    // merge: keep shows the user added that the bundled file lacks
+    const ids = new Set(base.shows.map(s=>s.id));
+    shows = base.shows.concat((shows||[]).filter(s => !ids.has(s.id)));
+    META = {fetched: base.fetched};
+  } else META = meta || {};
+  if (!shows){ $('#list').innerHTML = '<div class="empty">Couldn\'t load the show data. Open the app once while online.</div>'; return; }
+  S.shows = shows.map(enrich); index();
+  S.extra = (await IDB.get('extra')) || {};
+  S.imported = (await IDB.get('imported')) || [];
+  if (base) saveShows();
+  buildFilterOptions(); renderList(); renderDetail();
+  if (window.innerWidth >= 740 && !S.current){ const first = filtered()[0]; if (first){ S.current = first.id; renderDetail(); renderList(); } }
+}
+if ('serviceWorker' in navigator){
+  try{ navigator.serviceWorker.register('sw.js').then(() => { SW_OK = true; }, () => {}); }catch(e){}
+}
+boot();
+})();
