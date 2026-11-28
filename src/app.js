@@ -2,8 +2,8 @@
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '53', APP_NOTE = 'The show name on the intro sits in a snug label, Nov 28';
-const APP_LABEL = '3.9.2';
+const APP_VERSION = '54', APP_NOTE = 'A sharper top menu and an Update button on Home and the intro';
+const APP_LABEL = '3.9.3';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -282,7 +282,7 @@ function renderList(){
   if (f.sort==='critics'){ const k = list.filter(s => PRED && PRED[s.id] && !S.my[s.id]).length; label += k ? ' · '+k+' with critic picks' : ' · rate shows to get critic picks'; }
   $('#count').innerHTML = esc(label) + ' · <span class="lb-s">Sorted by ' + esc(sortName) + '</span>';
   const shown = list.slice(0, S.limit);
-  const hm = $('#home-m'); if (hm) hm.innerHTML = (!norm(f.q) && !activeFilters().length) ? '<div class="sectionh"><h3>Popular Picks</h3><button class="btn small" id="shuffle">Shuffle</button></div>'+tilesHTML()+'<button type="button" class="how-link" data-how>❓ Season Grid: How It Works</button>' : '';
+  const hm = $('#home-m'); if (hm) hm.innerHTML = (!norm(f.q) && !activeFilters().length) ? updHTML()+'<div class="sectionh"><h3>Popular Picks</h3><button class="btn small" id="shuffle">Shuffle</button></div>'+tilesHTML()+'<button type="button" class="how-link" data-how>❓ Season Grid: How It Works</button>' : '';
   if (hm && hm.innerHTML) LIKE.pics();
   $('#list').innerHTML = shown.map(s => {
     let v = s._score, extra = '';
@@ -814,10 +814,13 @@ function openHow(){
   w.addEventListener('click', e => { if (e.target === w || e.target.closest('.how-x')) close(); }); document.addEventListener('keydown', esc1);
   w.querySelector('.how-x').focus();
 }
+// When a newer version is waiting, Home and the intro show a big "Tap to Update" button.
+let UPD = null;
+function updHTML(){ return UPD ? '<button type="button" class="upd-cta" data-update="1"><b>Update available</b><small>Tap to update to '+esc(UPD.label || UPD.version)+'</small></button>' : ''; }
 function homeHTML(){
   const next = WL.list ? WL.list('next').slice(0, 4) : [];
   return '<div class="detail home">'+
-    '<h2>Season Grid</h2><p class="tagline">TV Show Ratings &amp; Discovery</p>'+
+    updHTML()+'<h2>Season Grid</h2><p class="tagline">TV Show Ratings &amp; Discovery</p>'+
     '<p class="summary">Look up a TV series and see every episode\'s rating at a glance. Season Grid is just for TV shows, not movies. It all works offline.</p>'+
     (next.length ? '<div class="sectionh"><h3>Watch This Next</h3></div><div class="tiles">'+next.map(tileHTML).join('')+'</div>' : '')+
     '<div class="sectionh"><h3>Popular Picks</h3><button class="btn small" id="shuffle">Shuffle</button></div>'+
@@ -1747,7 +1750,7 @@ function wire(){
   window.addEventListener('online', () => { Sync.run(); checkForUpdate(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkForUpdate(); });
   $('#btn-update').addEventListener('click', () => checkForUpdate(true));
-  document.addEventListener('click', e => { if (e.target.id === 'do-update') applyUpdate(); });
+  document.addEventListener('click', e => { if (e.target.id === 'do-update' || e.target.closest('[data-update]')) applyUpdate(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') Sync.run(); });
   $('#sync-connect').addEventListener('click', () => Sync.connect($('#sync-token').value.trim()));
   $('#sync-now').addEventListener('click', () => Sync.run(true));
@@ -2850,12 +2853,16 @@ async function checkForUpdate(manual){
   }catch(e){ if (manual && el) el.textContent = 'Could not check right now.'; }
 }
 function showUpdate(v){
+  if (!UPD){ UPD = v;
+    const sc = $('#splash .sp-c'); if (sc && !sc.querySelector('[data-update]')) sc.insertAdjacentHTML('beforeend', updHTML());
+    if (!S.current) renderDetail(); renderList(); }
   const b = $('#update-banner'); if (!b || !b.hidden) return;
   b.innerHTML = '<span><b>Version ' + esc(v.label || v.version) + ' is ready.</b> ' + esc(v.note || '') + '</span><button class="btn small primary" id="do-update">Update now</button>';
   b.hidden = false;
 }
 async function applyUpdate(){
   const btn = $('#do-update'); if (btn){ btn.disabled = true; btn.textContent = 'Updating…'; }
+  $$('[data-update]').forEach(x => { x.disabled = true; x.innerHTML = '<b>Updating…</b>'; });
   try{
     if (SW_REG){ await SW_REG.update(); }
     // Drop the cached app files (not pictures) so the reload fetches fresh copies.

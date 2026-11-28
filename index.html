@@ -913,6 +913,20 @@ button.sp-cap{display:inline-flex;align-items:center;gap:8px;width:max-content;m
 .sp-cap b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .sp-cap i{grid-row:auto;font-size:1.05em;margin:0}
 @media (min-width:740px){ button.sp-cap{padding:8px 14px 8px 18px} }
+
+/* 3.9.3: crisp top menu. No compositing tricks on the sticky header, a solid colour, and
+   blurred pictures clipped to their own box so they can't paint over it while scrolling. */
+header.top{z-index:40;isolation:auto;-webkit-transform:none;transform:none;will-change:auto;-webkit-backdrop-filter:none;backdrop-filter:none;filter:none;background-color:var(--panel);opacity:1}
+.titlecard,.cover,.tpic,.fe-pic,.tc-pic{isolation:auto;-webkit-clip-path:inset(0 round 14px);clip-path:inset(0 round 14px);contain:paint}
+.tc-fill,.pic-blur{will-change:auto}
+.sp-next,.sp-cap{-webkit-backdrop-filter:none;backdrop-filter:none}
+.sp-cap{background:rgba(10,14,22,.72)}
+.update-banner{-webkit-backdrop-filter:none;backdrop-filter:none}
+/* update button on Home and the intro */
+.upd-cta{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;max-width:420px;margin:0 auto 14px;padding:12px 18px;border:2px solid #1a7f37;border-radius:14px;background:#1a7f37;color:#fff;font:inherit;cursor:pointer;min-height:56px}
+.upd-cta b{font-size:18px}.upd-cta small{font-size:13.5px;opacity:.92}
+.upd-cta:disabled{opacity:.7}
+#splash .upd-cta{margin:16px auto 0;width:auto;min-width:220px;background:#0f1420;border-color:#3fb950}
 </style>
 </head><body>
 <div id="splash" role="dialog" aria-label="Season Grid intro"><div class="sp-bg"></div><div class="sp-c"><div class="sp-grid"><b style="--d:0"></b><b style="--d:7"></b><b style="--d:14"></b><b style="--d:1"></b><b style="--d:8"></b><b style="--d:15"></b><b style="--d:2"></b><b style="--d:9"></b><b style="--d:16"></b><b style="--d:3"></b><b style="--d:10"></b><b style="--d:17"></b><b style="--d:4"></b><b style="--d:11"></b><b style="--d:18"></b><b style="--d:5"></b><b style="--d:12"></b><b style="--d:19"></b><b style="--d:6"></b><b style="--d:13"></b></div><h1>Season Grid</h1><p class="sp-tag">TV Show Ratings &amp; Discovery</p><p>Every Season, Every Episode, at a Glance</p><button type="button" class="sp-start" id="sp-start">Start</button></div></div>
@@ -1258,8 +1272,8 @@ button.sp-cap{display:inline-flex;align-items:center;gap:8px;width:max-content;m
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '53', APP_NOTE = 'The show name on the intro sits in a snug label, Nov 28';
-const APP_LABEL = '3.9.2';
+const APP_VERSION = '54', APP_NOTE = 'A sharper top menu and an Update button on Home and the intro';
+const APP_LABEL = '3.9.3';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1538,7 +1552,7 @@ function renderList(){
   if (f.sort==='critics'){ const k = list.filter(s => PRED && PRED[s.id] && !S.my[s.id]).length; label += k ? ' · '+k+' with critic picks' : ' · rate shows to get critic picks'; }
   $('#count').innerHTML = esc(label) + ' · <span class="lb-s">Sorted by ' + esc(sortName) + '</span>';
   const shown = list.slice(0, S.limit);
-  const hm = $('#home-m'); if (hm) hm.innerHTML = (!norm(f.q) && !activeFilters().length) ? '<div class="sectionh"><h3>Popular Picks</h3><button class="btn small" id="shuffle">Shuffle</button></div>'+tilesHTML()+'<button type="button" class="how-link" data-how>❓ Season Grid: How It Works</button>' : '';
+  const hm = $('#home-m'); if (hm) hm.innerHTML = (!norm(f.q) && !activeFilters().length) ? updHTML()+'<div class="sectionh"><h3>Popular Picks</h3><button class="btn small" id="shuffle">Shuffle</button></div>'+tilesHTML()+'<button type="button" class="how-link" data-how>❓ Season Grid: How It Works</button>' : '';
   if (hm && hm.innerHTML) LIKE.pics();
   $('#list').innerHTML = shown.map(s => {
     let v = s._score, extra = '';
@@ -2070,10 +2084,13 @@ function openHow(){
   w.addEventListener('click', e => { if (e.target === w || e.target.closest('.how-x')) close(); }); document.addEventListener('keydown', esc1);
   w.querySelector('.how-x').focus();
 }
+// When a newer version is waiting, Home and the intro show a big "Tap to Update" button.
+let UPD = null;
+function updHTML(){ return UPD ? '<button type="button" class="upd-cta" data-update="1"><b>Update available</b><small>Tap to update to '+esc(UPD.label || UPD.version)+'</small></button>' : ''; }
 function homeHTML(){
   const next = WL.list ? WL.list('next').slice(0, 4) : [];
   return '<div class="detail home">'+
-    '<h2>Season Grid</h2><p class="tagline">TV Show Ratings &amp; Discovery</p>'+
+    updHTML()+'<h2>Season Grid</h2><p class="tagline">TV Show Ratings &amp; Discovery</p>'+
     '<p class="summary">Look up a TV series and see every episode\'s rating at a glance. Season Grid is just for TV shows, not movies. It all works offline.</p>'+
     (next.length ? '<div class="sectionh"><h3>Watch This Next</h3></div><div class="tiles">'+next.map(tileHTML).join('')+'</div>' : '')+
     '<div class="sectionh"><h3>Popular Picks</h3><button class="btn small" id="shuffle">Shuffle</button></div>'+
@@ -3003,7 +3020,7 @@ function wire(){
   window.addEventListener('online', () => { Sync.run(); checkForUpdate(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkForUpdate(); });
   $('#btn-update').addEventListener('click', () => checkForUpdate(true));
-  document.addEventListener('click', e => { if (e.target.id === 'do-update') applyUpdate(); });
+  document.addEventListener('click', e => { if (e.target.id === 'do-update' || e.target.closest('[data-update]')) applyUpdate(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') Sync.run(); });
   $('#sync-connect').addEventListener('click', () => Sync.connect($('#sync-token').value.trim()));
   $('#sync-now').addEventListener('click', () => Sync.run(true));
@@ -4106,12 +4123,16 @@ async function checkForUpdate(manual){
   }catch(e){ if (manual && el) el.textContent = 'Could not check right now.'; }
 }
 function showUpdate(v){
+  if (!UPD){ UPD = v;
+    const sc = $('#splash .sp-c'); if (sc && !sc.querySelector('[data-update]')) sc.insertAdjacentHTML('beforeend', updHTML());
+    if (!S.current) renderDetail(); renderList(); }
   const b = $('#update-banner'); if (!b || !b.hidden) return;
   b.innerHTML = '<span><b>Version ' + esc(v.label || v.version) + ' is ready.</b> ' + esc(v.note || '') + '</span><button class="btn small primary" id="do-update">Update now</button>';
   b.hidden = false;
 }
 async function applyUpdate(){
   const btn = $('#do-update'); if (btn){ btn.disabled = true; btn.textContent = 'Updating…'; }
+  $$('[data-update]').forEach(x => { x.disabled = true; x.innerHTML = '<b>Updating…</b>'; });
   try{
     if (SW_REG){ await SW_REG.update(); }
     // Drop the cached app files (not pictures) so the reload fetches fresh copies.
