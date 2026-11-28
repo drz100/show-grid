@@ -2,8 +2,8 @@
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '32', APP_NOTE = 'episode cards and pop-outs open at the top with the whole picture, Nov 28';
-const APP_LABEL = '2.9';
+const APP_VERSION = '33', APP_NOTE = 'intro pictures: text-free scenes shown whole, Nov 28';
+const APP_LABEL = '2.10';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1849,7 +1849,7 @@ const SPLASH = (function(){
   let gone = false, timer = null;
   async function pictures(){
     // Only pictures already saved on this device are used, so the intro never shows a blank or half-loaded picture.
-    const seen = LS.get('tiSeen', []); if (!seen.length || !window.caches) return [];
+    const seen = LS.get('intro', []); if (!seen.length || !window.caches) return [];
     let cached;
     try{ const c = await caches.open('sg-img'); cached = new Set((await c.keys()).map(r => r.url)); }catch(e){ return []; }
     const ok = seen.filter(([, u]) => cached.has(u));
@@ -1867,7 +1867,7 @@ const SPLASH = (function(){
       const imgs = await Promise.all(pics.slice(0, 3).map(u => new Promise(res => { const im = new Image(); im.alt = ''; im.onload = () => (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(() => res(im)); im.onerror = () => res(null); im.src = u; setTimeout(() => res(null), 1200); })));
       const good = imgs.filter(Boolean);
       if (good.length && !gone){ const bg = s.querySelector('.sp-bg'); s.classList.add('has-pics');
-        good.forEach((im, i) => { im.style.animationDelay = (i * 1.1) + 's'; bg.appendChild(im); }); }
+        good.forEach((im, i) => { im.style.animationDelay = (i * 1.15) + 's'; bg.appendChild(im); }); }
     }
   }
   function done(){
@@ -1900,20 +1900,28 @@ const SPLASH = (function(){
     return '<div class="wl-grid">' + h + '</div>';
   }
   // Save title pictures of top shows ahead of time (while online) so the intro always has pictures, even offline.
+  // Save intro pictures ahead of time (while online) so the intro always has them, even offline.
+  // They are TMDB scene stills marked as having no text (no titles or logos), in wide 16:9 shape,
+  // and the intro shows each one whole so nothing gets cut off.
   async function warm(){
-    if (!navigator.onLine || !window.caches) return;
+    if (!navigator.onLine || !window.caches || !WATCH.key()) return;
     try{
       const c = await caches.open('sg-img'), have = new Set((await c.keys()).map(r => r.url));
-      let seen = LS.get('tiSeen', []), count = seen.filter(([, u]) => have.has(u)).length;
-      const ids = new Set(seen.map(x => x[0]));
-      const pool = S.shows.filter(s => !ids.has(s.id) && s._score >= 8).sort((a, b) => b._score - a._score).slice(0, 60);
+      let list = LS.get('intro', []), count = list.filter(([, u]) => have.has(u)).length;
+      const ids = new Set(list.map(x => x[0])), tried = new Set(LS.get('introTried', []));
+      const pool = S.shows.filter(s => !ids.has(s.id) && !tried.has(s.id) && s._score >= 8).sort((a, b) => b._score - a._score).slice(0, 40);
       for (const s of pool){
         if (count >= 16 || !navigator.onLine) break;
-        const p = await TITLE.get(s.id); if (!p || p.t !== 'background') continue;
-        const u = p.big || p.u;
+        tried.add(s.id); LS.set('introTried', Array.from(tried).slice(-300));
+        const id = await WATCH.tmdbId(s).catch(() => null); if (!id) continue;
+        const d = await WATCH.tmdb('/tv/' + id + '/images?include_image_language=null').catch(() => null);
+        const b = ((d && d.backdrops) || []).filter(x => x.iso_639_1 == null && x.width >= 1280 && Math.abs(x.aspect_ratio - 16 / 9) < 0.05)
+          .sort((x, y) => (y.vote_count || 0) - (x.vote_count || 0) || (y.vote_average || 0) - (x.vote_average || 0))[0];
+        if (!b) continue;
+        const u = 'https://image.tmdb.org/t/p/w1280' + b.file_path;
         if (!have.has(u)){ const r = await fetch(u, {mode: 'no-cors'}).catch(() => null); if (!r) continue; await c.put(u, r); }
-        seen = LS.get('tiSeen', []).filter(x => x[0] !== s.id); seen.push([s.id, u]); LS.set('tiSeen', seen.slice(-60)); count++;
-        await new Promise(r => setTimeout(r, 400));
+        list = LS.get('intro', []).filter(x => x[0] !== s.id); list.push([s.id, u]); LS.set('intro', list.slice(-40)); count++;
+        await new Promise(r => setTimeout(r, 300));
       }
     }catch(e){}
   }
