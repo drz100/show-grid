@@ -934,6 +934,11 @@ header.top{z-index:40;isolation:auto;-webkit-transform:none;transform:none;will-
 .tc-fill,.pic-blur{filter:none!important;-webkit-filter:none!important;transform:none!important;opacity:.28;inset:0;width:100%;height:100%;will-change:auto}
 header.top,header.top *{text-shadow:none;filter:none;-webkit-filter:none}
 nav.menu > button,.dd-b,.net{color:var(--fg)}
+
+/* 3.10: Find an Episode, strict results */
+.fe-none{margin:12px 0 6px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
+details.fe-weak{margin-top:12px}
+details.fe-weak > summary{cursor:pointer;font-size:14px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding:6px 0}
 </style>
 </head><body>
 <div id="splash" role="dialog" aria-label="Season Grid intro"><div class="sp-bg"></div><div class="sp-c"><div class="sp-grid"><b style="--d:0"></b><b style="--d:7"></b><b style="--d:14"></b><b style="--d:1"></b><b style="--d:8"></b><b style="--d:15"></b><b style="--d:2"></b><b style="--d:9"></b><b style="--d:16"></b><b style="--d:3"></b><b style="--d:10"></b><b style="--d:17"></b><b style="--d:4"></b><b style="--d:11"></b><b style="--d:18"></b><b style="--d:5"></b><b style="--d:12"></b><b style="--d:19"></b><b style="--d:6"></b><b style="--d:13"></b></div><h1>Season Grid</h1><p class="sp-tag">TV Show Ratings &amp; Discovery</p><p>Every Season, Every Episode, at a Glance</p><button type="button" class="sp-start" id="sp-start">Start</button></div></div>
@@ -1279,8 +1284,8 @@ nav.menu > button,.dd-b,.net{color:var(--fg)}
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '55', APP_NOTE = 'Top menu text is crisp again on iPad and iPhone';
-const APP_LABEL = '3.9.4';
+const APP_VERSION = '56', APP_NOTE = 'Find an Episode is much more selective: rare words count most, clues must sit together in the story, and weak matches are dropped';
+const APP_LABEL = '3.10';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -3750,7 +3755,8 @@ const FIND = (function(){
   function place(title, txt){
     const seriesRaw = param(txt, 'series') || (/\{\{\s*Infobox Simpsons episode/i.test(txt) ? 'The Simpsons' : /\{\{\s*Infobox Doctor Who episode/i.test(txt) ? 'Doctor Who' : ''), link = (/\[\[([^|\]]+)/.exec(seriesRaw) || [])[1] || '';
     const year = +((/\b(19|20)\d\d\b/.exec(param(txt, 'airdate') || param(txt, 'released') || param(txt, 'date') || '') || [])[0] || 0);
-    let cands = names().get(norm(clean(seriesRaw))) || names().get(norm(link)) || [];
+    const sname = norm(clean(seriesRaw)).replace(/^star trek the original series$/, 'star trek');
+    let cands = names().get(sname) || names().get(norm(link).replace(/^star trek the original series$/, 'star trek')) || [];
     if (cands.length > 1){
       const hint = (/\(([^)]*)\)/.exec(link) || [])[1] || '';
       const pick = cands.filter(s => { const y0 = +s.y || 0, y1 = +s.e || 2100; return (!year || (year >= y0 && year <= y1)) && (!/american|u\.s\./i.test(hint) || s.c === 'US') && (!/british|uk/i.test(hint) || s.c === 'GB'); });
@@ -3779,42 +3785,105 @@ const FIND = (function(){
     if (!navigator.onLine) return saved();
     try{ return await live(q, key, opt); }catch(e){ return saved(); }
   }
+  // Words people use for a moment that the write-up may put differently (matched by their first five letters).
+  const SYN = {lizard: ['reptil', 'gorn'], reptile: ['lizar', 'gorn'], alien: ['extra', 'creat'], kill: ['murde', 'shoot', 'shot', 'stran', 'death'], kills: ['murde', 'shoot', 'shot', 'stran'],
+    killed: ['murde', 'shot', 'death'], die: ['death', 'dead', 'dies', 'overd'], dies: ['death', 'dead', 'overd'], beheaded: ['behea', 'execu'], married: ['weddi', 'marri'], marry: ['weddi', 'marri'],
+    wedding: ['marri'], space: ['astro', 'nasa', 'shutt'], plane: ['fligh', 'airpo', 'airpl'], fight: ['battl', 'duel', 'comba'], fights: ['battl', 'duel', 'comba'], car: ['vehic'],
+    lottery: ['lotto'], cursed: ['curse', 'jinx', 'bad'], boss: ['manag'], doctor: ['physi'], cop: ['polic', 'detec'], cops: ['polic'], gun: ['pisto', 'rifle', 'shoot'], drunk: ['alcoh', 'intox'],
+    pregnant: ['pregn', 'baby'], baby: ['pregn', 'born'], prison: ['jail'], jail: ['priso'], hospital: ['medic'], funeral: ['buria', 'memor'], dream: ['dreams', 'hallu'], ghost: ['spiri', 'haunt'],
+    robot: ['andro', 'machi'], time: [], travel: ['trave'], spaceship: ['ship', 'vesse'], ship: ['vesse'], explodes: ['explo', 'bomb'], bomb: ['explo'], escape: ['escap', 'flee'], kidnapped: ['abduc', 'kidna'],
+    cheats: ['affai', 'cheat'], dad: ['fathe'], mom: ['mothe'], kid: ['child', 'son', 'daugh'], girlfriend: ['girlf', 'date'], boyfriend: ['boyfr', 'date'], dates: ['datin', 'girlf', 'boyfr'], snow: ['winte', 'froze'], woods: ['fores'], stuck: ['stran', 'trapp', 'lost'], trapped: ['stuck', 'stran'], looking: ['searc', 'find', 'lost'], lost: ['stran', 'searc'], watches: ['witne'], beheads: ['behea', 'execu']};
+  const tok = t => (t || '').toLowerCase().replace(/'s\b/g, '').replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean);
+  // The part of an article that tells the story: its plot section, the opening and the title.
+  function parts(title, txt){
+    const plain = clean(txt.replace(/\{\{Infobox[\s\S]*?\n\}\}/, ''));
+    const lead = plain.split(/\n==/)[0];
+    const pm = /\n==\s*(Plot|Synopsis|Summary|Story|Plot summary)\s*==\s*\n([\s\S]*?)(?=\n==[^=]|$)/i.exec(plain);
+    const main = title + ' . ' + lead + ' . ' + (pm ? pm[2] : '');
+    return {main: tok(main).map(stem), rest: new Set(tok(plain).map(stem))};
+  }
   async function live(q, key, opt){
-    // Every detail together first (Wikipedia matches all the words anywhere in the episode's article), then any of the
-    // telling words, so a memory with one wrong or missing word still turns up as a close match.
-    const kw = [...new Set(q.toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/).filter(w => w.length > 2 && !QSTOP.has(w)))];
-    // People are searched as whole names, so "Rian Johnson" must appear together in the episode's article.
+    // Ask Wikipedia three ways: every detail together, the telling words (and their other wordings) in any order,
+    // and within the chosen show. Then judge each episode's own write-up ourselves, strictly.
+    const raw = q.replace(/[^A-Za-z0-9',+& ]+/g, ' ');
+    const kwOf = t => [...new Set(t.toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/).map(w => w.replace(/'s$/, '').replace(/'/g, '')).filter(w => w.length > 2 && !QSTOP.has(w)))];
+    const kw = kwOf(q);
+    // Comma-separated details must each be there.
+    const clues = q.includes(',') ? q.split(',').map(kwOf).filter(c => c.length) : [];
+    // Capitalised words after the first are names (Kirk, Hurley, Jane); a strong match must mention them.
+    const named = new Set(raw.split(/\s+/).slice(1).filter(w => /^[A-Z][a-z]{2,}/.test(w)).map(w => w.toLowerCase().replace(/'s$/, '')).filter(w => !QSTOP.has(w)));
     const quote = n => n ? ' "' + n.replace(/"/g, '') + '"' : '';
     const people = quote(opt.actor) + quote(opt.dir) + quote(opt.wri);
     const words = (q.replace(/[,+&]/g, ' ').replace(/\s+and\s+/gi, ' ').trim() + people).trim();
     const sh = opt.sid && S.byId[opt.sid];
+    const alts = w => [stem(w)].concat((SYN[w] || []).map(stem));
+    const orq = kw.map(w => SYN[w] && SYN[w].length ? '(' + [w].concat(SYN[w].filter(x => x.length > 3).map(x => x + '*')).join(' OR ') + ')' : w).join(' ');
     const ask = s => getJ(API + 'action=query&list=search&srlimit=20&srprop=snippet&srsearch=' + encodeURIComponent(s + TPL)).then(j => (j.query && j.query.search) || []).catch(() => []);
-    const [a1, a2, any] = await Promise.all([
+    const [a1, a2, any, syn] = await Promise.all([
       ask(words + (sh ? ' "' + sh.n.replace(/"/g, '') + '"' : '')),
       sh ? ask(words) : Promise.resolve([]),
-      kw.length > 1 ? ask(kw.join(' OR ') + (people ? ' ' + people : '')) : Promise.resolve([])]);
+      kw.length > 1 ? ask(kw.join(' OR ') + (people ? ' ' + people : '')) : Promise.resolve([]),
+      kw.some(w => SYN[w] && SYN[w].length) ? ask(orq + people + (sh ? ' "' + sh.n.replace(/"/g, '') + '"' : '')) : Promise.resolve([])]);
     const all = new Set(a1.concat(a2).map(h => h.title));
-    const hits = [], had = new Set(); a1.concat(a2, any).forEach(h => { if (!had.has(h.title) && hits.length < 45){ had.add(h.title); hits.push(h); } });
+    const hits = [], had = new Set(); a1.concat(a2, syn, any).forEach(h => { if (!had.has(h.title) && hits.length < 48){ had.add(h.title); hits.push(h); } });
     if (!hits.length){ IDB.set(key, []); return []; }
     const info = {}, red = {};
-    const r = await getJ(API + 'action=query&prop=revisions&rvprop=content&rvslots=main&rvsection=0&redirects=1&titles=' + encodeURIComponent(hits.map(h => h.title).join('|')));
-    ((r.query && r.query.redirects) || []).forEach(x => { red[x.from] = x.to; });
-    ((r.query && r.query.pages) || []).forEach(p => { if (p.revisions) info[p.title] = p.revisions[0].slots.main.content; });
-    // Rank by how many of the telling words the article's opening and the matched lines share, with Wikipedia's own order as the tie-break.
-    const ks = kw.map(stem), scored = [];
+    for (let k = 0; k < hits.length; k += 24){
+      const r = await getJ(API + 'action=query&prop=revisions&rvprop=content&rvslots=main&redirects=1&titles=' + encodeURIComponent(hits.slice(k, k + 24).map(h => h.title).join('|')));
+      ((r.query && r.query.redirects) || []).forEach(x => { red[x.from] = x.to; });
+      ((r.query && r.query.pages) || []).forEach(p => { if (p.revisions) info[p.title] = p.revisions[0].slots.main.content; });
+    }
+    const out = score(q, opt, hits, info, red, all);
+    IDB.set(key, out.map(x => ({sid: x.sid, sn: x.sn, en: x.en, t: x.t, snip: x.snip, all: x.all})));
+    return out;
+  }
+  function score(q, opt, hits, info, red, all){
+    const raw = q.replace(/[^A-Za-z0-9',+& ]+/g, ' ');
+    const kwOf = t => [...new Set(t.toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/).map(w => w.replace(/'s$/, '').replace(/'/g, '')).filter(w => w.length > 2 && !QSTOP.has(w)))];
+    const kw = kwOf(q);
+    const clues = q.includes(',') ? q.split(',').map(kwOf).filter(c => c.length) : [];
+    const named = new Set(raw.split(/\s+/).slice(1).filter(w => /^[A-Z][a-z]{2,}/.test(w)).map(w => w.toLowerCase().replace(/'s$/, '')).filter(w => !QSTOP.has(w)));
+    const alts = w => [stem(w)].concat((SYN[w] || []).map(stem));
+    const cands = [];
     hits.forEach((h, i) => { const tt = red[h.title] || h.title, txt = info[tt]; const p = txt && place(tt, txt); if (!p) return;
       if (opt.sid && p.s.id !== opt.sid) return; if (opt.sn && p.sn !== opt.sn) return;
       // A director or writer must be named in the episode's own credits, not just mentioned somewhere.
       if (opt.dir && !hasName(field(txt, 'director'), opt.dir)) return;
       if (opt.wri && !hasName(['writer', 'teleplay', 'story'].map(k => field(txt, k)).join(' '), opt.wri)) return;
-      const body = (tt + ' ' + clean(txt.replace(/\{\{Infobox[\s\S]*?\n\}\}/, '')) + ' ' + (h.snippet || '').replace(/<[^>]+>/g, '')).toLowerCase().replace(/[^a-z0-9]+/g, ' ');
-      const ws = new Set(body.split(' ').map(stem)), every = all.has(h.title);
-      scored.push({p, h, every, sc: ks.filter(k => ws.has(k)).length / (ks.length || 1) + (every ? 1 : 0) - i * 0.005}); });
-    scored.sort((a, b) => b.sc - a.sc);
+      const pt = parts(tt, txt); cands.push({p, h, i, pt, mainSet: new Set(pt.main), every: all.has(h.title)}); });
+    // Rare words count for much more than common ones (weighted by how few of the found write-ups use them).
+    const N = cands.length || 1;
+    const has = (c, w) => alts(w).some(a => c.mainSet.has(a)) ? 1 : alts(w).some(a => c.pt.rest.has(a)) ? 0.5 : 0;
+    const idf = {}; kw.forEach(w => { const df = cands.filter(c => has(c, w)).length; idf[w] = 1 + Math.log(1 + N / (df + 1)); });
+    let pw = 0; for (let a = 0; a < kw.length; a++) for (let b = a + 1; b < kw.length; b++) pw += idf[kw[a]] * idf[kw[b]];
+    const qst = new Set(kw.flatMap(alts));
+    const tot = kw.reduce((a, w) => a + idf[w], 0) || 1;
+    const scored = [];
+    cands.forEach(c => {
+      const m = kw.map(w => has(c, w)), cov = kw.length ? kw.reduce((a, w, k) => a + idf[w] * m[k], 0) / tot : 1;
+      // Clue words close together in the story, or side by side as typed, are a much better sign.
+      const pos = kw.map(w => { const al = alts(w), out = []; c.pt.main.forEach((t, k) => { if (al.includes(t)) out.push(k); }); return out; });
+      const dist = (A, B) => { let d = Infinity; for (const x of A) for (const y of B){ const v = Math.abs(x - y); if (v < d) d = v; } return d; };
+      let close = 0, pair = 0;
+      for (let x = 0; x < kw.length; x++) for (let y = x + 1; y < kw.length; y++){ if (!pos[x].length || !pos[y].length) continue;
+        const d = dist(pos[x], pos[y]); if (d <= 15) close += idf[kw[x]] * idf[kw[y]]; if (y === x + 1 && d <= 2) pair += 0.06; }
+      const near = kw.length >= 2 && pw ? 0.3 * close / pw : 0;
+      // The episode's own title counts a lot when what was typed names it ("parking garage", "marine biologist").
+      const tw = tok(c.p.t).filter(w => w.length > 2 && !QSTOP.has(w)).map(stem), tHit = tw.filter(w => qst.has(w)).length;
+      const inTitle = tw.length && tHit / tw.length >= 0.5 ? 0.3 * tHit / tw.length : tHit ? 0.05 : 0;
+      const names = [...named].every(n => alts(n).some(a => c.mainSet.has(a) || c.pt.rest.has(a)));
+      const cluesOk = clues.every(cl => cl.filter(w => has(c, w)).length >= Math.ceil(cl.length / 2));
+      if (!cluesOk) return;
+      const sc = cov + near + Math.min(pair, 0.18) + inTitle + (c.every ? 0.08 : 0) - c.i * 0.002;
+      scored.push({c, sc, cov, strong: (cov >= 0.7 || (cov >= 0.55 && inTitle >= 0.15)) && names && (kw.length < 3 || near >= 0.08 || pair > 0 || inTitle >= 0.15) });
+    });
+    scored.sort((a, b) => (b.strong - a.strong) || b.sc - a.sc);
+    // Drop weak padding: anything far below the best, or missing most of what was described.
+    const best = scored.length ? scored[0].sc : 0;
+    const keep = scored.filter(x => x.cov >= 0.45 && x.sc >= best * 0.6);
     const out = [], seen = new Set();
-    scored.forEach(({p, h, every}) => { const k = p.s.id + '-' + p.sn + '-' + p.en; if (seen.has(k)) return; seen.add(k);
-      out.push({sid: p.s.id, s: p.s, sn: p.sn, en: p.en, t: p.t, snip: h.snippet || '', all: every}); });
-    IDB.set(key, out.map(x => ({sid: x.sid, sn: x.sn, en: x.en, t: x.t, snip: x.snip, all: x.all})));
+    keep.forEach(({c, strong, sc}) => { const p = c.p, k = p.s.id + '-' + p.sn + '-' + p.en; if (seen.has(k)) return; seen.add(k);
+      out.push({sid: p.s.id, s: p.s, sn: p.sn, en: p.en, t: p.t, snip: c.h.snippet || '', all: strong, sc: Math.round(sc * 100) / 100}); });
     return out;
   }
   // Wikipedia's matching words come marked; keep those marks and nothing else from its markup.
@@ -3870,10 +3939,11 @@ const FIND = (function(){
       (actor ? ' with ' + esc(actor) : '') + (dir ? ', directed by ' + esc(dir) : '') + (wri ? ', written by ' + esc(wri) : '');
     const every = res.filter(x => x.all), close = res.filter(x => !x.all);
     out.innerHTML = res.length ?
-      (every.length ? '<h4 class="fe-g">Matches every detail' + where + '</h4><div class="fe-list">' + every.map(row).join('') + '</div>' : '<p class="muted">No episode matched every detail' + where + '. Here are the closest.</p>') +
-      (close.length ? '<h4 class="fe-g">Close matches</h4><div class="fe-list">' + close.slice(0, every.length ? 8 : 20).map(row).join('') + '</div>' : '') +
+      (every.length ? '<h4 class="fe-g">Best match' + (every.length > 1 ? 'es' : '') + where + '</h4><div class="fe-list">' + every.slice(0, 6).map(row).join('') + '</div>' :
+        '<p class="fe-none"><b>No strong match' + where + '.</b> Try a character\'s name or another detail you remember.</p>') +
+      (close.length ? '<details class="fe-weak"' + (every.length ? '' : ' open') + '><summary>' + (every.length ? 'Other possibilities' : 'Weaker guesses') + ' (' + Math.min(close.length, 5) + ')</summary><div class="fe-list">' + close.slice(0, 5).map(row).join('') + '</div></details>' : '') +
       '<p class="muted fe-src">Searches the full episode write-ups on Wikipedia, so the best-known shows have the most detail.</p>'
-      : '<p class="muted">Nothing matched' + where + '. Try other words for the moment, a character\'s name, or ' + (sh ? 'clear the show.' : 'pick the show.') + '</p>';
+      : '<p class="fe-none"><b>No strong match' + where + '.</b> Try other words for the moment, a character\'s name, or ' + (sh ? 'clear the show.' : 'pick the show.') + '</p>';
     pics(out);
   }
   function clear(){
