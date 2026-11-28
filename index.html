@@ -414,6 +414,12 @@ button.brand:active{opacity:.7}
 .dd-g summary small{color:var(--muted);font-weight:500;font-size:12px}
 .dd-g p,.dd-lead p{font-size:14px;line-height:1.55;margin:8px 0}
 .dd-src{font-size:12px;color:var(--muted);margin:8px 0}
+
+/* 2.3: green Start here button; title cards shaped to their picture */
+.start-btn{flex:none;border:0;background:#1a7f37;color:#fff;font:inherit;font-size:12px;font-weight:800;letter-spacing:.02em;text-transform:uppercase;padding:6px 11px;border-radius:999px;cursor:pointer}
+.start-btn:active{background:#14662c}
+.titlecard.has-img .tc-pic{max-height:none;margin:0 auto;width:100%;max-width:100%;flex:none}
+.titlecard.has-img .tc-img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 </style>
 </head><body>
 <div id="splash" aria-hidden="true"><div class="sp-bg"></div><div class="sp-c"><div class="sp-grid"><b style="--d:0"></b><b style="--d:7"></b><b style="--d:14"></b><b style="--d:1"></b><b style="--d:8"></b><b style="--d:15"></b><b style="--d:2"></b><b style="--d:9"></b><b style="--d:16"></b><b style="--d:3"></b><b style="--d:10"></b><b style="--d:17"></b><b style="--d:4"></b><b style="--d:11"></b><b style="--d:18"></b><b style="--d:5"></b><b style="--d:12"></b><b style="--d:19"></b><b style="--d:6"></b><b style="--d:13"></b></div><h1>Season Grid</h1><p>Every season, every episode, at a glance</p></div><span class="sp-tap">Tap to start</span></div>
@@ -439,7 +445,7 @@ button.brand:active{opacity:.7}
     <section class="view" id="v-browse">
       <div class="split" id="split">
         <div class="listcol">
-          <p class="start"><b>Start here</b><span>Search for a show below, filter by genre, or tap a show to see its season grid.</span></p>
+          <p class="start"><button type="button" class="start-btn" id="start-here" aria-label="Start here: show all shows">Start here</button><span>Search for a show below, filter by genre, or tap a show to see its season grid.</span></p>
           <div id="home-m" class="home-m"></div>
           <div class="filters">
             <label class="full">Search by name<span class="qwrap"><input type="search" id="f-q" placeholder="Breaking Bad, Severance…" autocomplete="off"><button type="button" class="qclear" id="f-clear" aria-label="Clear search" hidden>✕</button></span></label>
@@ -645,8 +651,8 @@ button.brand:active{opacity:.7}
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '25', APP_NOTE = 'Deep dive with spoilers on every show, Nov 28';
-const APP_LABEL = '2.2';
+const APP_VERSION = '26', APP_NOTE = 'green Start here resets the list, title cards fit their picture, Nov 28';
+const APP_LABEL = '2.3';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -985,13 +991,17 @@ const TITLE = (function(){
   async function fill(s){
     const p = await get(s.id); if (!p || S.current !== s.id) return;
     const el = $('#titlecard'); if (!el || el.classList.contains('has-img')) return;
-    // The whole picture is shown (never cropped, so logo text stays intact); a blurred copy fills the sides.
+    // The frame takes the picture's own shape, so the whole picture shows (never cropped) with no empty space.
     const src = p.t === 'poster' ? p.u : (p.big || p.u);
     const img = new Image(); img.alt = ''; img.className = 'tc-img';
     img.onload = () => { if (S.current !== s.id || !el.isConnected) return;
-      const pic = el.querySelector('.tc-pic'), fillImg = document.createElement('img');
-      fillImg.className = 'tc-fill'; fillImg.alt = ''; fillImg.src = src;
-      pic.prepend(fillImg); pic.appendChild(img); el.classList.add('has-img');
+      const pic = el.querySelector('.tc-pic');
+      const nw = img.naturalWidth, nh = img.naturalHeight;
+      if (nw && nh){ pic.style.aspectRatio = nw + ' / ' + nh;
+        // Very tall pictures (posters) are capped in height; the frame narrows to match instead of leaving gaps inside it.
+        const cap = Math.min(440, window.innerHeight * 0.62), w = pic.clientWidth || el.clientWidth;
+        if (w * nh / nw > cap){ const pw = Math.round(cap * nw / nh) + 'px'; pic.style.width = pw; el.style.width = pw; el.style.marginLeft = el.style.marginRight = 'auto'; } }
+      pic.appendChild(img); el.classList.add('has-img');
       if (p.t === 'background'){ const seen = LS.get('tiSeen', []).filter(x => x[0] !== s.id); seen.unshift([s.id, src]); LS.set('tiSeen', seen.slice(0, 60)); } };
     img.src = src;
   }
@@ -2168,6 +2178,7 @@ function wire(){
     catch(e){ el.textContent = 'TMDB didn\'t accept that key. Use the "API Key" (v3), not the long read access token.'; }
   });
   $('#home-btn').addEventListener('click', goHome);
+  $('#start-here').addEventListener('click', goHome);
   $('#mine-add').addEventListener('input', renderMineAdd);
   $('#mine-q').addEventListener('input', renderMine);
   $('#v-mine').addEventListener('click', e => {
