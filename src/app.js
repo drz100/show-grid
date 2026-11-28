@@ -1,6 +1,9 @@
 (function(){
 'use strict';
-const APP_VERSION = '22', APP_NOTE = 'steadier My ratings with Re-rate, Nov 28';
+// APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
+// (whole number for big updates, point releases for smaller ones).
+const APP_VERSION = '23', APP_NOTE = 'search by tags and an intro screen, Nov 28';
+const APP_LABEL = '2.0';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -198,13 +201,14 @@ function buildFilterOptions(){
   fillSelect($('#f-sub'), 'Any sub-genre', Array.from(sub).sort());
   fillSelect($('#f-type'), 'Any category', Array.from(t).sort());
   ['q','genre','sub','type','status','emmy','binge','min','sort'].forEach(k => { const el = $('#f-'+k); if (el) el.value = S.f[k] || (k==='min'?'0':k==='sort'?'rating':''); });
+  if (!Array.isArray(S.f.tags)) S.f.tags = []; if ($('#f-tags-sel')) renderTagFilter();
 }
 let PRED = null;
 // Filters other than the name search, as readable labels (for the "filters on" note).
 function activeFilters(){
   const f = S.f, out = [];
   if (f.genre) out.push(f.genre); if (f.sub) out.push(f.sub); if (f.type) out.push(f.type);
-  if (f.status) out.push(f.status); if (f.emmy) out.push(f.emmy === 'won' ? 'Emmy winners' : 'Emmy nominated'); if (f.binge) out.push('Binge-worthy'); if (+f.min) out.push(f.min + '+');
+  if (f.status) out.push(f.status); if (f.emmy) out.push(f.emmy === 'won' ? 'Emmy winners' : 'Emmy nominated'); if (f.binge) out.push('Binge-worthy'); if (+f.min) out.push(f.min + '+'); (f.tags || []).forEach(t => out.push(t));
   return out;
 }
 function filtered(){
@@ -218,6 +222,7 @@ function filtered(){
     (!f.type || s.t === f.type) &&
     (!f.status || s.st === f.status) &&
     (!f.binge || BINGE.score(s) >= 70) &&
+    (!(f.tags && f.tags.length) || f.tags.every(t => TAGS.of(s).has(t))) &&
     (!f.emmy || (f.emmy === 'won' ? EMMY.sum(s.id).w > 0 : EMMY.sum(s.id).n > 0)) &&
     (!min || (s._score||0) >= min));
   return sortList(list, f);
@@ -343,7 +348,8 @@ const TITLE = (function(){
     img.onload = () => { if (S.current !== s.id || !el.isConnected) return;
       const pic = el.querySelector('.tc-pic'), fillImg = document.createElement('img');
       fillImg.className = 'tc-fill'; fillImg.alt = ''; fillImg.src = src;
-      pic.prepend(fillImg); pic.appendChild(img); el.classList.add('has-img'); };
+      pic.prepend(fillImg); pic.appendChild(img); el.classList.add('has-img');
+      if (p.t === 'background'){ const seen = LS.get('tiSeen', []).filter(x => x[0] !== s.id); seen.unshift([s.id, src]); LS.set('tiSeen', seen.slice(0, 60)); } };
     img.src = src;
   }
   return {html, fill};
@@ -512,8 +518,112 @@ const WATCH = (function(){
     el.innerHTML = html(await IDB.get('wp:' + s.id));
     const v = await load(s); if (S.current === s.id && $('#watch')) $('#watch').innerHTML = html(v);
   }
-  return {fill, key};
+  return {fill, key, tmdb, tmdbId};
 })();
+
+/* ---------- Tags: search shows by themes like "twist ending" ----------
+   Three sources: tags worked out from each show's story, genres and stats (always there, offline);
+   AniList tags for anime (bundled in tags.json); and TMDB keywords, downloaded on this device
+   with the user's own TMDB key and kept in IndexedDB so they work offline. */
+const TAGS = (function(){
+  let AL = {}, KW = {}, all = null;
+  const RULES = [
+    ['plot twists', /\btwist(s|ed|y)?\b|shocking reveal|nothing is (as|what) it seems|not what (it|they) seems?/],
+    ['cliffhangers', /cliffhang/], ['anthology', /anthology/], ['mockumentary', /mockumentary|documentary[- ]style|fly-on-the-wall/],
+    ['sketch comedy', /\bsketch/], ['satire', /satir|parod|spoof|lampoon/], ['time travel', /time[- ]travel|back in time|through time|time loop/],
+    ['post-apocalyptic', /apocalyp|end of the world|wasteland|after the collapse/], ['zombies', /zombie|undead/], ['vampires', /vampire/],
+    ['werewolves', /werewol/], ['ghosts', /\bghost|haunt/], ['serial killer', /serial killer/], ['heist', /heist|robbery|con artist|grifter|\bcons?\b/],
+    ['conspiracy', /conspirac|cover[- ]up/], ['detective', /detective|inspector|sleuth|private investigator/], ['organized crime', /\bmob\b|mafia|crime family|cartel|gangster|drug lord|kingpin/],
+    ['small town', /small[- ]town|village|tiny town|rural/], ['coming of age', /coming[- ]of[- ]age|adolescen|growing up/], ['high school', /high school/],
+    ['superheroes', /superhero|super hero|superpower|super-powered|vigilante|mutant/], ['space', /\bspace\b|spaceship|starship|galaxy|planet/],
+    ['aliens', /alien|extraterrestrial/], ['dystopia', /dystopi|totalitarian|authoritarian regime/], ['survival', /surviv|stranded|plane crash|crashed on|deserted island|castaway/],
+    ['death game', /death game|deadly game|game of death|games? to survive|deadly games/], ['period drama', /\b1[5-9]\d0s\b|\b1[5-9]th century|victorian|medieval|regency|world war|civil war/],
+    ['true story', /true story|real[- ]life|based on the life|true events/], ['based on a book', /based on (the |a )?(best-?selling |acclaimed )?(novels?|books?|series of novels)/],
+    ['based on manga', /manga/], ['based on comics', /comic book|graphic novel|dc comics|marvel/], ['revenge', /revenge|vengeance|avenge/],
+    ['spies', /\bspy\b|spies|espionage|undercover|\bcia\b|\bmi6\b|\bkgb\b/], ['lawyers', /lawyer|attorney|law firm|courtroom/],
+    ['doctors', /doctor|hospital|surgeon|medical|\bnurse/], ['cops', /police|\bcops?\b|precinct|\bfbi\b/], ['politics', /politic|president|white house|government|senator|prime minister|parliament/],
+    ['robots and AI', /robot|android|artificial intelligence|\bai\b|cyborg/], ['magic', /magic|wizard|witch|sorcer/], ['dragons', /dragon/], ['cults', /\bcult\b/],
+    ['prison', /prison|inmate|\bjail/], ['road trip', /road trip/], ['multiverse', /multivers|parallel (world|universe|dimension)|alternate (reality|universe|dimension)/],
+    ['puppets', /puppet/], ['absurd humor', /absurd|surreal|bizarre|deranged|weird/], ['psychological', /psycholog|mind games|paranoi|obsess/],
+    ['family drama', /dysfunctional|family business|family secrets|siblings/], ['workplace', /office|workplace|co-?workers|employees|staff of/],
+    ['war', /\bwar\b|soldier|military|army|battlefield/], ['sports', /\bteam\b|coach|football|basketball|baseball|soccer|boxing|wrestl/],
+    ['music', /\bband\b|musician|singer|rock star|rapper|hip-hop/], ['food', /chef|restaurant|kitchen|cooking/], ['teens', /teen/],
+    ['mystery box', /mysterious (island|town|signal|disappearance)|strange (events|occurrences)|unexplained/], ['monsters', /monster|creature|demon/],
+  ];
+  function derive(s){
+    const g = s.g || [], sum = (s.sum || '').toLowerCase(), out = new Set();
+    RULES.forEach(([tag, re]) => { if (re.test(sum)) out.add(tag); });
+    g.forEach(x => out.add(x.toLowerCase().replace('science-fiction', 'sci-fi')));
+    const b = BINGE.score(s); if (b >= 70) out.add('binge-worthy'); if (b >= 80) out.add('cliffhangers');
+    const comedy = g.includes('Comedy');
+    if (comedy && (g.includes('Crime') || g.includes('Horror') || g.includes('Thriller') || /dark(ly)? comed|black comedy|dark humou?r|morbid/.test(sum))) out.add('dark comedy');
+    if (comedy && out.has('workplace')) out.add('workplace comedy');
+    if (s.s.length === 1 && s.st === 'Ended' && s._neps <= 12) out.add('miniseries');
+    if (s.s.length >= 10) out.add('long-running');
+    if (s.st === 'Ended' && s.s.length === 1 && s._neps > 6) out.add('one and done');
+    if (s.t === 'Animation' && s.l === 'English' && !g.includes('Children') && !g.includes('Family')) out.add('adult animation');
+    if (s.l === 'Japanese' && (s.t === 'Animation' || g.includes('Anime'))) out.add('anime');
+    if (s.rt && s.rt <= 15) out.add('short episodes');
+    const cc = {GB: 'British', CA: 'Canadian', AU: 'Australian', KR: 'Korean', JP: 'Japanese', DE: 'German', FR: 'French', ES: 'Spanish', IE: 'Irish', NZ: 'New Zealand'}[s.c]; if (cc) out.add(cc);
+    if (['DK','SE','NO','IS','FI'].includes(s.c) && g.includes('Crime')) out.add('Nordic noir');
+    if (/adult swim/i.test(s.net)) out.add('Adult Swim');
+    if ((s._score || 0) >= 8.5) out.add('highly rated');
+    if (EMMY.sum(s.id).w > 0) out.add('Emmy winner');
+    if (s.t && s.t !== 'Scripted' && s.t !== 'Animation') out.add(s.t.toLowerCase());
+    return out;
+  }
+  function of(s){
+    if (s._tg) return s._tg;
+    const t = derive(s);
+    (AL[s.id] || []).forEach(x => t.add(x.toLowerCase()));
+    (KW[s.id] || []).forEach(x => t.add(x.toLowerCase()));
+    return (s._tg = t);
+  }
+  function reset(){ all = null; S.shows.forEach(s => { s._tg = null; }); }
+  // Every tag with how many shows carry it, most common first.
+  function list(){
+    if (all) return all;
+    const c = {}; S.shows.forEach(s => of(s).forEach(t => { c[t] = (c[t] || 0) + 1; }));
+    return (all = Object.entries(c).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])));
+  }
+  function suggest(q, n){ q = q.trim().toLowerCase(); const L = list().filter(([t]) => !(S.f.tags || []).includes(t));
+    if (!q) return L.slice(0, n);
+    return L.filter(([t]) => t.includes(q)).sort((a, b) => (b[0].startsWith(q) - a[0].startsWith(q)) || b[1] - a[1]).slice(0, n); }
+  async function load(){
+    try{ const r = await fetch('tags.json'); if (r.ok){ const d = await r.json(); AL = d.anilist || {}; } }catch(e){}
+    KW = (await IDB.get('kw')) || {}; reset();
+  }
+  // TMDB keywords for one show (when its page opens), or for every show (Data tab button).
+  async function fetchOne(s){
+    if (KW[s.id] || !WATCH.key() || !navigator.onLine) return false;
+    const id = await WATCH.tmdbId(s); if (!id){ KW[s.id] = []; return true; }
+    const d = await WATCH.tmdb('/tv/' + id + '/keywords'); KW[s.id] = ((d && d.results) || []).map(k => k.name);
+    s._tg = null; all = null; return true;
+  }
+  async function forShow(s){ try{ if (await fetchOne(s)){ await IDB.set('kw', KW); if (S.current === s.id) { const el = $('#tags'); if (el) el.outerHTML = chipsHTML(s); } } }catch(e){} }
+  async function fetchAll(onProgress){
+    const todo = S.shows.filter(s => !KW[s.id]); let done = 0, i = 0;
+    async function worker(){ while (i < todo.length){ const s = todo[i++]; try{ await fetchOne(s); }catch(e){} done++; if (done % 25 === 0){ onProgress(done, todo.length); await IDB.set('kw', KW); } } }
+    await Promise.all([worker(), worker(), worker(), worker(), worker()]);
+    await IDB.set('kw', KW); reset(); return todo.length;
+  }
+  function count(){ return Object.keys(KW).length; }
+  function chipsHTML(s){
+    const t = Array.from(of(s)).sort((a, b) => a.localeCompare(b));
+    return '<div id="tags" class="tagchips">' + (t.length ? t.map(x => '<button class="tagchip" data-tag="' + esc(x) + '">' + esc(x) + '</button>').join('') : '') + '</div>';
+  }
+  return {of, list, suggest, load, forShow, fetchAll, count, chipsHTML, reset};
+})();
+function renderTagFilter(){
+  const sel = S.f.tags || [];
+  $('#f-tags-sel').innerHTML = sel.map(t => '<button class="tagchip on" data-untag="' + esc(t) + '" aria-label="Remove tag ' + esc(t) + '">' + esc(t) + ' ✕</button>').join('');
+  const q = $('#f-tag').value, open = document.activeElement === $('#f-tag') || q;
+  $('#f-tag-sugg').innerHTML = open ? TAGS.suggest(q, 10).map(([t, n]) => '<button class="tagchip" data-addtag="' + esc(t) + '">' + esc(t) + ' <small>' + n + '</small></button>').join('') : '';
+}
+function showTag(tag){
+  S.f = {q:'',genre:'',sub:'',type:'',status:'',emmy:'',binge:'',min:'0',sort:S.f.sort || 'rating',tags:[tag]}; LS.set('filters', S.f);
+  S.current = null; S.limit = 80; buildFilterOptions(); setTab('browse'); renderDetail(); renderList(); window.scrollTo(0, 0);
+}
 
 /* ---------- Shows tab: every show by category, or A to Z ---------- */
 function sortKey(n){ return n.replace(/^(the|a|an) /i, '').toLowerCase(); }
@@ -571,7 +681,7 @@ function homeHTML(){
 }
 // Back to the start: all shows, no search or filters, no show open, Browse tab.
 function goHome(){
-  S.f = {q:'',genre:'',sub:'',type:'',status:'',emmy:'',binge:'',min:'0',sort:S.f.sort || 'rating'}; LS.set('filters', S.f);
+  S.f = {q:'',genre:'',sub:'',type:'',status:'',emmy:'',binge:'',min:'0',sort:S.f.sort || 'rating',tags:[]}; LS.set('filters', S.f); if ($('#f-tag')) $('#f-tag').value = '';
   S.current = null; S.limit = 80; if (typeof closeSheet === 'function' && SHEET) closeSheet();
   buildFilterOptions(); setTab('browse'); renderDetail(); renderList(); window.scrollTo(0, 0);
 }
@@ -600,6 +710,7 @@ function renderDetail(){
       (p && !mine?'<div class="score"><small>Critics predict</small><b>'+fmt(p.v)+'</b></div>':'')+
     '</div>'+
     (s.sum?'<p class="summary">'+esc(s.sum)+(s.sum.length>=258?'…':'')+'</p>':'')+
+    TAGS.chipsHTML(s)+
     '<div class="myrate" role="group" aria-label="Your rating"><span style="font-weight:650;margin-right:6px">Your rating</span>'+
       Array.from({length:10},(_,i)=>'<button data-rate="'+(i+1)+'" aria-pressed="'+(mine===i+1)+'">'+(i+1)+'</button>').join('')+
       (mine?'<button data-rate="0" style="width:auto;padding:0 10px">Clear</button>':'')+'</div>'+
@@ -617,6 +728,7 @@ function renderDetail(){
   FILL.auto(s);
   TITLE.fill(s);
   WATCH.fill(s);
+  TAGS.forShow(s);
 }
 /* Primetime Emmy nominations and wins, bundled in emmy.json (from Wikipedia's ceremony pages, CC BY-SA). */
 const EMMY = (function(){
@@ -1036,7 +1148,7 @@ async function renderData(){
   let est = '';
   try{ if (navigator.storage && navigator.storage.estimate){ const e = await navigator.storage.estimate(); est = (e.usage/1048576).toFixed(1)+' MB used of '+(e.quota/1073741824).toFixed(1)+' GB allowed'; } }catch(e){}
   let persisted = null; try{ if (navigator.storage && navigator.storage.persisted) persisted = await navigator.storage.persisted(); }catch(e){}
-  const rows = [['Shows', S.shows.length], ['Episodes', eps.toLocaleString()], ['Data from', META.fetched ? new Date(META.fetched).toLocaleDateString() : '–'], ['App version', APP_VERSION + ' (' + APP_NOTE + ')'], ['Your ratings', Object.keys(S.my).length], ['RT/Metacritic scores', Object.keys(S.extra).length], ['Episode ratings from IMDb', FILL.count()], ['Storage', est || 'Not reported by this browser'], ['Kept when space is low', persisted==null?'Unknown':persisted?'Yes':'Not yet']];
+  const rows = [['Shows', S.shows.length], ['Episodes', eps.toLocaleString()], ['Data from', META.fetched ? new Date(META.fetched).toLocaleDateString() : '–'], ['App version', APP_LABEL + ' (' + APP_NOTE + ')'], ['Your ratings', Object.keys(S.my).length], ['RT/Metacritic scores', Object.keys(S.extra).length], ['Episode ratings from IMDb', FILL.count()], ['Storage', est || 'Not reported by this browser'], ['Kept when space is low', persisted==null?'Unknown':persisted?'Yes':'Not yet']];
   $('#data-stats').innerHTML = rows.map(r=>'<dt>'+r[0]+'</dt><dd>'+esc(r[1])+'</dd>').join('');
   const standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
   const sw = 'serviceWorker' in navigator && SW_OK;
@@ -1230,12 +1342,21 @@ function wire(){
   $$('nav.tabs button').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
   const fl = () => { S.limit = 80; LS.set('filters', S.f); renderList(); };
   ['q','genre','sub','type','status','emmy','binge','min','sort'].forEach(k => $('#f-'+k).addEventListener(k==='q'?'input':'change', e => { S.f[k] = e.target.value; fl(); }));
-  $('#f-reset').addEventListener('click', () => { S.f = {q:'',genre:'',sub:'',type:'',status:'',emmy:'',binge:'',min:'0',sort:'rating'}; buildFilterOptions(); fl(); });
+  $('#f-reset').addEventListener('click', () => { S.f = {q:'',genre:'',sub:'',type:'',status:'',emmy:'',binge:'',min:'0',sort:'rating',tags:[]}; $('#f-tag').value = ''; buildFilterOptions(); fl(); });
+  $('#f-tag').addEventListener('input', renderTagFilter); $('#f-tag').addEventListener('focus', renderTagFilter);
+  $('#f-tag').addEventListener('blur', () => setTimeout(renderTagFilter, 200));
+  $('#f-tag').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); const s = TAGS.suggest($('#f-tag').value, 1)[0]; if (s){ S.f.tags = (S.f.tags || []).concat([s[0]]); $('#f-tag').value = ''; renderTagFilter(); fl(); } } });
+  $('.filters').addEventListener('mousedown', e => { if (e.target.closest('[data-addtag]')) e.preventDefault(); });
+  $('.filters').addEventListener('click', e => {
+    const a = e.target.closest('[data-addtag]'); if (a){ S.f.tags = (S.f.tags || []).concat([a.dataset.addtag]); $('#f-tag').value = ''; renderTagFilter(); fl(); return; }
+    const u = e.target.closest('[data-untag]'); if (u){ S.f.tags = (S.f.tags || []).filter(t => t !== u.dataset.untag); renderTagFilter(); fl(); }
+  });
   document.addEventListener('click', async e => {
     const card = e.target.closest('.card'); if (card){ if (+card.dataset.id === S.current) closeShow(); else openShow(+card.dataset.id); return; }
     const tile = e.target.closest('[data-tile]'); if (tile){ openShow(+tile.dataset.tile); renderList(); return; }
     if (e.target.closest('#shuffle')){ pickTry(); renderList(); if (!S.current) renderDetail(); return; }
     if (e.target.closest('#close-show')){ closeShow(); return; }
+    const tg = e.target.closest('[data-tag]'); if (tg){ showTag(tg.dataset.tag); return; }
     const op = e.target.closest('[data-open]'); if (op){ setTab('browse'); openShow(+op.dataset.open); return; }
     if (e.target.id === 'more'){ S.limit += 120; renderList(); return; }
     if (e.target.id === 'back'){ closeShow(); return; }
@@ -1372,6 +1493,16 @@ function wire(){
   $('#sync-off').addEventListener('click', () => Sync.disconnect());
   window.addEventListener('online', net); window.addEventListener('offline', net); net();
   $('#tmdb-key').value = LS.get('tmdbKey', ''); $('#tmdb-country').value = LS.get('tmdbCountry', 'US');
+  $('#tmdb-tags').addEventListener('click', async e => {
+    const el = $('#tmdb-tags-prog'), btn = e.target;
+    if (!WATCH.key()){ el.textContent = 'Save your TMDB key above first.'; return; }
+    if (!navigator.onLine) return offlineMsg(el);
+    btn.disabled = true; el.textContent = 'Starting…';
+    try{ const n = await TAGS.fetchAll((d, t) => { el.textContent = 'Downloaded tags for ' + d + ' of ' + t + ' shows…'; });
+      el.textContent = n ? 'Done. Tags for ' + TAGS.count() + ' shows are saved on this device and work offline.' : 'Tags are already saved for every show.'; renderList(); }
+    catch(err){ el.textContent = 'Stopped: ' + err.message + '. Tap again to continue where it left off.'; }
+    btn.disabled = false;
+  });
   $('#tmdb-save').addEventListener('click', async () => {
     const k = $('#tmdb-key').value.trim(), c = $('#tmdb-country').value.trim().toUpperCase() || 'US', el = $('#tmdb-prog');
     LS.set('tmdbKey', k); LS.set('tmdbCountry', c);
@@ -1440,7 +1571,66 @@ function openShow(id){
 
 /* ---------- boot ---------- */
 let SW_OK = false;
+/* ---------- Intro screen ----------
+   Shows on every launch: the logo over a slow crossfade of show pictures this device has already
+   saved (so it works offline), or an animated episode grid when there are none yet. Goes away after
+   about 1.8 seconds or on a tap. The first time, three welcome cards follow, with Skip. */
+const SPLASH = (function(){
+  const el = () => $('#splash');
+  let gone = false, timer = null;
+  async function pictures(){
+    const seen = LS.get('tiSeen', []); if (!seen.length) return [];
+    let cached = null;
+    try{ if (window.caches){ const c = await caches.open('sg-img'); cached = new Set((await c.keys()).map(r => r.url)); } }catch(e){}
+    const ok = seen.filter(([, u]) => navigator.onLine || !cached || cached.has(u));
+    for (let i = ok.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [ok[i], ok[j]] = [ok[j], ok[i]]; }
+    return ok.slice(0, 4).map(x => x[1]);
+  }
+  async function start(){
+    const s = el(); if (!s) return;
+    if (/nosplash/.test(location.search)){ s.remove(); return; }
+    s.addEventListener('click', done); document.addEventListener('keydown', done, {once: true});
+    timer = setTimeout(done, 1800);
+    const pics = await pictures();
+    if (pics.length && !gone){
+      const bg = s.querySelector('.sp-bg'); s.classList.add('has-pics');
+      bg.innerHTML = pics.map((u, i) => '<img src="' + esc(u) + '" alt="" style="animation-delay:' + (i * 0.6) + 's">').join('');
+    }
+  }
+  function done(){
+    if (gone) return; gone = true; clearTimeout(timer);
+    const s = el(); if (s){ s.classList.add('out'); setTimeout(() => s.remove(), 350); }
+    if (!LS.get('welcomed', false)) welcome();
+  }
+  const CARDS = [
+    ['Every season at a glance', 'Each show gets a color grid of every episode\'s rating. Green is great, red is rough, so you can see when a show peaks or falls off.'],
+    ['Find your next show', 'Search by name, filter by genre or tags like "twist ending", or try Like this and Binge-worthy for picks that fit your taste.'],
+    ['Make it yours', 'Rate shows on My ratings to tune the recommendations. Everything works offline, and sync keeps your phone and iPad in step.'],
+  ];
+  function welcome(){
+    const w = document.createElement('div'); w.id = 'welcome'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', 'Welcome to Season Grid');
+    w.innerHTML = '<div class="wl-box"><div class="wl-cards">' + CARDS.map(([h, p], i) => '<section class="wl-card"><div class="wl-art">' + gridArt(i) + '</div><h2>' + h + '</h2><p>' + p + '</p></section>').join('') + '</div>' +
+      '<div class="wl-dots">' + CARDS.map((_, i) => '<i' + (i ? '' : ' class="on"') + '></i>').join('') + '</div>' +
+      '<div class="wl-btns"><button class="btn" id="wl-skip">Skip</button><button class="btn primary" id="wl-next">Next</button></div></div>';
+    document.body.appendChild(w);
+    const track = w.querySelector('.wl-cards'), dots = w.querySelectorAll('.wl-dots i');
+    const at = () => Math.round(track.scrollLeft / track.clientWidth);
+    const sync = () => { const i = at(); dots.forEach((d, k) => d.classList.toggle('on', k === i)); $('#wl-next').textContent = i === CARDS.length - 1 ? 'Start' : 'Next'; };
+    track.addEventListener('scroll', () => requestAnimationFrame(sync));
+    const close = () => { LS.set('welcomed', true); w.remove(); };
+    $('#wl-skip').onclick = close;
+    $('#wl-next').onclick = () => { const i = at(); if (i >= CARDS.length - 1) close(); else { track.scrollTo({left: (i + 1) * track.clientWidth}); setTimeout(sync, 50); } };
+  }
+  function gridArt(seed){
+    const cols = ['#0e6b2f', '#2e9e48', '#86c95a', '#f2c94c', '#f2994a', '#e05252'];
+    let h = ''; for (let r = 0; r < 4; r++){ for (let c = 0; c < 7; c++){ const v = Math.abs(Math.sin((r + 1) * (c + 3) * (seed + 2))) ; h += '<b style="background:' + cols[Math.min(5, Math.floor(v * v * 6))] + '"></b>'; } }
+    return '<div class="wl-grid">' + h + '</div>';
+  }
+  return {start};
+})();
+
 async function boot(){
+  SPLASH.start();
   wire();
   let shows = await IDB.get('shows'); const meta = await IDB.get('meta');
   let base = null;
@@ -1462,7 +1652,7 @@ async function boot(){
   S.imported = (await IDB.get('imported')) || [];
   if (base) saveShows();
   buildFilterOptions(); renderList(); renderDetail(); renderSyncPanel(); Sync.run(); CAST.load().then(() => { if (S.current) renderDetail(); }); checkForUpdate();
-  EMMY.load().then(() => { buildFilterOptions(); renderList(); renderDetail(); if (S.tab === 'emmys') EMMY.renderTab(); });
+  EMMY.load().then(() => TAGS.load()).then(() => { buildFilterOptions(); renderList(); renderDetail(); if (S.tab === 'emmys') EMMY.renderTab(); });
 }
 /* ---------- updates ----------
    version.json is fetched straight from the server (no cache). When it names a newer version,
@@ -1474,13 +1664,13 @@ async function checkForUpdate(manual){
   try{
     const v = await fetch('version.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.ok ? r.json() : null);
     if (SW_REG) SW_REG.update().catch(() => {});
-    if (v && +v.version > +APP_VERSION){ showUpdate(v); if (el) el.textContent = 'Version ' + v.version + ' is available.'; }
-    else if (manual && el) el.textContent = 'You have the latest version (' + APP_VERSION + ').';
+    if (v && +v.version > +APP_VERSION){ showUpdate(v); if (el) el.textContent = 'Version ' + (v.label || v.version) + ' is available.'; }
+    else if (manual && el) el.textContent = 'You have the latest version (' + APP_LABEL + ').';
   }catch(e){ if (manual && el) el.textContent = 'Could not check right now.'; }
 }
 function showUpdate(v){
   const b = $('#update-banner'); if (!b || !b.hidden) return;
-  b.innerHTML = '<span><b>Version ' + esc(v.version) + ' is ready.</b> ' + esc(v.note || '') + '</span><button class="btn small primary" id="do-update">Update now</button>';
+  b.innerHTML = '<span><b>Version ' + esc(v.label || v.version) + ' is ready.</b> ' + esc(v.note || '') + '</span><button class="btn small primary" id="do-update">Update now</button>';
   b.hidden = false;
 }
 async function applyUpdate(){
