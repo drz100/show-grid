@@ -444,3 +444,6 @@ body.ov-on{overflow:hidden}
 
 .ov-body .titlecard .tc-pic{max-height:190px}
 .ov-body .titlecard .tc-txt{display:none}
+
+/* 2.5: show panel stays fully visible below the header and scrolls on its own */
+@media (min-width:740px){ .detailcol{top:calc(env(safe-area-inset-top,0px) + var(--hdr,70px) + 10px);max-height:calc(100dvh - env(safe-area-inset-top,0px) - var(--hdr,70px) - 20px);overscroll-behavior:contain;-webkit-overflow-scrolling:touch} }
