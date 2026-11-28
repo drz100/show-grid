@@ -2,6 +2,7 @@
 
 An offline TV show search and ranker. Install it from Safari on iPad or iPhone (Share, then Add to Home Screen) and it works in airplane mode.
 
+- 581 shows bundled. Add more from the Data tab while online.
 - Search by name, genre, sub-genre and category; sort by highest rated, best episode, consistency and more.
 - Every show has a season-by-season grid of episode blocks colored by rating.
 - Rate shows you love, and the Critics tab finds critics whose scores track yours and ranks other shows by what they liked.
