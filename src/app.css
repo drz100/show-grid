@@ -894,3 +894,8 @@ details.acc[open] > summary::after{content:"－"}
 .cl-sc{margin-left:auto;font-weight:800}
 .cl-note{font-size:13px}
 .sp-cap span{display:none}
+/* 3.9.2: intro label hugs the show name */
+button.sp-cap{display:inline-flex;align-items:center;gap:8px;width:max-content;max-width:calc(100% - 36px);min-height:44px;padding:6px 12px 6px 14px;line-height:1.15}
+.sp-cap b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.sp-cap i{grid-row:auto;font-size:1.05em;margin:0}
+@media (min-width:740px){ button.sp-cap{padding:8px 14px 8px 18px} }
