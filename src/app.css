@@ -480,3 +480,14 @@ body.ov-on{overflow:hidden}
 #splash.has-pics .sp-c h1{margin-top:10px}
 #splash.has-pics .sp-grid{grid-template-columns:repeat(5,14px);gap:3px}
 #splash.has-pics .sp-grid b{width:14px;height:14px;border-radius:3px}
+
+/* 2.11: bigger start instructions with three ways in */
+.start .start-hint{font-size:16px;line-height:1.4;color:var(--fg);font-weight:550;margin-top:4px}
+.start-ways{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 10px}
+.sw-btn{display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:12px;padding:10px 6px;font:inherit;cursor:pointer}
+.sw-btn span{font-size:20px;line-height:1.2}
+.sw-btn b{font-size:14px;line-height:1.2}
+.sw-btn small{font-size:12px;color:var(--muted);line-height:1.25}
+.sw-btn[aria-expanded="true"]{border-color:var(--accent)}
+.sw-ways{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.sw-ways button{border:1px solid var(--line);background:var(--chip);color:var(--fg);border-radius:999px;padding:7px 12px;font:inherit;font-size:14px;cursor:pointer}

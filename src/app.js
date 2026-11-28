@@ -2,8 +2,8 @@
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '33', APP_NOTE = 'intro pictures: text-free scenes shown whole, Nov 28';
-const APP_LABEL = '2.10';
+const APP_VERSION = '34', APP_NOTE = 'intro always has pictures, bigger start instructions with 3 ways in, Nov 28';
+const APP_LABEL = '2.11';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1550,6 +1550,12 @@ function wire(){
   const hdr = $('header.top'); const setHdr = () => document.documentElement.style.setProperty('--hdr', hdr.offsetHeight + 'px');
   setHdr(); if (window.ResizeObserver) new ResizeObserver(setHdr).observe(hdr); window.addEventListener('resize', setHdr);
   $('#start-here').addEventListener('click', goHome);
+  $('#sw-search').addEventListener('click', () => { const q = $('#f-q'); q.scrollIntoView({block: 'center', behavior: 'smooth'}); q.focus({preventScroll: true}); });
+  $('#sw-scroll').addEventListener('click', () => { $('.count').scrollIntoView({block: 'start', behavior: 'smooth'}); });
+  $('#sw-more').addEventListener('click', e => { const m = $('#sw-ways'), open = m.hidden; m.hidden = !open; e.currentTarget.setAttribute('aria-expanded', open); });
+  $('#sw-ways').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (!b) return;
+    if (b.dataset.go === 'tag'){ const q = $('#f-tag'); q.scrollIntoView({block: 'center', behavior: 'smooth'}); q.focus({preventScroll: true}); }
+    else setTab(b.dataset.go); });
   $('#top-genre').addEventListener('change', () => { $('#top-sub').value = ''; LS.set('top', {g: $('#top-genre').value, s: ''}); TOP.render(); });
   $('#top-sub').addEventListener('change', TOP.render);
   $('#mine-add').addEventListener('input', renderMineAdd);
@@ -1844,15 +1850,20 @@ document.addEventListener('click', e => { if (e.target.closest('[data-share]')){
    Shows on every launch: the logo over a slow crossfade of show pictures this device has already
    saved (so it works offline), or an animated episode grid when there are none yet. Goes away after
    about 1.8 seconds or on a tap. The first time, three welcome cards follow, with Skip. */
+// Intro pictures picked by hand: scene shots with no titles, logos or other text, shown whole.
+// The service worker saves them when the app installs, so the intro has them offline and with no key.
+const INTRO_PICS = ["https://static.tvmaze.com/uploads/images/original_untouched/222/556458.jpg", "https://static.tvmaze.com/uploads/images/original_untouched/254/635447.jpg", "https://static.tvmaze.com/uploads/images/original_untouched/404/1011869.jpg", "https://static.tvmaze.com/uploads/images/original_untouched/213/533549.jpg", "https://static.tvmaze.com/uploads/images/original_untouched/219/547788.jpg", "https://static.tvmaze.com/uploads/images/original_untouched/183/458073.jpg", "https://static.tvmaze.com/uploads/images/original_untouched/223/558110.jpg", "https://static.tvmaze.com/uploads/images/original_untouched/223/558001.jpg", "https://static.tvmaze.com/uploads/images/original_untouched/194/486526.jpg", "https://static.tvmaze.com/uploads/images/original_untouched/223/558634.jpg", "https://static.tvmaze.com/uploads/images/original_untouched/219/549382.jpg", "https://static.tvmaze.com/uploads/images/original_untouched/260/652279.jpg", "https://static.tvmaze.com/uploads/images/original_untouched/221/554785.jpg"];
 const SPLASH = (function(){
   const el = () => $('#splash');
   let gone = false, timer = null;
   async function pictures(){
     // Only pictures already saved on this device are used, so the intro never shows a blank or half-loaded picture.
-    const seen = LS.get('intro', []); if (!seen.length || !window.caches) return [];
-    let cached;
-    try{ const c = await caches.open('sg-img'); cached = new Set((await c.keys()).map(r => r.url)); }catch(e){ return []; }
-    const ok = seen.filter(([, u]) => cached.has(u));
+    const all = INTRO_PICS.map(u => [0, u]).concat(LS.get('intro', []));
+    let cached = new Set();
+    try{ if (window.caches){ const c = await caches.open('sg-img'); cached = new Set((await c.keys()).map(r => r.url)); } }catch(e){}
+    let ok = all.filter(([, u]) => cached.has(u));
+    // Very first launch, before anything is saved: load the hand-picked ones straight from the internet.
+    if (!ok.length && navigator.onLine) ok = INTRO_PICS.map(u => [0, u]);
     for (let i = ok.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [ok[i], ok[j]] = [ok[j], ok[i]]; }
     return ok.slice(0, 4).map(x => x[1]);
   }
@@ -1904,9 +1915,11 @@ const SPLASH = (function(){
   // They are TMDB scene stills marked as having no text (no titles or logos), in wide 16:9 shape,
   // and the intro shows each one whole so nothing gets cut off.
   async function warm(){
-    if (!navigator.onLine || !window.caches || !WATCH.key()) return;
+    if (!navigator.onLine || !window.caches) return;
     try{
       const c = await caches.open('sg-img'), have = new Set((await c.keys()).map(r => r.url));
+      for (const u of INTRO_PICS){ if (!have.has(u)){ const r = await fetch(u, {mode: 'no-cors'}).catch(() => null); if (r) await c.put(u, r); } }
+      if (!WATCH.key()) return;
       let list = LS.get('intro', []), count = list.filter(([, u]) => have.has(u)).length;
       const ids = new Set(list.map(x => x[0])), tried = new Set(LS.get('introTried', []));
       const pool = S.shows.filter(s => !ids.has(s.id) && !tried.has(s.id) && s._score >= 8).sort((a, b) => b._score - a._score).slice(0, 40);

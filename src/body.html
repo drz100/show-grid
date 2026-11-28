@@ -23,7 +23,20 @@
     <section class="view" id="v-browse">
       <div class="split" id="split">
         <div class="listcol">
-          <p class="start"><button type="button" class="start-btn" id="start-here" aria-label="Start here: show all shows">Start here</button><span class="start-hint">Search for a show below, filter by genre, or tap a show to see its season grid.</span></p>
+          <p class="start"><button type="button" class="start-btn" id="start-here" aria-label="Start here: show all shows">Start here</button><span class="start-hint">Find a show and see how every episode rated, season by season. Pick a way to begin:</span></p>
+          <div class="start-ways">
+            <button type="button" class="sw-btn" id="sw-search"><span aria-hidden="true">🔍</span><b>Search for a show</b><small>Type a name you know</small></button>
+            <button type="button" class="sw-btn" id="sw-scroll"><span aria-hidden="true">⬇️</span><b>Scroll and browse</b><small>Best rated shows first</small></button>
+            <button type="button" class="sw-btn" id="sw-more" aria-expanded="false" aria-controls="sw-ways"><span aria-hidden="true">✨</span><b>Other ways to start</b><small>Top 25, binge picks and more</small></button>
+          </div>
+          <div class="sw-ways" id="sw-ways" hidden>
+            <button type="button" data-go="top">🏆 Top 25 in any genre</button>
+            <button type="button" data-go="binge">🍿 Binge-worthy</button>
+            <button type="button" data-go="like">💡 Shows like one you love</button>
+            <button type="button" data-go="critics">🎬 Critics who match your taste</button>
+            <button type="button" data-go="emmys">🏅 Emmy winners</button>
+            <button type="button" data-go="tag">🏷️ Search by tag, like "twist ending"</button>
+          </div>
           <div id="home-m" class="home-m"></div>
           <div class="filters">
             <label class="full">Search by name<span class="qwrap"><input type="search" id="f-q" placeholder="Breaking Bad, Severance…" autocomplete="off"><button type="button" class="qclear" id="f-clear" aria-label="Clear search" hidden>✕</button></span></label>
