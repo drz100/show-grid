@@ -45,7 +45,7 @@
             <button type="button" data-go="top">🏆 Top 25 in Any Genre</button>
             <button type="button" data-go="binge">🍿 Binge-Worthy</button>
             <button type="button" data-go="like">💡 Shows Like One You Love</button>
-            <button type="button" data-go="critics">🎬 Critics Who Match Your Taste</button>
+            <button type="button" data-go="critics">🎬 Critics Who Agree With You</button>
             <button type="button" data-go="emmys">🏅 Emmy Winners</button>
             <button type="button" data-go="tag">🏷️ Search by Tag, Like "twist ending"</button>
           </div>
@@ -111,15 +111,24 @@
     </section>
 
     <section class="view" id="v-critics" hidden>
+      <div class="panel cr-explain">
+        <h3>🎬 Critics Who Agree With You</h3>
+        <p>A score like 7 out of 10 means something different to everyone, so the number on its own doesn't tell you much. What does: a critic who <b>liked the shows you liked and didn't like the ones you didn't</b>. When a critic agrees with you that often, the shows they love that you haven't seen are good bets for you.</p>
+        <ol class="cr-steps">
+          <li><b>Tell us what you've seen.</b> ❤️ 👍 👎 is enough, or rate 1 to 10.</li>
+          <li><b>We find the critics who agree with you most</b>, on the same shows.</li>
+          <li><b>Their favorites you haven't seen</b> become your picks.</li>
+        </ol>
+        <p class="note" id="critic-note"></p>
+      </div>
       <div class="cols">
         <div class="panel">
-          <h3>Critics Who Match Your Taste</h3>
-          <p class="note" id="critic-note"></p>
+          <h3>Your Best Matches</h3>
           <div id="critic-list"></div>
         </div>
         <div class="panel">
-          <h3>What They Recommend</h3>
-          <p class="note">Shows you haven't rated, ranked by how the critics you picked scored them compared with their usual scores.</p>
+          <h3>What Your Critics Love</h3>
+          <p class="note">Shows you haven't rated, ranked by how much the critics you use liked them compared with their usual scores.</p>
           <div id="rec-list"></div>
         </div>
       </div>
@@ -128,7 +137,7 @@
     <section class="view" id="v-wl" hidden>
       <div class="panel">
         <div class="sectionh" style="margin-top:0"><h3 id="wl-title">🔖 Your Watchlist</h3><button class="btn small" id="wl-share">Share My Watchlist</button></div>
-        <p class="note" id="wl-intro">Tap <b>＋ Watchlist</b> on any show to save it. Move it to Watching when you start and Watched when you finish, then give it a quick rating.</p>
+        <p class="note" id="wl-intro">Tap <b>＋ Watchlist</b> on any show to save it. Tap <b>✓ Watched</b> once you have seen it and say how you liked it.</p>
         <label class="full wl-find"><span id="wl-find-l">Add a show</span><input type="search" id="wl-q" placeholder="Search for a show to add…" autocomplete="off"></label>
         <div id="wl-sres"></div>
         <div id="wl-lists"></div>

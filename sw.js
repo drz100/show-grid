@@ -1,5 +1,5 @@
 // Season Grid offline cache. Bump VERSION when files change.
-const VERSION = 'sg-v46';
+const VERSION = 'sg-v47';
 const IMG = 'sg-img'; // episode pictures; kept across app updates
 const FILES = ['./', 'index.html', 'data.json', 'cast.json', 'emmy.json', 'tags.json', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 // Hand-picked intro pictures (no text), saved at install so the intro has them offline. Keep in step with INTRO_PICS in app.js.
