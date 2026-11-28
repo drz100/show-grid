@@ -1008,6 +1008,13 @@ details.cr-more > summary{cursor:pointer;font-size:13px;font-weight:650;color:va
 .ls-url{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);margin:4px 0 12px}
 .ls-row{display:flex;gap:8px}.ls-row .wl-opt{flex:1;text-decoration:none}
 .ls-st{margin:2px 0;min-height:1.2em;font-size:14px;color:var(--muted);text-align:center}
+
+/* 3.16: Tune My Picks */
+.fav-tab{border:0;padding:0;margin:0;background:transparent}
+.fav-chip small{opacity:.7;font-weight:500}
+.fav-nudge{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid var(--accent);border-radius:12px;padding:10px 12px;margin:0 0 14px;background:var(--panel);font-size:15px;font-weight:600}
+.fav-nudge span{flex:1;min-width:160px}
+.fav-x{border:0;background:transparent;color:var(--muted);font-size:16px;width:32px;height:32px;border-radius:50%;cursor:pointer}
 </style>
 </head><body>
 <div id="splash" role="dialog" aria-label="Season Grid intro"><div class="sp-bg"></div><div class="sp-c"><div class="sp-grid"><b style="--d:0"></b><b style="--d:7"></b><b style="--d:14"></b><b style="--d:1"></b><b style="--d:8"></b><b style="--d:15"></b><b style="--d:2"></b><b style="--d:9"></b><b style="--d:16"></b><b style="--d:3"></b><b style="--d:10"></b><b style="--d:17"></b><b style="--d:4"></b><b style="--d:11"></b><b style="--d:18"></b><b style="--d:5"></b><b style="--d:12"></b><b style="--d:19"></b><b style="--d:6"></b><b style="--d:13"></b></div><h1>Season Grid</h1><p class="sp-tag">TV Show Ratings &amp; Discovery</p><p>Every Season, Every Episode, at a Glance</p><button type="button" class="sp-start" id="sp-start">Start</button></div></div>
@@ -1024,6 +1031,7 @@ details.cr-more > summary{cursor:pointer;font-size:13px;font-weight:650;color:va
           <button data-tab="binge">🍿 Binge-Worthy</button>
           <button data-tab="look">🧭 I'm Looking For…</button>
           <button data-tab="like">💡 Like This</button>
+          <button data-tab="tune">🎯 Tune My Picks</button>
           <button data-tab="find">🔎 Find an Episode</button>
           <button data-tab="emmys">🏅 Emmys</button>
           <button data-qk="gems">💎 Hidden Gems</button>
@@ -1128,6 +1136,10 @@ details.cr-more > summary{cursor:pointer;font-size:13px;font-weight:650;color:va
         <div class="chips fe-ex"><span class="muted">Try:</span><button class="chip" data-fex="Picard playing a flute">Picard playing a flute</button><button class="chip" data-fex="The Simpsons|Homer, space, astronaut">The Simpsons + Homer, space</button><button class="chip" data-fex="Walter White, fly, lab">Walter White, fly, lab</button></div>
         <div id="fe-out"></div>
       </div>
+    </section>
+
+    <section class="view" id="v-tune" hidden>
+      <div class="panel"><div id="tune"></div></div>
     </section>
 
     <section class="view" id="v-look" hidden>
@@ -1370,8 +1382,8 @@ details.cr-more > summary{cursor:pointer;font-size:13px;font-weight:650;color:va
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '65', APP_NOTE = 'Fixed the Next button on the welcome cards';
-const APP_LABEL = '3.15.3';
+const APP_VERSION = '66', APP_NOTE = 'Pick your favorite shows any time in Discover › Tune My Picks';
+const APP_LABEL = '3.16';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -3408,6 +3420,8 @@ function wire(){
     const fv = e.target.closest('[data-fav]'); if (fv){ FAV.toggle(+fv.dataset.fav); return; }
     if (e.target.closest('[data-fav-go]')){ FAV.finish(); return; }
     if (e.target.closest('[data-fav-skip]')){ FAV.skip(); return; }
+    if (e.target.closest('[data-fav-open]')){ setTab('tune'); return; }
+    if (e.target.closest('[data-fav-clear]')){ FAV.clear(); return; }
   });
   document.addEventListener('input', e => { if (e.target.id === 'fav-q') FAV.update(); });
   TIPS.fill(); CLAMP.start(); POP.check();
@@ -3461,8 +3475,9 @@ function wire(){
 function setTab(t){
   if (t === 'shows') t = 'browse';
   S.tab = t; window.scrollTo(0, 0); MENU.mark(t);
-  ['browse','wl','top','look','like','find','binge','critics','mine','emmys','data'].forEach(v => { $('#v-'+v).hidden = v !== t; });
+  ['browse','wl','top','look','tune','like','find','binge','critics','mine','emmys','data'].forEach(v => { $('#v-'+v).hidden = v !== t; });
   if (t==='look') LOOK.renderTab();
+  if (t==='tune') FAV.renderTab();
   if (t==='find'){ const q = $('#fe-q'); if (q && !q.value && window.innerWidth >= 740) q.focus(); }
   if (t==='wl') WL.render();
   if (t==='browse' && S.current && S.byId[S.current]) WATCH.fill(S.byId[S.current]);
@@ -4011,35 +4026,43 @@ const QUICK = (function(){
   function reset(){ open = null; sortBy = ''; const el = $('#quick-out'); if (el) el.innerHTML = ''; $$('[data-quick]').forEach(b => b.setAttribute('aria-pressed', 'false')); }
   return {show, reset};
 })();
+/* Favorites: Discover › Tune My Picks lets anyone pick 3 or more shows they love, any time.
+   Home just shows a small, dismissible nudge until there are 3 ratings. */
 const FAV = (function(){
   const picks = () => LS.get('favPicks', []).filter(id => S.byId[id]);
-  const active = () => !LS.get('favDone', false) && Object.keys(S.my).length < 3;
+  const nudge = () => !LS.get('favDone', false) && Object.keys(S.my).length < 3;
   function pool(){ return S.shows.filter(s => s._nr >= 8 && (s.w || 0) >= 96 && s._score >= 8).sort((a, b) => b._score - a._score).slice(0, 12); }
   function render(){
     const el = $('#fav'); if (!el) return;
-    if (!active()){ el.innerHTML = ''; return; }
+    el.innerHTML = nudge() ? '<div class="fav-nudge"><span>⭐ Pick 3 favorites for better suggestions</span><button type="button" class="btn small primary" data-fav-open="1">Pick Favorites</button><button type="button" class="fav-x" data-fav-skip="1" aria-label="Dismiss">✕</button></div>' : '';
+  }
+  function renderTab(){
+    const el = $('#tune'); if (!el) return;
     if (!$('#fav-q')){
-      el.innerHTML = '<div class="fav"><h3>New here? Pick 3 shows you love</h3><p class="fav-p">We\'ll use them to find shows like them and critics who share your taste.</p>' +
+      el.innerHTML = '<div class="fav fav-tab"><h3>🎯 Tune My Picks</h3><p class="fav-p">Pick 3 or more shows you love. We\'ll rate them 9 out of 10 for you, find shows like them and match you with critics who share your taste. Come back any time to add more.</p>' +
         '<input type="search" id="fav-q" placeholder="Search TV shows you love" autocomplete="off" aria-label="Search for a show you love"><div class="fav-list" id="fav-list"></div><div class="fav-bar" id="fav-bar"></div></div>';
     }
     update();
   }
   function update(){
+    if (!$('#fav-q')) return;
     const q = norm($('#fav-q').value), p = picks();
     const list = q ? S.shows.filter(s => norm(s.n).includes(q)).sort((a, b) => (b._score || 0) - (a._score || 0)).slice(0, 12) : pool();
     const shown = p.map(id => S.byId[id]).concat(list.filter(s => !p.includes(s.id)));
-    $('#fav-list').innerHTML = shown.map(s => '<button class="fav-chip" data-fav="' + s.id + '" aria-pressed="' + p.includes(s.id) + '">' + (p.includes(s.id) ? '✓ ' : '') + esc(s.n) + '</button>').join('') || '<p class="note">No show by that name.</p>';
-    $('#fav-bar').innerHTML = '<span>' + Math.min(p.length, 3) + ' of 3 picked</span><button class="btn small" data-fav-skip="1">Not now</button><button class="btn primary" data-fav-go="1"' + (p.length >= 3 ? '' : ' disabled') + '>Show my recommendations</button>';
+    const dup = new Set(shown.map(s => s.n).filter((x, i, a) => a.indexOf(x) !== i));
+    $('#fav-list').innerHTML = shown.map(s => '<button class="fav-chip" data-fav="' + s.id + '" aria-pressed="' + p.includes(s.id) + '">' + (p.includes(s.id) ? '✓ ' : '') + esc(s.n) + (dup.has(s.n) ? ' <small>(' + esc(s.y || s.c || '') + ')</small>' : '') + (S.my[s.id] ? ' <small>(' + S.my[s.id] + ')</small>' : '') + '</button>').join('') || '<p class="note">No show by that name.</p>';
+    $('#fav-bar').innerHTML = '<span>' + p.length + ' picked' + (p.length < 3 ? ' (pick ' + (3 - p.length) + ' more)' : '') + '</span>' + (p.length ? '<button class="btn small" data-fav-clear="1">Clear</button>' : '') + '<button class="btn primary" data-fav-go="1"' + (p.length >= 3 ? '' : ' disabled') + '>Show My Recommendations</button>';
   }
-  function toggle(id){ let p = picks(); p = p.includes(id) ? p.filter(x => x !== id) : p.concat(id).slice(-5); LS.set('favPicks', p); update(); }
+  function toggle(id){ let p = picks(); p = p.includes(id) ? p.filter(x => x !== id) : p.concat(id).slice(-12); LS.set('favPicks', p); update(); }
+  function clear(){ LS.set('favPicks', []); update(); }
   function finish(){
     const p = picks(); if (p.length < 3) return;
     p.forEach(id => { if (!S.my[id]) setRating(id, 9, true); }); LS.set('my', S.my); LS.set('myT', S.myT); Sync.soon();
     S.likeSeeds = p.slice(); LS.set('likeSeeds', S.likeSeeds); LS.set('favDone', true); render(); renderList(); setTab('like');
-    toast('Rated your favorites 9 out of 10. Here are shows like them.');
+    toast('Your favorites are rated. Here are shows like them.');
   }
   function skip(){ LS.set('favDone', true); render(); }
-  return {render, update, toggle, finish, skip};
+  return {render, renderTab, update, toggle, finish, skip, clear};
 })();
 
 /* ---------- Easier reading: long text shows a short snippet with "More" ---------- */
