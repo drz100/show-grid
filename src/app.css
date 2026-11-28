@@ -604,3 +604,10 @@ body.ov-on{overflow:hidden}
 .taste-n{display:flex;gap:14px;flex-wrap:wrap;font-weight:700;font-size:14px}
 .taste p{margin:8px 0 0;font-size:14px;color:var(--muted)}
 .taste b{color:var(--fg)}
+
+/* 3.2: show name on each intro picture */
+.sp-cap{position:absolute;z-index:1;top:calc(18px + env(safe-area-inset-top,0px));left:calc(18px + env(safe-area-inset-left,0px));max-width:calc(100% - 36px);
+  font-size:13px;font-weight:700;letter-spacing:.04em;color:#fff;padding:6px 12px;border-radius:999px;background:rgba(10,14,22,.5);
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);text-shadow:0 1px 4px rgba(0,0,0,.6);opacity:0;transition:opacity 1.2s ease-in-out;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.sp-cap.on{opacity:1}
+@media (min-width:740px){ .sp-cap{font-size:15px;top:calc(24px + env(safe-area-inset-top,0px));left:calc(24px + env(safe-area-inset-left,0px))} }

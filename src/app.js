@@ -2,8 +2,8 @@
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '43', APP_NOTE = 'built-in keys: Where to Watch and critic scores work for everyone with no setup, Nov 28';
-const APP_LABEL = '3.1';
+const APP_VERSION = '44', APP_NOTE = 'each intro picture is captioned with the name of its show, Nov 28';
+const APP_LABEL = '3.2';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1896,22 +1896,22 @@ document.addEventListener('click', e => { if (e.target.closest('[data-share]')){
 // The service worker saves them when the app installs, so the intro has them offline and with no key.
 // Each: [full-resolution picture, where its subject sits across the width in %]. Fills the screen; the
 // subject point was checked by eye on iPhone and iPad (upright and sideways) so faces stay in frame.
-const INTRO_PICS = [["https://static.tvmaze.com/uploads/images/original_untouched/222/556458.jpg", 55], ["https://static.tvmaze.com/uploads/images/original_untouched/254/635447.jpg", 62], ["https://static.tvmaze.com/uploads/images/original_untouched/404/1011869.jpg", 42], ["https://static.tvmaze.com/uploads/images/original_untouched/213/533549.jpg", 30], ["https://static.tvmaze.com/uploads/images/original_untouched/223/558110.jpg", 50], ["https://static.tvmaze.com/uploads/images/original_untouched/223/558001.jpg", 62], ["https://static.tvmaze.com/uploads/images/original_untouched/223/558634.jpg", 70], ["https://static.tvmaze.com/uploads/images/original_untouched/219/549382.jpg", 58], ["https://static.tvmaze.com/uploads/images/original_untouched/405/1013249.jpg", 68], ["https://static.tvmaze.com/uploads/images/original_untouched/280/701367.jpg", 50], ["https://static.tvmaze.com/uploads/images/original_untouched/442/1107101.jpg", 45], ["https://static.tvmaze.com/uploads/images/original_untouched/219/547904.jpg", 42], ["https://static.tvmaze.com/uploads/images/original_untouched/410/1025702.jpg", 55], ["https://static.tvmaze.com/uploads/images/original_untouched/271/678653.jpg", 48], ["https://static.tvmaze.com/uploads/images/original_untouched/443/1108600.jpg", 62], ["https://static.tvmaze.com/uploads/images/original_untouched/397/992687.jpg", 47], ["https://static.tvmaze.com/uploads/images/original_untouched/265/663172.jpg", 72], ["https://static.tvmaze.com/uploads/images/original_untouched/570/1425945.jpg", 74], ["https://static.tvmaze.com/uploads/images/original_untouched/522/1306902.jpg", 56], ["https://static.tvmaze.com/uploads/images/original_untouched/241/603287.jpg", 38], ["https://static.tvmaze.com/uploads/images/original_untouched/219/547866.jpg", 50], ["https://static.tvmaze.com/uploads/images/original_untouched/72/180303.jpg", 55], ["https://static.tvmaze.com/uploads/images/original_untouched/414/1037105.jpg", 48]];
+const INTRO_PICS = [["https://static.tvmaze.com/uploads/images/original_untouched/222/556458.jpg", 55, "Firefly"], ["https://static.tvmaze.com/uploads/images/original_untouched/254/635447.jpg", 62, "Band of Brothers"], ["https://static.tvmaze.com/uploads/images/original_untouched/404/1011869.jpg", 42, "Blue Planet II"], ["https://static.tvmaze.com/uploads/images/original_untouched/213/533549.jpg", 30, "Game of Thrones"], ["https://static.tvmaze.com/uploads/images/original_untouched/223/558110.jpg", 50, "Stargate SG-1"], ["https://static.tvmaze.com/uploads/images/original_untouched/223/558001.jpg", 62, "Gravity Falls"], ["https://static.tvmaze.com/uploads/images/original_untouched/223/558634.jpg", 70, "Planet Earth"], ["https://static.tvmaze.com/uploads/images/original_untouched/219/549382.jpg", 58, "Avatar: The Last Airbender"], ["https://static.tvmaze.com/uploads/images/original_untouched/405/1013249.jpg", 68, "Better Call Saul"], ["https://static.tvmaze.com/uploads/images/original_untouched/280/701367.jpg", 50, "The Mandalorian"], ["https://static.tvmaze.com/uploads/images/original_untouched/442/1107101.jpg", 45, "Arcane"], ["https://static.tvmaze.com/uploads/images/original_untouched/219/547904.jpg", 42, "Breaking Bad"], ["https://static.tvmaze.com/uploads/images/original_untouched/410/1025702.jpg", 55, "Stranger Things"], ["https://static.tvmaze.com/uploads/images/original_untouched/271/678653.jpg", 48, "The Office"], ["https://static.tvmaze.com/uploads/images/original_untouched/443/1108600.jpg", 62, "The Last of Us"], ["https://static.tvmaze.com/uploads/images/original_untouched/397/992687.jpg", 47, "Severance"], ["https://static.tvmaze.com/uploads/images/original_untouched/265/663172.jpg", 72, "Ted Lasso"], ["https://static.tvmaze.com/uploads/images/original_untouched/570/1425945.jpg", 74, "Twin Peaks"], ["https://static.tvmaze.com/uploads/images/original_untouched/522/1306902.jpg", 56, "Nathan for You"], ["https://static.tvmaze.com/uploads/images/original_untouched/241/603287.jpg", 38, "Detectorists"], ["https://static.tvmaze.com/uploads/images/original_untouched/219/547866.jpg", 50, "Dark"], ["https://static.tvmaze.com/uploads/images/original_untouched/72/180303.jpg", 55, "Halt and Catch Fire"], ["https://static.tvmaze.com/uploads/images/original_untouched/414/1037105.jpg", 48, "What We Do in the Shadows"]];
 const SPLASH = (function(){
   const el = () => $('#splash');
   let gone = false, timer = null;
   async function pictures(){
     // Only pictures already saved on this device are used, so the intro never shows a blank or half-loaded picture.
-    const all = INTRO_PICS.map(([u, x]) => [x, u]);
+    const all = INTRO_PICS.map(([u, x, n]) => [x, u, n]);
     let cached = new Set();
     try{ if (window.caches){ const c = await caches.open('sg-img'); cached = new Set((await c.keys()).map(r => r.url)); } }catch(e){}
     let ok = all.filter(([, u]) => cached.has(u));
     // Very first launch, before anything is saved: load the hand-picked ones straight from the internet.
     if (!ok.length && navigator.onLine) ok = all;
     for (let i = ok.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [ok[i], ok[j]] = [ok[j], ok[i]]; }
-    return ok.map(([x, u]) => ({u, x}));
+    return ok.map(([x, u, n]) => ({u, x, n}));
   }
-  const load = ({u, x}) => new Promise(res => { const im = new Image(); im.alt = ''; im.style.objectPosition = x + '% 40%';
+  const load = ({u, x, n}) => new Promise(res => { const im = new Image(); im.alt = ''; im.dataset.n = n || ''; im.style.objectPosition = x + '% 40%';
     // Quality floor: a picture smaller than 1920 x 1080 is never shown.
     im.onload = () => (im.naturalWidth < 1920 || im.naturalHeight < 1080) ? res(null) : (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(() => res(im)); im.onerror = () => res(null); im.src = u; setTimeout(() => res(null), 15000); });
   async function start(){
@@ -1923,7 +1923,10 @@ const SPLASH = (function(){
     const pics = await pictures(); if (!pics.length || gone) return;
     const bg = s.querySelector('.sp-bg'), shown = [];
     // Show each picture only once it has fully loaded, so nothing ever appears half drawn.
-    const add = im => { if (!im || gone) return; bg.appendChild(im); shown.push(im); if (shown.length === 1){ s.classList.add('has-pics'); requestAnimationFrame(() => requestAnimationFrame(() => im.classList.add('top'))); } };
+    // The show's name sits in the top corner, clear of faces and the title, and crossfades with its picture.
+    const caps = [0, 1].map(() => { const c = document.createElement('div'); c.className = 'sp-cap'; c.setAttribute('aria-hidden', 'true'); s.appendChild(c); return c; }); let ci = 0;
+    const caption = n => { const a = caps[ci], b2 = caps[1 - ci]; b2.textContent = n || ''; a.classList.remove('on'); if (n) b2.classList.add('on'); ci = 1 - ci; };
+    const add = im => { if (!im || gone) return; bg.appendChild(im); shown.push(im); if (shown.length === 1){ s.classList.add('has-pics'); requestAnimationFrame(() => requestAnimationFrame(() => { im.classList.add('top'); caption(im.dataset.n); })); } };
     add(await load(pics[0]));
     (async () => { for (const p of pics.slice(1)){ if (gone) return; add(await load(p)); } })();
     let at = 0;
@@ -1938,7 +1941,7 @@ const SPLASH = (function(){
       if (gone) return;
       im.className = ''; void im.offsetWidth;
       prev.classList.replace('top', 'under');
-      im.classList.add('top'); at = nx;
+      im.classList.add('top'); caption(im.dataset.n); at = nx;
       timer = setTimeout(() => { prev.classList.remove('under'); timer = setTimeout(step, HOLD); }, FADE + 100);
     };
     timer = setTimeout(step, HOLD);
