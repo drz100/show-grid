@@ -2,8 +2,8 @@
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '42', APP_NOTE = 'Watchlist: Up Next, Watching and Watched, Watch This Next picks, sync and sharing, Nov 28';
-const APP_LABEL = '3.0';
+const APP_VERSION = '43', APP_NOTE = 'built-in keys: Where to Watch and critic scores work for everyone with no setup, Nov 28';
+const APP_LABEL = '3.1';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -13,7 +13,7 @@ const TVMAZE = 'https://api.tvmaze.com';
 /* ---------- storage ---------- */
 // Keys built into the app for everyone (empty = each person adds their own in Data & Keys (⚙ menu)).
 // Anything put here is visible to anyone who looks at the app's code.
-const SHARED_KEYS = {tmdb: '', omdb: ''};
+const SHARED_KEYS = {tmdb: 'f2efff4b4d971aea2a251a60242ed383', omdb: 'ebb6eb50'};
 const LS = {
   get(k, d){ try{ const v = localStorage.getItem('sg.'+k); return v==null?d:JSON.parse(v); }catch(e){ return d; } },
   set(k, v){ try{ localStorage.setItem('sg.'+k, JSON.stringify(v)); }catch(e){} }
@@ -714,9 +714,9 @@ function renderDetail(){
     '<div class="scores">'+
       '<div class="score"><small>TVmaze</small><b>'+fmt(s.r)+'</b></div>'+
       '<div class="score"><small>Episode avg</small><b>'+fmt(s._epavg)+'</b></div>'+
-      (ex.imdb!=null?'<div class="score"><small>IMDb</small><b>'+fmt(ex.imdb)+'</b></div>':'')+
-      (ex.rt!=null?'<div class="score"><small>Rotten Tomatoes</small><b>'+ex.rt+'%</b></div>':'')+
-      (ex.mc!=null?'<div class="score"><small>Metacritic</small><b>'+ex.mc+'</b></div>':'')+
+      (ex.imdb!=null?'<div class="score sc-imdb"><small>IMDb</small><b>'+fmt(ex.imdb)+'</b></div>':'')+
+      (ex.rt!=null?'<div class="score sc-rt"><small>Rotten Tomatoes</small><b>'+ex.rt+'%</b></div>':'')+
+      (ex.mc!=null?'<div class="score sc-mc"><small>Metacritic</small><b>'+ex.mc+'</b></div>':'')+
       (BINGE.score(s) >= 70 ? '<div class="score"><small>Binge score</small><b>🍿 '+BINGE.score(s)+'</b></div>' : '')+
       (EMMY.sum(s.id).n?'<button class="score emscore" id="go-emmys"><small>Emmys</small><b>'+EMMY.sum(s.id).w+' won</b><small>'+EMMY.sum(s.id).n+' nominations</small></button>':'')+
       (p && !mine?'<div class="score"><small>Critics predict</small><b>'+fmt(p.v)+'</b></div>':'')+
@@ -739,6 +739,7 @@ function renderDetail(){
   '</div>';
   EP.prefetchText(s.id);
   FILL.auto(s);
+  SCORES.auto(s);
   TITLE.fill(s);
   WATCH.fill(s);
   TAGS.forShow(s);
@@ -1471,7 +1472,7 @@ function wire(){
   });
   $('#btn-fill').addEventListener('click', () => { FILL.reset(); FILL.all($('#fill-all-prog'), $('#btn-fill')); });
   $('#btn-omdb').addEventListener('click', async () => {
-    const el = $('#omdb-prog'), key = $('#omdb-key').value.trim(); LS.set('omdbKey', key);
+    const el = $('#omdb-prog'), own = $('#omdb-key').value.trim(), key = own || SHARED_KEYS.omdb; LS.set('omdbKey', own);
     if (!key){ el.textContent = 'Paste your OMDb key first.'; return; }
     if (!navigator.onLine) return offlineMsg(el);
     const todo = S.shows.filter(s => s.imdb); let ok = 0;
@@ -1562,7 +1563,7 @@ function wire(){
   $('#tmdb-save').addEventListener('click', async () => {
     const k = $('#tmdb-key').value.trim(), c = $('#tmdb-country').value.trim().toUpperCase() || 'US', el = $('#tmdb-prog');
     LS.set('tmdbKey', k); LS.set('tmdbCountry', c);
-    if (!k){ el.textContent = 'Key removed from this device.'; return; }
+    if (!k){ el.textContent = SHARED_KEYS.tmdb ? 'Using the built-in key. Shows will list where to watch in ' + c + '.' : 'Key removed from this device.'; return; }
     if (!navigator.onLine) return offlineMsg(el);
     try{ const d = await getJSON('https://api.themoviedb.org/3/configuration?api_key=' + encodeURIComponent(k)); el.textContent = d && d.images ? 'Saved. Shows will list where to watch in ' + c + '.' : 'TMDB didn\'t accept that key.'; }
     catch(e){ el.textContent = 'TMDB didn\'t accept that key. Use the "API Key" (v3), not the long read access token.'; }
@@ -2131,6 +2132,31 @@ const CLAMP = (function(){
 })();
 
 /* ---------- Light and dark mode: Auto follows the device; tap the header button to switch ---------- */
+/* ---------- Critic scores for one show, fetched when it opens (IMDb, plus Rotten Tomatoes and Metacritic when OMDb has them) ---------- */
+const SCORES = (function(){
+  const busy = new Set();
+  const key = () => LS.get('omdbKey', '') || SHARED_KEYS.omdb;
+  async function auto(s){
+    const x = S.extra[s.id];
+    if (!s.imdb || !key() || !navigator.onLine || busy.has(s.id) || (x && x.at && Date.now() - x.at < 30 * 864e5)) return;
+    busy.add(s.id);
+    try{
+      const d = await getJSON('https://www.omdbapi.com/?i=' + s.imdb + '&apikey=' + encodeURIComponent(key()));
+      if (!d || d.Response === 'False') return;
+      const n = Object.assign({}, x || {}, {at: Date.now()});
+      (d.Ratings || []).forEach(r => { if (r.Source === 'Rotten Tomatoes') n.rt = parseInt(r.Value, 10); if (r.Source === 'Metacritic') n.mc = parseInt(r.Value, 10); });
+      if (d.imdbRating && d.imdbRating !== 'N/A') n.imdb = parseFloat(d.imdbRating);
+      if (d.Metascore && d.Metascore !== 'N/A') n.mc = parseInt(d.Metascore, 10);
+      S.extra[s.id] = n; await IDB.set('extra', S.extra);
+      // Add the new scores to the open page without redrawing it.
+      const box = S.current === s.id && $('.detail .scores'); if (!box) return;
+      const add = (cls, label, val) => { if (val == null || box.querySelector('.' + cls)) return; const d2 = document.createElement('div'); d2.className = 'score ' + cls; d2.innerHTML = '<small>' + label + '</small><b>' + val + '</b>'; box.insertBefore(d2, box.children[2] || null); };
+      add('sc-mc', 'Metacritic', n.mc); add('sc-rt', 'Rotten Tomatoes', n.rt != null ? n.rt + '%' : null); add('sc-imdb', 'IMDb', n.imdb != null ? fmt(n.imdb) : null);
+    }catch(e){} finally{ busy.delete(s.id); }
+  }
+  return {auto};
+})();
+
 /* ---------- Watchlist: Up Next, Watching and Watched ----------
    Stored per show as {st, t, p}: st is next / watching / watched ('' once removed, kept so removals sync),
    t is when it last changed (newest wins when syncing), p orders Up Next. Rides along in the ratings gist. */
