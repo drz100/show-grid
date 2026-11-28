@@ -115,6 +115,12 @@
           <div class="progress" id="csv-prog"></div>
         </div>
         <div class="panel">
+          <h3>Episode pictures</h3>
+          <p class="note">Pictures you've viewed are kept for offline use. To save a whole show ahead of a flight, open it and tap <b>Save pictures for offline</b>. Each show takes roughly 5 to 30 MB.</p>
+          <div class="row"><button class="btn" id="btn-clear-pics">Remove saved pictures</button></div>
+          <div class="progress" id="pics-prog"></div>
+        </div>
+        <div class="panel">
           <h3>Back up your ratings</h3>
           <p class="note">Copy this text somewhere safe, or paste a backup here and restore it.</p>
           <textarea id="backup"></textarea>
@@ -124,5 +130,6 @@
       </div>
     </section>
   </main>
+  <div id="ep-sheet" hidden></div>
   <footer class="src">Show and episode ratings from <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVmaze</a> (CC BY-SA). Rotten Tomatoes and Metacritic scores via <a href="https://www.omdbapi.com" target="_blank" rel="noopener">OMDb</a> when a key is added. Simulated critics are generated examples, not real people.</footer>
 </div>
