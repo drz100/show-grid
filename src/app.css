@@ -925,3 +925,32 @@ nav.menu > button,.dd-b,.net{color:var(--fg)}
 .fe-none{margin:12px 0 6px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
 details.fe-weak{margin-top:12px}
 details.fe-weak > summary{cursor:pointer;font-size:14px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding:6px 0}
+
+/* 3.11: real critics */
+.tag.tr{background:#ed1c24;color:#fff;border-color:transparent}
+.critic2 .nm a{color:inherit}
+.cr-ag b{font-weight:800}
+.cr-because{margin:10px 0 6px;font-size:14.5px}
+.cr-tiles{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+.cr-list{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+.cr-sbs{display:grid;grid-template-columns:1fr 54px 54px;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel2);color:var(--fg);font:inherit;font-size:13.5px;text-align:left;padding:6px 10px;border-radius:10px;cursor:pointer}
+.cr-sbs.no{border-style:dashed;opacity:.92}
+.cr-n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.cr-v{display:flex;flex-direction:column;align-items:center;font-weight:750;line-height:1.1}
+.cr-v small{font-size:10px;font-weight:600;color:var(--muted)}
+details.cr-more{margin-top:6px}
+details.cr-more > summary{cursor:pointer;font-size:13px;font-weight:650;color:var(--accent);padding:4px 0}
+.tr-find{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
+#trakt-prog{font-size:13px;color:var(--muted)}
+.rv-h{margin:12px 0 6px;font-size:14px;letter-spacing:.03em;text-transform:uppercase;color:var(--muted)}
+.rv{border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:10px 12px;margin-bottom:8px}
+.rv-t{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.rv-sc{font-weight:800}
+.rv-t small{color:var(--muted)}
+.rv p{margin:6px 0;font-size:14px}
+.cl-real{flex-direction:column;align-items:stretch!important}
+.cl-top{display:flex;align-items:center;gap:8px}
+.cl-top a{color:inherit}
+.cl-rv{margin:6px 0 0;font-size:13.5px;font-style:italic}
+.cr-tiles{display:flex;overflow-x:auto;gap:8px;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+.cr-tiles .tile{flex:0 0 150px}
