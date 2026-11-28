@@ -2,8 +2,8 @@
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '52', APP_NOTE = 'A Cast section on the show card with links to each actor, Nov 28';
-const APP_LABEL = '3.9.1';
+const APP_VERSION = '53', APP_NOTE = 'The show name on the intro sits in a snug label, Nov 28';
+const APP_LABEL = '3.9.2';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

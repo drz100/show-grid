@@ -908,6 +908,11 @@ details.acc[open] > summary::after{content:"－"}
 .cl-sc{margin-left:auto;font-weight:800}
 .cl-note{font-size:13px}
 .sp-cap span{display:none}
+/* 3.9.2: intro label hugs the show name */
+button.sp-cap{display:inline-flex;align-items:center;gap:8px;width:max-content;max-width:calc(100% - 36px);min-height:44px;padding:6px 12px 6px 14px;line-height:1.15}
+.sp-cap b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.sp-cap i{grid-row:auto;font-size:1.05em;margin:0}
+@media (min-width:740px){ button.sp-cap{padding:8px 14px 8px 18px} }
 </style>
 </head><body>
 <div id="splash" role="dialog" aria-label="Season Grid intro"><div class="sp-bg"></div><div class="sp-c"><div class="sp-grid"><b style="--d:0"></b><b style="--d:7"></b><b style="--d:14"></b><b style="--d:1"></b><b style="--d:8"></b><b style="--d:15"></b><b style="--d:2"></b><b style="--d:9"></b><b style="--d:16"></b><b style="--d:3"></b><b style="--d:10"></b><b style="--d:17"></b><b style="--d:4"></b><b style="--d:11"></b><b style="--d:18"></b><b style="--d:5"></b><b style="--d:12"></b><b style="--d:19"></b><b style="--d:6"></b><b style="--d:13"></b></div><h1>Season Grid</h1><p class="sp-tag">TV Show Ratings &amp; Discovery</p><p>Every Season, Every Episode, at a Glance</p><button type="button" class="sp-start" id="sp-start">Start</button></div></div>
@@ -1253,8 +1258,8 @@ details.acc[open] > summary::after{content:"－"}
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '52', APP_NOTE = 'A Cast section on the show card with links to each actor, Nov 28';
-const APP_LABEL = '3.9.1';
+const APP_VERSION = '53', APP_NOTE = 'The show name on the intro sits in a snug label, Nov 28';
+const APP_LABEL = '3.9.2';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
