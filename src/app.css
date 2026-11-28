@@ -29,9 +29,18 @@ header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background
 .brand{font-weight:750;font-size:23px;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
 .brand i{display:inline-grid;grid-template-columns:repeat(3,9px);gap:2px}
 .brand i b{width:9px;height:9px;border-radius:2px}
-nav.tabs{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
-nav.tabs button{border:0;background:transparent;padding:8px 12px;border-radius:8px;color:var(--muted);font-weight:600}
-nav.tabs button[aria-current="true"]{background:var(--chip);color:var(--fg)}
+nav.menu{display:flex;gap:4px;margin-left:auto;flex-wrap:nowrap;align-items:center;position:relative}
+nav.menu > button,.dd-b{border:0;background:transparent;padding:8px 13px;border-radius:9px;color:var(--muted);font:inherit;font-size:15px;font-weight:650;white-space:nowrap;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.dd-b i{font-style:normal;font-size:11px;opacity:.75}
+nav.menu > button[aria-current="true"],.dd-b[aria-current="true"],.dd-b[aria-expanded="true"]{background:var(--chip);color:var(--fg)}
+.dd{position:relative}
+.dd-gear{padding:8px 10px}
+.dd-m{position:absolute;top:calc(100% + 6px);left:0;min-width:220px;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.35);padding:6px;z-index:30;display:flex;flex-direction:column;gap:2px}
+.dd-m[hidden]{display:none}
+.dd:not(:first-of-type) .dd-m{left:auto;right:0}
+.dd-m button{border:0;background:transparent;color:var(--fg);font:inherit;font-size:16px;font-weight:550;padding:11px 12px;border-radius:9px;display:flex;align-items:center;gap:10px;text-align:left;white-space:nowrap;cursor:pointer}
+.dd-m button span{display:inline-flex}
+.dd-m button:hover,.dd-m button[aria-current="true"]{background:var(--chip)}
 .net{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
 .net::before{content:"";width:8px;height:8px;border-radius:50%;background:#2ea043}
 .net.off::before{background:#d29922}
@@ -278,7 +287,8 @@ table.heat td button.imdb::after{content:"";position:absolute;top:3px;right:3px;
 .ix{border:0;background:transparent;color:var(--fg);font:inherit;font-size:14px;padding:5px 8px;border-radius:7px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;text-align:left}
 .ix:hover{background:var(--chip)}
 .ix i{width:9px;height:9px;border-radius:2px;flex:none}
-@media (max-width:739px){ nav.tabs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none} nav.tabs::-webkit-scrollbar{display:none} nav.tabs button{flex:none} }
+@media (max-width:739px){ nav.menu{order:3;flex:1 0 100%;margin-left:0;gap:2px} nav.menu > button,.dd{flex:1 1 auto} .dd-r{flex:0 0 auto} .dd-b{width:100%} nav.menu > button,.dd-b{padding:8px 6px} .dd-gear{padding:8px 10px} .dd{position:static} nav.menu .dd .dd-m{left:0;right:0;min-width:0} .dd-m button{font-size:17px;padding:13px 12px} }
+@media (max-width:359px){ nav.menu > button,.dd-b{font-size:14px;padding:8px 3px} }
 
 /* Like this + Binge-worthy */
 .likerow{margin-bottom:6px}
