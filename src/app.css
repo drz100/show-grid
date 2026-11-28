@@ -389,3 +389,14 @@ button.brand:active{opacity:.7}
 
 /* Share */
 .sharebtn{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:999px;padding:5px 11px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+
+/* Deep dive */
+.deep{margin-bottom:10px}
+.dd-g{border-top:1px solid var(--line);padding:8px 0}
+.dd-g summary{cursor:pointer;font-weight:700;font-size:15px;list-style:none;display:flex;align-items:center;gap:8px}
+.dd-g summary::-webkit-details-marker{display:none}
+.dd-g summary::before{content:"▸";color:var(--muted);transition:transform .15s}
+.dd-g[open] summary::before{transform:rotate(90deg)}
+.dd-g summary small{color:var(--muted);font-weight:500;font-size:12px}
+.dd-g p,.dd-lead p{font-size:14px;line-height:1.55;margin:8px 0}
+.dd-src{font-size:12px;color:var(--muted);margin:8px 0}

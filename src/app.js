@@ -2,8 +2,8 @@
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '24', APP_NOTE = 'share the app with a link, Nov 28';
-const APP_LABEL = '2.1';
+const APP_VERSION = '25', APP_NOTE = 'Deep dive with spoilers on every show, Nov 28';
+const APP_LABEL = '2.2';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -723,6 +723,7 @@ function renderDetail(){
     EMMY.showHTML(s)+
     '<div id="more-like">'+LIKE.moreHTML(s)+'</div>'+
     '<div class="sectionh"><h3>Where to watch</h3></div><div id="watch" class="watch"></div>'+
+    '<div class="sectionh"><h3>Deep dive</h3></div><div id="deep" class="deep">'+DEEP.closedHTML()+'</div>'+
     '<div class="row" style="margin-top:10px"><button class="btn small" id="save-show">Save pictures for offline</button><span class="progress" id="save-prog" style="margin:0"></span></div>'+
   '</div>';
   EP.prefetchText(s.id);
@@ -1358,6 +1359,8 @@ function wire(){
     if (e.target.closest('#shuffle')){ pickTry(); renderList(); if (!S.current) renderDetail(); return; }
     if (e.target.closest('#close-show')){ closeShow(); return; }
     const tg = e.target.closest('[data-tag]'); if (tg){ showTag(tg.dataset.tag); return; }
+    if (e.target.id === 'dd-open' && S.current){ DEEP.open(S.byId[S.current]); return; }
+    if (e.target.id === 'dd-close'){ $('#deep').innerHTML = DEEP.closedHTML(); $('#deep').previousElementSibling.scrollIntoView({block: 'nearest'}); return; }
     const op = e.target.closest('[data-open]'); if (op){ setTab('browse'); openShow(+op.dataset.open); return; }
     if (e.target.id === 'more'){ S.limit += 120; renderList(); return; }
     if (e.target.id === 'back'){ closeShow(); return; }
@@ -1494,6 +1497,15 @@ function wire(){
   $('#sync-off').addEventListener('click', () => Sync.disconnect());
   window.addEventListener('online', net); window.addEventListener('offline', net); net();
   $('#tmdb-key').value = LS.get('tmdbKey', ''); $('#tmdb-country').value = LS.get('tmdbCountry', 'US');
+  $('#dd-all').addEventListener('click', async e => {
+    const el = $('#dd-all-prog'), btn = e.target;
+    if (!navigator.onLine) return offlineMsg(el);
+    btn.disabled = true; el.textContent = 'Starting…';
+    try{ const n = await DEEP.saveAll((d, t) => { el.textContent = 'Saved ' + d + ' of ' + t + ' deep dives…'; });
+      el.textContent = n ? 'Done. Every deep dive is saved on this device and works offline.' : 'Every deep dive is already saved.'; }
+    catch(err){ el.textContent = 'Stopped. Tap again to continue where it left off.'; }
+    btn.disabled = false;
+  });
   $('#tmdb-tags').addEventListener('click', async e => {
     const el = $('#tmdb-tags-prog'), btn = e.target;
     if (!WATCH.key()){ el.textContent = 'Save your TMDB key above first.'; return; }
@@ -1572,6 +1584,91 @@ function openShow(id){
 
 /* ---------- boot ---------- */
 let SW_OK = false;
+/* ---------- Deep dive: the whole story, the ending, themes and reception (spoilers) ----------
+   Pulled from the show's English Wikipedia article (found through Wikidata by IMDb id, else by search)
+   the first time it's opened online, then kept in IndexedDB so it works offline. CC BY-SA, credited. */
+const DEEP = (function(){
+  const W = 'https://en.wikipedia.org/w/api.php?format=json&origin=*&', WD = 'https://www.wikidata.org/w/api.php?format=json&origin=*&';
+  const GROUPS = [['story', 'The whole story'], ['ending', 'The ending'], ['about', 'What it\'s really about'], ['reception', 'How people took it']];
+  async function findTitle(s){
+    if (s.imdb){ try{
+      const r = await getJSON(WD + 'action=query&list=search&srsearch=haswbstatement:P345=' + encodeURIComponent(s.imdb));
+      const q = r.query && r.query.search[0] && r.query.search[0].title;
+      if (q){ const e = await getJSON(WD + 'action=wbgetentities&props=sitelinks&sitefilter=enwiki&ids=' + q); const sl = e.entities && e.entities[q] && e.entities[q].sitelinks.enwiki; if (sl) return sl.title; }
+    }catch(e){} }
+    // Try the usual article names first, skipping disambiguation pages, then a search.
+    const names = [s.n + ' (TV series)', s.n + ' (American TV series)', s.n + ' (British TV series)', s.y ? s.n + ' (' + s.y + ' TV series)' : null, s.n].filter(Boolean);
+    try{ const q = await getJSON(W + 'action=query&prop=pageprops&ppprop=disambiguation&redirects=1&titles=' + encodeURIComponent(names.join('|')));
+      const pages = Object.values((q.query && q.query.pages) || {}), map = {};
+      ((q.query && q.query.normalized) || []).concat((q.query && q.query.redirects) || []).forEach(x => { map[x.from] = x.to; });
+      for (const n of names){ let tt = n; while (map[tt]) tt = map[tt]; const pg = pages.find(x => x.title === tt); if (pg && !('missing' in pg) && !(pg.pageprops && 'disambiguation' in pg.pageprops)) return pg.title; }
+    }catch(e){}
+    const r = await getJSON(W + 'action=query&list=search&srlimit=5&srsearch=' + encodeURIComponent('"' + s.n + '" television series'));
+    const key = norm(s.n), hit = ((r.query && r.query.search) || []).find(x => norm(x.title.replace(/\s*\(.*\)$/, '')) === key);
+    return hit ? hit.title : null;
+  }
+  function extract(html){
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    doc.querySelectorAll('sup, .reference, .mw-editsection, table, .navbox, .hatnote, .thumb, figure, style, .mw-empty-elt, .infobox, .sidebar').forEach(n => n.remove());
+    const root = doc.querySelector('.mw-parser-output') || doc.body;
+    const G = [['story', /^(plot|synopsis|premise|summary|story|storyline|series overview|overview|plot summary|narrative|episodes|seasons|season synopses|series synopsis)/i],
+      ['ending', /(finale|ending)/i], ['about', /(theme|analysis|style|interpretation|symbolism|allegor|motif|meaning)/i],
+      ['reception', /^(reception|critical (reception|response)|legacy|impact|cultural impact|response)/i]];
+    const out = {lead: [], story: [], about: [], ending: [], reception: []};
+    let cur = 'lead', top = 'lead';
+    for (const el of Array.from(root.children)){
+      const h = el.matches('h2,h3,h4') ? el : el.matches('.mw-heading') ? el.querySelector('h2,h3,h4') : null;
+      if (h){ const txt = h.textContent.trim(), g = G.find(([, re]) => re.test(txt));
+        if (h.tagName === 'H2') top = cur = g ? g[0] : null; else cur = g && g[0] !== 'story' && top ? g[0] : top;
+        continue; }
+      if (!cur || el.tagName !== 'P') continue;
+      const t = el.textContent.replace(/\s+/g, ' ').replace(/\[\d+\]/g, '').trim(); if (t.length < 60) continue;
+      out[cur].push(t);
+    }
+    for (const k of ['reception', 'about']) out[k] = out[k].filter(p => { if (/\b(series finale|final episode|the ending|ending of the series|last episode)\b/i.test(p)){ out.ending.push(p); return false; } return true; });
+    const cap = (a, n) => a.slice(0, n).map(p => p.length > 1100 ? p.slice(0, 1100).replace(/\s\S*$/, '') + '…' : p);
+    return {lead: cap(out.lead, 2), story: cap(out.story, 12), ending: cap(out.ending, 5), about: cap(out.about, 6), reception: cap(out.reception, 4)};
+  }
+  async function fetchOne(s){
+    const title = await findTitle(s); if (!title) return {t: Date.now(), none: true};
+    const p = await getJSON(W + 'action=parse&prop=text&redirects=1&disableeditsection=1&disabletoc=1&page=' + encodeURIComponent(title));
+    if (!p.parse) return {t: Date.now(), none: true};
+    return Object.assign({t: Date.now(), title: p.parse.title}, extract(p.parse.text['*']));
+  }
+  async function get(s, force){
+    const k = 'dd:' + s.id, v = await IDB.get(k);
+    if (v && !force) return v;
+    if (!navigator.onLine) return v || null;
+    try{ const d = await fetchOne(s); await IDB.set(k, d); return d; }catch(e){ return v || null; }
+  }
+  function size(d){ return d ? GROUPS.reduce((a, [k]) => a + (d[k] || []).join(' ').length, 0) : 0; }
+  function html(s, d){
+    if (!d) return '<p class="muted">' + (navigator.onLine ? 'Couldn\'t load the deep dive right now. Try again in a moment.' : 'Connect to the internet once to load this show\'s deep dive. After that it works offline.') + '</p>';
+    const link = d.title ? 'https://en.wikipedia.org/wiki/' + encodeURIComponent(d.title.replace(/ /g, '_')) : '';
+    const src = '<p class="dd-src">' + (d.title ? 'From Wikipedia\'s article <a href="' + esc(link) + '" target="_blank" rel="noopener">' + esc(d.title) + '</a>, CC BY-SA 4.0. ' : '') + 'Saved ' + new Date(d.t).toLocaleDateString() + '.</p>';
+    if (d.none || size(d) < 400){
+      return '<p class="muted">Not much has been written about this one yet.</p>' + (d.lead && d.lead.length ? '<div class="dd-lead">' + d.lead.map(p => '<p>' + esc(p) + '</p>').join('') + '</div>' : '') + src;
+    }
+    const sec = GROUPS.filter(([k]) => d[k] && d[k].length).map(([k, label], i) =>
+      '<details class="dd-g"' + (i === 0 ? ' open' : '') + '><summary>' + label + ' <small>' + Math.max(1, Math.round(d[k].join(' ').split(' ').length / 220)) + ' min read</small></summary>' + d[k].map(p => '<p>' + esc(p) + '</p>').join('') + '</details>').join('');
+    return sec + src;
+  }
+  async function open(s){
+    const el = $('#deep'); if (!el) return;
+    el.innerHTML = '<p class="muted">Loading the deep dive…</p>';
+    const d = await get(s);
+    if (S.current === s.id && $('#deep')) $('#deep').innerHTML = html(s, d) + '<button class="btn small" id="dd-close">Hide spoilers</button>';
+  }
+  function closedHTML(){ return '<p class="note">The whole story start to finish, how it ends, what it\'s really about, and how critics and fans took it. <b>Contains spoilers.</b></p><button class="btn" id="dd-open">Show spoilers</button>'; }
+  async function saveAll(onProgress){
+    const todo = []; for (const s of S.shows){ if (!(await IDB.get('dd:' + s.id))) todo.push(s); }
+    let i = 0, done = 0;
+    async function worker(){ while (i < todo.length){ const s = todo[i++]; await get(s); done++; if (done % 10 === 0) onProgress(done, todo.length); } }
+    await Promise.all([worker(), worker(), worker()]); return todo.length;
+  }
+  return {open, closedHTML, saveAll};
+})();
+
 /* ---------- Share the app: the iPhone/iPad share sheet, or copy the link ---------- */
 const APP_URL = 'https://drz100.github.io/show-grid/';
 async function shareApp(){
