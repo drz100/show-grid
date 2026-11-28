@@ -867,3 +867,30 @@ a.wp-p i{font-style:normal;font-size:11px;color:var(--muted);margin-left:-2px}
 /* 3.8: a bigger Home button */
 .start-btn#start-here{font-size:16px;padding:12px 18px;min-height:48px;letter-spacing:.04em}
 .start-btn#start-here span{font-size:19px;margin-right:2px}
+
+/* 3.9: grid near the top of the show card and inside the Series Overview pop-out */
+.detail .grid-h{margin-top:6px}
+.ov-grid{margin:6px 0 4px}
+.ov-gtip{font-size:13px;margin:4px 0 0}
+
+/* 3.9: show card sections */
+.accs{margin:16px 0 8px;display:flex;flex-direction:column;gap:8px}
+details.acc{border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
+details.acc > summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;padding:12px 14px;min-height:28px}
+details.acc > summary::-webkit-details-marker{display:none}
+details.acc > summary::after{content:"＋";margin-left:auto;color:var(--muted);font-weight:700}
+details.acc[open] > summary::after{content:"－"}
+.acc-i{font-size:20px;flex:none}
+.acc-t{display:flex;flex-direction:column;min-width:0}
+.acc-t b{font-size:16px}
+.acc-t small{font-size:12.5px;color:var(--muted)}
+.acc-in{padding:0 14px 14px}
+.acc-in .sectionh:first-child{margin-top:0}
+.acc-spoil{border-color:rgba(224,82,82,.45)}
+.sp-confirm{border:1px solid rgba(224,82,82,.6);border-radius:12px;padding:12px 14px;background:var(--panel)}
+.sp-confirm p{margin:0 0 8px}
+.cl-list{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-direction:column;gap:6px}
+.cl-list li{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.cl-sc{margin-left:auto;font-weight:800}
+.cl-note{font-size:13px}
+.sp-cap span{display:none}

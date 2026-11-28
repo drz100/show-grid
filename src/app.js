@@ -2,8 +2,8 @@
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '50', APP_NOTE = 'Tap a streaming service to open the show there, find episodes by actor director or writer, and a clearer Series Overview button, Nov 28';
-const APP_LABEL = '3.8';
+const APP_VERSION = '51', APP_NOTE = 'The episode grid now sits right under the title card and is in the Series Overview pop-out too, Nov 28';
+const APP_LABEL = '3.9';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -842,10 +842,39 @@ function goHome(){
   const dc = $('#detailcol'); if (dc) dc.scrollTop = 0;
 }
 function closeShow(){ OVERVIEW.close(true); S.current = null; renderDetail(); renderList(); if (window.innerWidth < 740) window.scrollTo(0, S.scrollY||0); }
+// Show card sections: closed by default, and kept open across redraws once you open one (until you leave the show).
+const ACC = {sid: null, open: new Set(), spoilOk: new Set()};
+function acc(k, icon, title, sub, inner, spoil){
+  const on = ACC.open.has(k) && (!spoil || ACC.spoilOk.has(S.current));
+  return '<details class="acc'+(spoil?' acc-spoil':'')+'" data-acc="'+k+'"'+(on?' open':'')+'><summary><span class="acc-i" aria-hidden="true">'+icon+'</span><span class="acc-t"><b>'+title+'</b><small>'+esc(sub)+'</small></span></summary><div class="acc-in">'+inner+'</div></details>';
+}
+function wireAcc(s){
+  $$('#detailcol details.acc').forEach(d => {
+    const k = d.dataset.acc, sum = d.querySelector('summary');
+    d.addEventListener('toggle', () => { if (d.open) ACC.open.add(k); else ACC.open.delete(k); if (d.open && k === 'like') LIKE.pics(); });
+    if (k === 'spoil'){
+      sum.addEventListener('click', e => { if (d.open || ACC.spoilOk.has(s.id)) return; e.preventDefault(); const c = $('#sp-confirm'); c.hidden = false; c.scrollIntoView({block: 'nearest'}); });
+      if (d.open) loadSpoil(s);
+    }
+  });
+  const yes = $('#sp-yes'), no = $('#sp-no');
+  if (yes) yes.addEventListener('click', () => { ACC.spoilOk.add(s.id); $('#sp-confirm').hidden = true; const d = $('#detailcol details[data-acc="spoil"]'); d.open = true; loadSpoil(s); });
+  if (no) no.addEventListener('click', () => { $('#sp-confirm').hidden = true; });
+}
+async function loadSpoil(s){ const d = await DEEP.get(s).catch(() => null); const el = $('#sp-in'); if (el && S.current === s.id) el.innerHTML = d ? DEEP.html(s, d) : '<p class="muted">The full story needs an internet connection the first time.</p>'; }
+// Simulated critics who rated this show highest (honestly labelled as examples).
+function criticsLovedHTML(s){
+  let list = []; try{ list = critics().filter(c => c.scores && c.scores[s.id] != null).sort((a, b) => b.scores[s.id] - a.scores[s.id]).slice(0, 5); }catch(e){}
+  if (!list.length) return '<p class="muted">No critic scores for this show yet.</p>';
+  return '<ul class="cl-list">'+list.map(c => '<li><b>'+esc(c.name)+'</b>'+(c.sim?' <span class="tag">simulated</span>':'')+'<span class="cl-sc">'+fmt(c.scores[s.id]/10)+'</span></li>').join('')+'</ul>'+
+    '<p class="muted cl-note">These are simulated example critics, not real people. See how they match your taste on Mine › Critics.</p>'+
+    '<button class="btn small" data-howgo="critics">Open Critics ›</button>';
+}
 function renderDetail(){
   const col = $('#detailcol'), s = S.byId[S.current];
   $('#split').classList.toggle('detail-open', !!s);
   if (!s){ col.innerHTML = homeHTML(); LIKE.pics(); return; }
+  if (ACC.sid !== s.id){ ACC.sid = s.id; ACC.open = new Set(); }
   const ex = S.extra[s.id] || {};
   const p = (S.f.sort==='critics' && PRED) ? PRED[s.id] : predictions().pred[s.id];
   const mine = S.myQ[s.id] ? 0 : (S.my[s.id] || 0);
@@ -855,35 +884,44 @@ function renderDetail(){
     TITLE.html(s)+
     '<div id="wl-ctl">'+WL.control(s.id)+'</div>'+
     '<button class="ov-btn" id="ov-open" aria-label="Open the series overview"><span class="ov-ic" aria-hidden="true">📖</span><span class="ov-tx"><b>Series Overview</b><small>Story, ending and everything about the show</small></span><span class="ov-go" aria-hidden="true">Open ›</span></button>'+TIPS.html('ov')+
-    '<div class="meta"><span>'+s.s.length+' season'+(s.s.length===1?'':'s')+' · '+s._neps+' episodes</span>'+(s.rt?'<span>'+s.rt+' min</span>':'')+'<span>'+esc(s.st||'')+'</span></div>'+
-    '<div class="chips">'+(s.t?'<span class="chip">'+esc(s.t)+'</span>':'')+s._broad.filter(x=>x!==s.t).map(g=>'<span class="chip">'+esc(g)+'</span>').join('')+s._sub.map(g=>'<span class="chip sub">'+esc(g)+'</span>').join('')+'</div>'+
-    '<div class="scores">'+
-      '<div class="score"><small>TVmaze</small><b>'+fmt(s.r)+'</b></div>'+
-      '<div class="score"><small>Episode avg</small><b>'+fmt(s._epavg)+'</b></div>'+
-      (ex.imdb!=null?'<div class="score sc-imdb"><small>IMDb</small><b>'+fmt(ex.imdb)+'</b></div>':'')+
-      (ex.rt!=null?'<div class="score sc-rt"><small>Rotten Tomatoes</small><b>'+ex.rt+'%</b></div>':'')+
-      (ex.mc!=null?'<div class="score sc-mc"><small>Metacritic</small><b>'+ex.mc+'</b></div>':'')+
-      (BINGE.score(s) >= 70 ? '<div class="score"><small>Binge score</small><b>🍿 '+BINGE.score(s)+'</b></div>' : '')+
-      (EMMY.sum(s.id).n?'<button class="score emscore" id="go-emmys"><small>Emmys</small><b>'+EMMY.sum(s.id).w+' won</b><small>'+EMMY.sum(s.id).n+' nominations</small></button>':'')+
-      (p && !mine?'<div class="score"><small>Critics predict</small><b>'+fmt(p.v)+'</b></div>':'')+
-    '</div>'+
-    (s.sum?'<p class="summary">'+esc(s.sum)+(s.sum.length>=258?'…':'')+'</p>':'')+
-    TAGS.chipsHTML(s)+
+    // The episode grid comes straight after the title card and the Series Overview button.
+    '<div class="sectionh grid-h"><h3>Episode ratings by season</h3><button class="btn small" id="flip">'+(S.gridMode==='cols'?'Seasons as rows':'Seasons as columns')+'</button></div>'+
+    extremesBox(s)+
+    '<div class="gridwrap">'+heatGrid(s)+'</div>'+legend()+gridKeyHTML()+
+    '<div class="epinfo" id="epinfo">Tap any block for the episode\'s details.</div>'+
+    '<div class="progress" id="fill-prog">'+FILL.note(s)+'</div>'+
+    // Your verdict stays in view; everything else folds into sections below the grid, closed until tapped.
     '<h3 class="react-h">Did you like it?</h3>'+reactHTML(s.id, true)+
     '<div class="myrate" role="group" aria-label="Your rating"><span style="font-weight:650;margin-right:6px">'+(S.myQ[s.id] ? 'Or rate it' : 'Your rating')+'</span>'+
       Array.from({length:10},(_,i)=>'<button data-rate="'+(i+1)+'" aria-pressed="'+(mine===i+1)+'">'+(i+1)+'</button>').join('')+
       (mine?'<button data-rate="0" style="width:auto;padding:0 10px">Clear</button>':'')+'</div>'+
-    '<div class="sectionh"><h3>Episode ratings by season</h3><button class="btn small" id="flip">'+(S.gridMode==='cols'?'Seasons as rows':'Seasons as columns')+'</button></div>'+
-    gridKeyHTML()+extremesBox(s)+
-    '<div class="gridwrap">'+heatGrid(s)+'</div>'+legend()+
-    '<div class="epinfo" id="epinfo">Tap any block for the episode\'s details.</div>'+
-    '<div class="progress" id="fill-prog">'+FILL.note(s)+'</div>'+
-    EMMY.showHTML(s)+
-    '<div id="more-like">'+LIKE.moreHTML(s)+'</div>'+
-    '<div class="sectionh"><h3>Where to watch</h3></div><div id="watch" class="watch"></div>'+
-    '<div class="row" style="margin-top:10px"><button class="btn small" id="save-show">Save pictures for offline</button><span class="progress" id="save-prog" style="margin:0"></span></div>'+
+    '<div class="accs">'+
+    acc('details', '📋', 'More Details', 'Scores, seasons, genres, tags',
+      '<div class="meta"><span>'+s.s.length+' season'+(s.s.length===1?'':'s')+' · '+s._neps+' episodes</span>'+(s.rt?'<span>'+s.rt+' min</span>':'')+'<span>'+esc(s.st||'')+'</span>'+(s.net?'<span>'+esc(s.net)+'</span>':'')+'<span>'+esc(years(s))+'</span></div>'+
+      '<div class="chips">'+(s.t?'<span class="chip">'+esc(s.t)+'</span>':'')+s._broad.filter(x=>x!==s.t).map(g=>'<span class="chip">'+esc(g)+'</span>').join('')+s._sub.map(g=>'<span class="chip sub">'+esc(g)+'</span>').join('')+'</div>'+
+      '<div class="scores">'+
+        '<div class="score"><small>TVmaze</small><b>'+fmt(s.r)+'</b></div>'+
+        '<div class="score"><small>Episode avg</small><b>'+fmt(s._epavg)+'</b></div>'+
+        (ex.imdb!=null?'<div class="score sc-imdb"><small>IMDb</small><b>'+fmt(ex.imdb)+'</b></div>':'')+
+        (ex.rt!=null?'<div class="score sc-rt"><small>Rotten Tomatoes</small><b>'+ex.rt+'%</b></div>':'')+
+        (ex.mc!=null?'<div class="score sc-mc"><small>Metacritic</small><b>'+ex.mc+'</b></div>':'')+
+        (BINGE.score(s) >= 70 ? '<div class="score"><small>Binge score</small><b>🍿 '+BINGE.score(s)+'</b></div>' : '')+
+        (EMMY.sum(s.id).n?'<button class="score emscore" id="go-emmys"><small>Emmys</small><b>'+EMMY.sum(s.id).w+' won</b><small>'+EMMY.sum(s.id).n+' nominations</small></button>':'')+
+        (p && !mine?'<div class="score"><small>Critics predict</small><b>'+fmt(p.v)+'</b></div>':'')+
+      '</div>'+
+      (s.sum?'<p class="summary">'+esc(s.sum)+(s.sum.length>=258?'…':'')+'</p>':'')+
+      TAGS.chipsHTML(s))+
+    acc('like', '💡', 'Shows Like This', 'Similar vibe, with the reasons', '<div id="more-like">'+LIKE.moreHTML(s)+'</div>')+
+    acc('watch', '📺', 'Where to Watch', 'Streaming, rent or buy', '<div id="watch" class="watch"></div>')+
+    acc('critics', '🎬', 'Critics Who Loved It', 'Simulated example critics', criticsLovedHTML(s))+
+    (EMMY.sum(s.id).n ? acc('emmys', '🏅', 'Emmys', EMMY.sum(s.id).w+' won of '+EMMY.sum(s.id).n+' nominations', EMMY.showHTML(s)) : '')+
+    acc('spoil', '⚠️', 'Spoilers', 'The whole story and how it ends', '<div id="sp-in"><p class="muted">Loading…</p></div>', true)+
+    '<div class="sp-confirm" id="sp-confirm" hidden><p><b>Are you sure?</b> This reveals major plot points, including how the show ends.</p><div class="row"><button class="btn" id="sp-no">Not now</button><button class="btn primary" id="sp-yes">Show spoilers</button></div></div>'+
+    acc('offline', '💾', 'Save for Offline', 'Keep this show\'s pictures on your device', '<div class="row"><button class="btn small" id="save-show">Save pictures for offline</button><span class="progress" id="save-prog" style="margin:0"></span></div>')+
+    '</div>'+
     '<button class="btn done-show" id="done-show">✓ Done With This Show</button>'+
   '</div>';
+  wireAcc(s);
   EP.prefetchText(s.id);
   FILL.auto(s);
   SCORES.auto(s);
@@ -1809,7 +1847,7 @@ function wire(){
   });
   $('#detailcol').addEventListener('click', e => {
     if (e.target.closest('#em-more')){ S.emOpen = S.emOpen === S.current ? null : S.current; renderDetail(); const x = $('#emmys-sec'); if (x) x.scrollIntoView({block: 'start'}); }
-    if (e.target.closest('#go-emmys')){ const x = $('#emmys-sec'); if (x) x.scrollIntoView({behavior: 'smooth', block: 'start'}); }
+    if (e.target.closest('#go-emmys')){ const ed = $('details[data-acc="emmys"]'); if (ed) ed.open = true; const x = $('#emmys-sec'); if (x) x.scrollIntoView({behavior: 'smooth', block: 'start'}); }
   });
 }
 function setTab(t){
@@ -1992,6 +2030,7 @@ const OVERVIEW = (function(){
     const ov = document.createElement('div'); ov.id = 'ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', s.n + ' series overview');
     ov.innerHTML = '<div class="ov-box"><div class="ov-head"><h2>' + esc(s.n) + '</h2><button class="close-x ov-x" id="ov-close" aria-label="Close overview">✕</button></div><div class="ov-body">' +
       card + '<details class="ov-acc" id="ov-safe" open><summary>Series overview <small>no spoilers</small></summary><div class="ov-in" id="ov-safe-in">' + DEEP.leadHTML(s, null) + '</div></details>' +
+      '<h3 class="ov-h">Episode ratings by season</h3><div class="gridwrap ov-grid">' + heatGrid(s) + '</div>' + legend() + '<p class="muted ov-gtip">Tap any block for that episode.</p>' +
       '<details class="ov-acc spoil" id="ov-spoil"><summary>Spoilers <small>the whole story, the ending, what it means</small></summary><div class="ov-in" id="ov-spoil-in"></div></details>' +
       '<div class="ov-confirm" id="ov-confirm" hidden><p><b>Are you sure?</b> This reveals major plot points, including how the show ends.</p><div class="row"><button class="btn" id="ov-no">Not now</button><button class="btn primary" id="ov-yes">Show spoilers</button></div></div>' +
       '<h3 class="ov-h">About the show</h3>' + factsHTML(s) + genres + TAGS.chipsHTML(s).replace('id="tags"', 'id="ov-tags"') +
@@ -2018,6 +2057,7 @@ const OVERVIEW = (function(){
     const sum = e.target.closest('#ov-spoil > summary');
     if (sum){ const d = $('#ov-spoil'); if (!d.open && !d.dataset.ok){ e.preventDefault(); $('#ov-confirm').hidden = false; $('#ov-confirm').scrollIntoView({block: 'nearest'}); } return true; }
     if (e.target.id === 'ov-yes'){ reveal(); return true; }
+    const eb = e.target.closest('#ov table.heat button[data-s]'); if (eb){ const sn = +eb.dataset.s, en = +eb.dataset.e; close(true); epDetail(sn, en); return true; }
     if (e.target.id === 'ov-no'){ $('#ov-confirm').hidden = true; return true; }
     const tg = e.target.closest('[data-tag]'); if (tg){ close(true); showTag(tg.dataset.tag); return true; }
     return e.target.closest('#ov') ? 'inside' : false;
@@ -2106,7 +2146,7 @@ const SPLASH = (function(){
     const caps = [0, 1].map(() => { const c = document.createElement('button'); c.type = 'button'; c.className = 'sp-cap'; c.tabIndex = -1; s.appendChild(c);
       c.addEventListener('click', e => { e.stopPropagation(); const sh = showNamed(c.dataset.n); if (!sh || !c.classList.contains('on')) return; done(); setTab('browse'); openShow(sh.id); }); return c; }); let ci = 0;
     const label = (b2, n) => { const sh = showNamed(n); b2.dataset.n = n || '';
-      b2.innerHTML = n ? '<b>' + esc(sh ? sh.n : n) + '</b>' + (sh ? '<span>' + esc([years(sh), catOf(sh)].filter(Boolean).join(' · ')) + '</span>' : '') + '<i aria-hidden="true">›</i>' : '';
+      b2.innerHTML = n ? '<b>' + esc(sh ? sh.n : n) + '</b>' + '' + '<i aria-hidden="true">›</i>' : '';
       b2.setAttribute('aria-label', 'Open ' + (sh ? sh.n : n)); b2.tabIndex = 0; };
     relabel = () => caps.forEach(c => { if (c.dataset.n) label(c, c.dataset.n); });
     const caption = n => { const a = caps[ci], b2 = caps[1 - ci]; label(b2, n);
