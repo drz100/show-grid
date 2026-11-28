@@ -2,8 +2,8 @@
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '39', APP_NOTE = 'intro uses only high-resolution pictures (at least 1920 by 1080, several in 4K), Nov 28';
-const APP_LABEL = '2.16';
+const APP_VERSION = '40', APP_NOTE = 'smooth crossfade between intro pictures, no more jump cuts, Nov 28';
+const APP_LABEL = '2.17';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1889,15 +1889,29 @@ const SPLASH = (function(){
     const pics = await pictures(); if (!pics.length || gone) return;
     const bg = s.querySelector('.sp-bg'), shown = [];
     // Show each picture only once it has fully loaded, so nothing ever appears half drawn.
-    const add = im => { if (!im || gone) return; bg.appendChild(im); shown.push(im); if (shown.length === 1){ s.classList.add('has-pics'); requestAnimationFrame(() => requestAnimationFrame(() => im.classList.add('on'))); } };
+    const add = im => { if (!im || gone) return; bg.appendChild(im); shown.push(im); if (shown.length === 1){ s.classList.add('has-pics'); requestAnimationFrame(() => requestAnimationFrame(() => im.classList.add('top'))); } };
     add(await load(pics[0]));
     (async () => { for (const p of pics.slice(1)){ if (gone) return; add(await load(p)); } })();
     let at = 0;
-    timer = setInterval(() => { if (gone || shown.length < 2) return; shown[at].classList.remove('on'); at = (at + 1) % shown.length; const im = shown[at]; im.classList.remove('on'); void im.offsetWidth; im.classList.add('on'); }, 3600);
+    // True crossfade: the current picture stays fully visible underneath while the next one (already decoded) fades in on top.
+    // The next switch is only scheduled once that fade has finished, so a fade is never cut short.
+    const HOLD = 3800, FADE = 1500;
+    const step = async () => {
+      if (gone) return;
+      if (shown.length < 2){ timer = setTimeout(step, 600); return; }
+      const prev = shown[at], nx = (at + 1) % shown.length, im = shown[nx];
+      try{ if (im.decode) await im.decode(); }catch(e){}
+      if (gone) return;
+      im.className = ''; void im.offsetWidth;
+      prev.classList.replace('top', 'under');
+      im.classList.add('top'); at = nx;
+      timer = setTimeout(() => { prev.classList.remove('under'); timer = setTimeout(step, HOLD); }, FADE + 100);
+    };
+    timer = setTimeout(step, HOLD);
   }
   function key(e){ if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape'){ e.preventDefault(); done(); } }
   function done(){
-    if (gone) return; gone = true; clearInterval(timer); document.removeEventListener('keydown', key);
+    if (gone) return; gone = true; clearTimeout(timer); document.removeEventListener('keydown', key);
     const s = el(); if (s){ s.classList.add('out'); setTimeout(() => s.remove(), 350); }
     if (!LS.get('welcomed', false)) welcome();
   }

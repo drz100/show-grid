@@ -481,8 +481,9 @@ body.ov-on{overflow:hidden}
 @media (min-width:740px){ .sheet{max-height:calc(var(--vvh,100dvh) - 32px)} .ov-box{max-height:calc(var(--vvh,100dvh) * .88)} }
 
 /* 2.13: intro pictures fill the screen at full resolution; each is framed on its subject */
-#splash.has-pics .sp-bg img{object-fit:cover;opacity:0;transform:scale(1);animation:none;transition:opacity 1.2s ease-in-out}
-#splash.has-pics .sp-bg img.on{opacity:1;animation:spzoom 5s ease-out forwards}
+#splash.has-pics .sp-bg img{object-fit:cover;opacity:0;transform:scale(1);animation:none;transition:none;z-index:0;will-change:opacity,transform;backface-visibility:hidden}
+#splash.has-pics .sp-bg img.top{opacity:1;z-index:2;transition:opacity 1.5s ease-in-out;animation:spzoom 7s ease-out forwards}
+#splash.has-pics .sp-bg img.under{opacity:1;z-index:1;animation:spzoom 7s ease-out forwards}
 @keyframes spzoom{from{transform:scale(1)}to{transform:scale(1.05)}}
 @keyframes spfade2{0%{opacity:0}30%{opacity:1}100%{opacity:1}}
 #splash.has-pics::after{background:linear-gradient(180deg,rgba(10,14,22,.15) 0%,rgba(10,14,22,.1) 35%,rgba(10,14,22,.75) 70%,rgba(10,14,22,.92) 100%)}
@@ -536,4 +537,5 @@ body.ov-on{overflow:hidden}
 .sp-start:hover{background:#1f9142}.sp-start:active{background:#14662c;transform:scale(.98)}
 .sp-start:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #splash.has-pics .sp-c{padding-bottom:calc(44px + env(safe-area-inset-bottom))}
-@media (prefers-reduced-motion: reduce){#splash.has-pics .sp-bg img.on{animation:none}}
+@media (prefers-reduced-motion: reduce){#splash.has-pics .sp-bg img.top,#splash.has-pics .sp-bg img.under{animation:none}}
+#splash .sp-bg{z-index:0;isolation:isolate;pointer-events:none}
