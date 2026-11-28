@@ -1,5 +1,5 @@
 // Season Grid offline cache. Bump VERSION when files change.
-const VERSION = 'sg-v13';
+const VERSION = 'sg-v14';
 const IMG = 'sg-img'; // episode pictures; kept across app updates
 const FILES = ['./', 'index.html', 'data.json', 'cast.json', 'emmy.json', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
