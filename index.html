@@ -939,6 +939,35 @@ nav.menu > button,.dd-b,.net{color:var(--fg)}
 .fe-none{margin:12px 0 6px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
 details.fe-weak{margin-top:12px}
 details.fe-weak > summary{cursor:pointer;font-size:14px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding:6px 0}
+
+/* 3.11: real critics */
+.tag.tr{background:#ed1c24;color:#fff;border-color:transparent}
+.critic2 .nm a{color:inherit}
+.cr-ag b{font-weight:800}
+.cr-because{margin:10px 0 6px;font-size:14.5px}
+.cr-tiles{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+.cr-list{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+.cr-sbs{display:grid;grid-template-columns:1fr 54px 54px;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel2);color:var(--fg);font:inherit;font-size:13.5px;text-align:left;padding:6px 10px;border-radius:10px;cursor:pointer}
+.cr-sbs.no{border-style:dashed;opacity:.92}
+.cr-n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.cr-v{display:flex;flex-direction:column;align-items:center;font-weight:750;line-height:1.1}
+.cr-v small{font-size:10px;font-weight:600;color:var(--muted)}
+details.cr-more{margin-top:6px}
+details.cr-more > summary{cursor:pointer;font-size:13px;font-weight:650;color:var(--accent);padding:4px 0}
+.tr-find{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
+#trakt-prog{font-size:13px;color:var(--muted)}
+.rv-h{margin:12px 0 6px;font-size:14px;letter-spacing:.03em;text-transform:uppercase;color:var(--muted)}
+.rv{border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:10px 12px;margin-bottom:8px}
+.rv-t{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.rv-sc{font-weight:800}
+.rv-t small{color:var(--muted)}
+.rv p{margin:6px 0;font-size:14px}
+.cl-real{flex-direction:column;align-items:stretch!important}
+.cl-top{display:flex;align-items:center;gap:8px}
+.cl-top a{color:inherit}
+.cl-rv{margin:6px 0 0;font-size:13.5px;font-style:italic}
+.cr-tiles{display:flex;overflow-x:auto;gap:8px;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+.cr-tiles .tile{flex:0 0 150px}
 </style>
 </head><body>
 <div id="splash" role="dialog" aria-label="Season Grid intro"><div class="sp-bg"></div><div class="sp-c"><div class="sp-grid"><b style="--d:0"></b><b style="--d:7"></b><b style="--d:14"></b><b style="--d:1"></b><b style="--d:8"></b><b style="--d:15"></b><b style="--d:2"></b><b style="--d:9"></b><b style="--d:16"></b><b style="--d:3"></b><b style="--d:10"></b><b style="--d:17"></b><b style="--d:4"></b><b style="--d:11"></b><b style="--d:18"></b><b style="--d:5"></b><b style="--d:12"></b><b style="--d:19"></b><b style="--d:6"></b><b style="--d:13"></b></div><h1>Season Grid</h1><p class="sp-tag">TV Show Ratings &amp; Discovery</p><p>Every Season, Every Episode, at a Glance</p><button type="button" class="sp-start" id="sp-start">Start</button></div></div>
@@ -1284,8 +1313,8 @@ details.fe-weak > summary{cursor:pointer;font-size:14px;letter-spacing:.04em;tex
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '56', APP_NOTE = 'Find an Episode is much more selective: rare words count most, clues must sit together in the story, and weak matches are dropped';
-const APP_LABEL = '3.10';
+const APP_VERSION = '57', APP_NOTE = 'Real critics: Trakt members who share your taste and TMDB reviews on every show';
+const APP_LABEL = '3.11';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1295,7 +1324,7 @@ const TVMAZE = 'https://api.tvmaze.com';
 /* ---------- storage ---------- */
 // Keys built into the app for everyone (empty = each person adds their own in Data & Keys (⚙ menu)).
 // Anything put here is visible to anyone who looks at the app's code.
-const SHARED_KEYS = {tmdb: 'f2efff4b4d971aea2a251a60242ed383', omdb: 'ebb6eb50'};
+const SHARED_KEYS = {tmdb: 'f2efff4b4d971aea2a251a60242ed383', omdb: 'ebb6eb50', trakt: 'KIPzbnVRfwWmu96w3YPpZX4WV1klZq4si-dQGBtk9fI'};
 const LS = {
   get(k, d){ try{ const v = localStorage.getItem('sg.'+k); return v==null?d:JSON.parse(v); }catch(e){ return d; } },
   set(k, v){ try{ localStorage.setItem('sg.'+k, JSON.stringify(v)); }catch(e){} }
@@ -1429,7 +1458,9 @@ function buildSim(){
 let SIM = null;
 function critics(){
   const list = [];
-  if (S.useSim){ if (!SIM) SIM = buildSim(); list.push.apply(list, SIM); }
+  const real = TRAKT.list();
+  real.forEach(c => list.push(c));
+  if (S.useSim && real.length < 3){ if (!SIM) SIM = buildSim(); list.push.apply(list, SIM); }
   S.imported.forEach((c, i) => list.push({id:'imp'+norm(c.name), name:c.name, sim:false, scores:c.scores}));
   list.forEach(c => { const v = Object.values(c.scores); c.mean = v.length ? v.reduce((a,b)=>a+b,0)/v.length : 70; c.n = v.length; });
   return list;
@@ -1895,6 +1926,60 @@ const WATCH = (function(){
   }
   return {fill, key, tmdb, tmdbId, load};
 })();
+/* ---------- Real critics ----------
+   Trakt: people who wrote about the shows you liked and rated them highly. Their public ratings are compared with
+   yours show by show, exactly like the critics below. TMDB: written reviews for each show. */
+const TRAKT = (function(){
+  const API = 'https://api.trakt.tv';
+  async function get(p){ const r = await fetch(API + p, {headers: {'Content-Type': 'application/json', 'trakt-api-version': '2', 'trakt-api-key': SHARED_KEYS.trakt}}); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }
+  let byImdb = null; const imdbMap = () => byImdb || (byImdb = new Map(S.shows.filter(s => s.imdb).map(s => [s.imdb, s.id])));
+  let LIST = LS.get('traktCritics', null), busy = false;
+  async function slug(s){ const k = 'tk:' + s.id; const v = await IDB.get(k); if (v) return v; if (!s.imdb) return null;
+    const r = await get('/search/imdb/' + s.imdb + '?type=show'); const sl = r[0] && r[0].show && r[0].show.ids && r[0].show.ids.slug; if (sl) await IDB.set(k, sl); return sl; }
+  function liked(){ const mine = Object.entries(S.my).filter(([id]) => S.byId[id]); const mean = mine.length ? mine.reduce((a, p) => a + p[1], 0) / mine.length : 7.5;
+    return mine.filter(([id, v]) => S.myQ[id] ? S.myQ[id] !== 'nope' : v >= Math.max(7, mean)).sort((a, b) => b[1] - a[1]).map(([id]) => +id); }
+  async function build(prog){
+    if (busy) return LIST; busy = true;
+    try{
+      const like = liked().slice(0, 20); if (like.length < 2) return LIST;
+      const users = new Map();
+      for (let i = 0; i < like.length; i++){ const s = S.byId[like[i]]; prog && prog('Reading what Trakt members said about ' + s.n + ' (' + (i + 1) + ' of ' + like.length + ')…');
+        let sl = null; try{ sl = await slug(s); }catch(e){} if (!sl) continue;
+        let cs = []; try{ cs = await get('/shows/' + sl + '/comments/likes?limit=100'); }catch(e){}
+        cs.forEach(c => { const u = c.user; if (!u || u.private) return; const r = c.user_stats && c.user_stats.rating; if (!r || r < 7) return;
+          const k = (u.ids && u.ids.slug) || u.username; if (!k) return;
+          const x = users.get(k) || {k, name: u.name || u.username, shows: new Set(), review: {}}; x.shows.add(s.id);
+          if (!c.spoiler && c.comment && c.comment.length > 60 && !x.review[s.id]) x.review[s.id] = c.comment.replace(/\s+/g, ' ').slice(0, 320);
+          users.set(k, x); }); }
+      const cand = [...users.values()].sort((a, b) => b.shows.size - a.shows.size).slice(0, 25);
+      const list = [];
+      for (const x of cand){ prog && prog('Comparing your ratings with ' + x.name + '…');
+        let rs = []; try{ rs = await get('/users/' + encodeURIComponent(x.k) + '/ratings/shows'); }catch(e){ continue; }
+        const scores = {}; rs.forEach(r => { const id = r.show && r.show.ids && imdbMap().get(r.show.ids.imdb); if (id && r.rating) scores[id] = r.rating * 10; });
+        if (Object.keys(scores).length < 8) continue;
+        list.push({id: 'trakt:' + x.k, name: x.name, url: 'https://trakt.tv/users/' + encodeURIComponent(x.k), trakt: true, scores, review: x.review}); }
+      LIST = {t: Date.now(), list}; LS.set('traktCritics', LIST); return LIST;
+    }finally{ busy = false; }
+  }
+  return {list: () => LIST ? LIST.list : [], when: () => LIST ? LIST.t : 0, busy: () => busy, build, slug, get};
+})();
+const REVIEWS = (function(){
+  async function tmdb(s){
+    const k = 'rv:' + s.id; let v = await IDB.get(k);
+    if ((v && Date.now() - v.t < 7 * 864e5) || !navigator.onLine) return v;
+    try{ const id = await WATCH.tmdbId(s); if (!id) return v; const d = await WATCH.tmdb('/tv/' + id + '/reviews');
+      v = {t: Date.now(), list: (d.results || []).slice(0, 6).map(r => ({n: r.author || (r.author_details && r.author_details.username) || 'TMDB member', r: r.author_details && r.author_details.rating, c: (r.content || '').replace(/[*_#>]+/g, '').replace(/\s+/g, ' ').trim(), u: r.url, d: (r.created_at || '').slice(0, 4)}))};
+      await IDB.set(k, v); return v; }catch(e){ return v; }
+  }
+  async function fill(s){
+    const el = $('#tmdb-rev'); if (!el) return;
+    const v = await tmdb(s); if (!el.isConnected || S.current !== s.id) return;
+    el.innerHTML = v && v.list.length ? '<h4 class="rv-h">Reviews on TMDB</h4>' + v.list.slice(0, 4).map(r => '<div class="rv"><div class="rv-t"><b>' + esc(r.n) + '</b>' + (r.r ? '<span class="rv-sc">' + esc(String(r.r)) + '/10</span>' : '') + (r.d ? '<small>' + esc(r.d) + '</small>' : '') + '</div>' +
+        '<p>' + esc(r.c.length > 320 ? r.c.slice(0, 320).replace(/\s\S*$/, '') + '…' : r.c) + '</p>' + (r.u ? '<a href="' + esc(r.u) + '" target="_blank" rel="noopener">Read the full review on TMDB ›</a>' : '') + '</div>').join('')
+      : navigator.onLine || v ? '<p class="muted">No written reviews on TMDB for this show yet.</p>' : '<p class="muted">Reviews need an internet connection the first time.</p>';
+  }
+  return {tmdb, fill};
+})();
 
 /* ---------- Tags: search shows by themes like "twist ending" ----------
    Three sources: tags worked out from each show's story, genres and stats (always there, offline);
@@ -2136,7 +2221,8 @@ function acc(k, icon, title, sub, inner, spoil){
 function wireAcc(s){
   $$('#detailcol details.acc').forEach(d => {
     const k = d.dataset.acc, sum = d.querySelector('summary');
-    d.addEventListener('toggle', () => { if (d.open) ACC.open.add(k); else ACC.open.delete(k); if (d.open && k === 'like') LIKE.pics(); });
+    d.addEventListener('toggle', () => { if (d.open) ACC.open.add(k); else ACC.open.delete(k); if (d.open && k === 'like') LIKE.pics(); if (d.open && k === 'critics') REVIEWS.fill(s); });
+    if (k === 'critics' && d.open) REVIEWS.fill(s);
     if (k === 'spoil'){
       sum.addEventListener('click', e => { if (d.open || ACC.spoilOk.has(s.id)) return; e.preventDefault(); const c = $('#sp-confirm'); c.hidden = false; c.scrollIntoView({block: 'nearest'}); });
       if (d.open) loadSpoil(s);
@@ -2147,12 +2233,17 @@ function wireAcc(s){
   if (no) no.addEventListener('click', () => { $('#sp-confirm').hidden = true; });
 }
 async function loadSpoil(s){ const d = await DEEP.get(s).catch(() => null); const el = $('#sp-in'); if (el && S.current === s.id) el.innerHTML = d ? DEEP.html(s, d) : '<p class="muted">The full story needs an internet connection the first time.</p>'; }
-// Simulated critics who rated this show highest (honestly labelled as examples).
+// Critics on the show card: your matched Trakt members who rated this show, then written reviews from TMDB.
 function criticsLovedHTML(s){
-  let list = []; try{ list = critics().filter(c => c.scores && c.scores[s.id] != null).sort((a, b) => b.scores[s.id] - a.scores[s.id]).slice(0, 5); }catch(e){}
-  if (!list.length) return '<p class="muted">No critic scores for this show yet.</p>';
-  return '<ul class="cl-list">'+list.map(c => '<li><b>'+esc(c.name)+'</b>'+(c.sim?' <span class="tag">simulated</span>':'')+'<span class="cl-sc">'+fmt(c.scores[s.id]/10)+'</span></li>').join('')+'</ul>'+
-    '<p class="muted cl-note">These are simulated example critics, not real people. See how they match your taste on Mine › Critics.</p>'+
+  let m = []; try{ m = matchCritics().filter(c => c.trakt && c.overlap >= 5 && c.yes.length / c.overlap >= 0.6 && c.scores[s.id] != null).sort((a, b) => b.ag - a.ag).slice(0, 5); }catch(e){}
+  let sims = []; if (!m.length && S.useSim && TRAKT.list().length < 3){ try{ sims = critics().filter(c => c.sim && c.scores[s.id] != null).sort((a, b) => b.scores[s.id] - a.scores[s.id]).slice(0, 3); }catch(e){} }
+  const both = c => c.yes.filter(x => x.u && x.id !== s.id).slice(0, 2).map(x => esc(S.byId[x.id].n));
+  return (m.length ? '<h4 class="rv-h">Your Trakt matches</h4><ul class="cl-list">' + m.map(c => { const b = both(c), rv = c.review && c.review[s.id];
+      return '<li class="cl-real"><div class="cl-top"><a href="' + esc(c.url) + '" target="_blank" rel="noopener"><b>' + esc(c.name) + '</b></a><span class="cl-sc">' + fmt(c.scores[s.id] / 10) + '</span></div>' +
+        '<small>' + Math.round(c.yes.length / c.overlap * 100) + '% agreement with you on ' + c.overlap + ' shows' + (b.length ? '. You both loved ' + b.join(' and ') : '') + '.</small>' +
+        (rv ? '<p class="cl-rv">“' + esc(rv) + (rv.length >= 320 ? '…' : '') + '”</p>' : '') + '</li>'; }).join('') + '</ul>' : '') +
+    (sims.length ? '<ul class="cl-list">' + sims.map(c => '<li><b>' + esc(c.name) + '</b> <span class="tag">simulated</span><span class="cl-sc">' + fmt(c.scores[s.id] / 10) + '</span></li>').join('') + '</ul><p class="muted cl-note">These are simulated example critics until real ones are found on Mine › Critics.</p>' : '') +
+    '<div id="tmdb-rev"><p class="muted">Loading reviews…</p></div>' +
     '<button class="btn small" data-howgo="critics">Open Critics ›</button>';
 }
 function renderDetail(){
@@ -2200,7 +2291,7 @@ function renderDetail(){
       CAST.show(s.id).length ? '<div class="people">'+CAST.show(s.id).map(c => personBtn(c[0], c[1], c[2])).join('')+'</div><p class="muted cl-note">Tap anyone to see their other shows. Guest stars are on each episode.</p>' : '<p class="muted">No cast list for this show yet.</p>')+
     acc('like', '💡', 'Shows Like This', 'Similar vibe, with the reasons', '<div id="more-like">'+LIKE.moreHTML(s)+'</div>')+
     acc('watch', '📺', 'Where to Watch', 'Streaming, rent or buy', '<div id="watch" class="watch"></div>')+
-    acc('critics', '🎬', 'Critics Who Loved It', 'Simulated example critics', criticsLovedHTML(s))+
+    acc('critics', '🎬', 'Critics & Reviews', 'Trakt members who share your taste, and TMDB reviews', criticsLovedHTML(s))+
     (EMMY.sum(s.id).n ? acc('emmys', '🏅', 'Emmys', EMMY.sum(s.id).w+' won of '+EMMY.sum(s.id).n+' nominations', EMMY.showHTML(s)) : '')+
     acc('spoil', '⚠️', 'Spoilers', 'The whole story and how it ends', '<div id="sp-in"><p class="muted">Loading…</p></div>', true)+
     '<div class="sp-confirm" id="sp-confirm" hidden><p><b>Are you sure?</b> This reveals major plot points, including how the show ends.</p><div class="row"><button class="btn" id="sp-no">Not now</button><button class="btn primary" id="sp-yes">Show spoilers</button></div></div>'+
@@ -2553,28 +2644,51 @@ async function stepSheet(d){
 }
 
 /* ---------- critics view ---------- */
+// Look for real critics on Trakt (automatically once a week when the Critics page opens).
+async function traktFind(){
+  if (!navigator.onLine){ const p = $('#trakt-prog'); if (p) p.textContent = 'Needs an internet connection.'; return; }
+  const btn = $('#trakt-go'); if (btn) btn.disabled = true;
+  await TRAKT.build(t => { const p = $('#trakt-prog'); if (p) p.textContent = t; }).catch(() => null);
+  SIM_PICK_RESET(); if (S.tab === 'critics') renderCritics(); renderList(); if (S.current) renderDetail();
+}
+function SIM_PICK_RESET(){ if (Array.isArray(S.picked) && TRAKT.list().length >= 3 && S.picked.every(id => String(id).startsWith('sim'))){ S.picked = null; LS.set('picked', null); } }
+let TRAKT_AUTO = false;
 function renderCritics(){
+  if (!TRAKT_AUTO && navigator.onLine && Date.now() - TRAKT.when() > 7 * 864e5 && Object.keys(S.my).length >= 3){ TRAKT_AUTO = true; setTimeout(traktFind, 300); }
   const nMine = Object.keys(S.my).filter(id => S.byId[id]).length;
   const {pred, use, matched, pick} = predictions();
   const sim = S.useSim, imp = S.imported.length;
   $('#critic-note').innerHTML = (nMine < 3 ? '<b>Tell us about at least 3 shows you have seen to find your matches.</b> You have ' + nMine + ' so far. <button class="btn small" data-gotab="mine">Rate Shows</button> ' : 'Based on the ' + nMine + ' shows you have rated. ') +
-    (sim ? 'Honest note: for now these are <b>simulated example critics</b>, each built with a different taste so you can see how matching works. ' : '') +
+    (TRAKT.list().length >= 3 ? 'Your critics are <b>real Trakt members</b> who wrote about shows you liked; their public ratings are compared with yours. ' :
+      sim ? 'Until real critics are found, these are <b>simulated example critics</b>, each built with a different taste so you can see how matching works. ' : '') +
+    '<span class="tr-find"><button class="btn small" id="trakt-go">' + (TRAKT.when() ? 'Look again on Trakt' : 'Find real critics on Trakt') + '</button> <span id="trakt-prog">' + (TRAKT.when() ? 'Last looked ' + new Date(TRAKT.when()).toLocaleDateString() + '.' : '') + '</span></span> ' +
     (imp ? imp + ' real critic' + (imp > 1 ? 's' : '') + ' imported. ' : 'Real critic scores can be added under Data &amp; Keys.');
   const chip = (x, ok) => { const s = S.byId[x.id]; return '<button class="cr-chip' + (ok ? '' : ' no') + '" data-open="' + x.id + '" title="' + (ok ? (x.u ? 'You both liked it' : 'Neither of you liked it') : (x.u ? 'You liked it, they did not' : 'They liked it, you did not')) + '">' + (ok ? '✓ ' : '✗ ') + esc(s.n) + '<small>' + (ok ? (x.u ? 'both liked' : 'both didn\'t') : (x.u ? 'they didn\'t' : 'they did')) + '</small></button>'; };
-  const top = matched.filter(c => c.overlap > 0).slice(0, 8);
+  const MIN = 5; // shows rated by both of you before someone counts as a match
+  const top = matched.filter(c => c.overlap >= MIN).slice(0, 10), few = matched.filter(c => c.overlap > 0 && c.overlap < MIN).length;
+  const mine10 = id => { const v = S.my[id]; return v ? (S.myQ[id] ? QK[S.myQ[id]].e + ' ' : '') + v : '–'; };
+  const rowHTML = (x, ok, c) => { const s = S.byId[x.id]; return '<button class="cr-sbs' + (ok ? '' : ' no') + '" data-open="' + x.id + '"><span class="cr-n">' + (ok ? '✓ ' : '✗ ') + esc(s.n) + '</span>' +
+    '<span class="cr-v"><small>You</small>' + mine10(x.id) + '</span><span class="cr-v"><small>Them</small>' + fmt(c.scores[x.id] / 10) + '</span></button>'; };
   $('#critic-list').innerHTML = top.length ? top.map(c => {
     const k = c.yes.length, n = c.overlap, pct = Math.round(k / n * 100), col = k > n / 2 ? '#2e9e48' : k === n / 2 ? 'var(--muted)' : '#e0623c';
-    const loves = Object.keys(c.scores).filter(id => S.byId[id] && !S.my[id] && !WL.get(id) && c.scores[id] >= c.mean + 8).sort((a, b) => c.scores[b] - c.scores[a] || (S.byId[b]._score || 0) - (S.byId[a]._score || 0)).slice(0, 3);
-    return '<div class="critic2"><div class="cr-top"><div style="min-width:0"><div class="nm">' + esc(c.name) + (c.sim ? '<span class="tag">simulated</span>' : '') + '</div>' +
-      '<div class="cr-ag" style="color:' + col + '">Agrees with you on ' + k + ' of ' + n + ' show' + (n === 1 ? '' : 's') + '</div></div>' +
+    const both = c.yes.filter(x => x.u).sort((a, b) => (S.my[b.id] || 0) - (S.my[a.id] || 0) || c.scores[b.id] - c.scores[a.id]);
+    const loves = Object.keys(c.scores).filter(id => S.byId[id] && !S.my[id] && !WL.get(id) && c.scores[id] >= Math.max(80, c.mean + 5)).sort((a, b) => c.scores[b] - c.scores[a] || (S.byId[b]._score || 0) - (S.byId[a]._score || 0)).slice(0, 8);
+    const rows = c.yes.map(x => [x, true]).concat(c.no.map(x => [x, false])).sort((a, b) => (S.my[b[0].id] || 0) - (S.my[a[0].id] || 0));
+    const names = both.slice(0, 3).map(x => esc(S.byId[x.id].n));
+    const nameList = names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0] || '';
+    return '<div class="critic2"><div class="cr-top"><div style="min-width:0"><div class="nm">' + (c.url ? '<a href="' + esc(c.url) + '" target="_blank" rel="noopener">' + esc(c.name) + '</a><span class="tag tr">Trakt member</span>' : esc(c.name)) + (c.sim ? '<span class="tag">simulated</span>' : '') + '</div>' +
+      '<div class="cr-ag" style="color:' + col + '"><b>' + pct + '% agreement</b> on ' + n + ' shows you both rated</div></div>' +
       '<label class="cr-use"><input type="checkbox" data-critic="' + esc(c.id) + '" ' + (pick.has(c.id) ? 'checked' : '') + '> Use for picks</label></div>' +
       '<div class="cr-bar" aria-hidden="true"><i style="width:' + pct + '%;background:' + col + '"></i></div>' +
-      (k ? '<div class="cr-row"><span class="cr-l">You agree on</span>' + c.yes.slice(0, 6).map(x => chip(x, true)).join('') + '</div>' : '') +
-      (c.no.length ? '<div class="cr-row"><span class="cr-l">You disagree on</span>' + c.no.slice(0, 4).map(x => chip(x, false)).join('') + '</div>' : '') +
-      (loves.length ? '<div class="cr-row"><span class="cr-l">Loves that you haven\'t seen</span>' + loves.map(id => '<button class="cr-chip love" data-open="' + id + '">❤️ ' + esc(S.byId[id].n) + '</button>').join('') + '</div>' : '') +
+      (loves.length && nameList ? '<p class="cr-because">They also loved <b>' + nameList + '</b>, so you might like their other favorites:</p><div class="tiles cr-tiles">' + loves.map(id => tileHTML(S.byId[id])).join('') + '</div>' : '') +
+      '<div class="cr-row"><span class="cr-l">Side by side: ' + k + ' agree, ' + c.no.length + ' disagree</span></div>' +
+      '<div class="cr-list">' + rows.slice(0, 12).map(([x, ok]) => rowHTML(x, ok, c)).join('') + '</div>' +
+      (rows.length > 12 ? '<details class="cr-more"><summary>Show all ' + rows.length + ' (' + (rows.length - 12) + ' more)</summary><div class="cr-list">' + rows.slice(12).map(([x, ok]) => rowHTML(x, ok, c)).join('') + '</div></details>' : '') +
       '</div>'; }).join('') +
     (Array.isArray(S.picked) ? '<div class="row" style="margin-top:8px"><button class="btn small" id="auto-pick">Pick the best matches for me</button></div>' : '')
-    : '<div class="empty">No matches yet. Tap ❤️ 👍 or 👎 on a few shows you have seen and the critics who agree with you show up here.</div>';
+    : '<div class="empty">' + (few ? few + ' possible match' + (few > 1 ? 'es' : '') + ' so far, but you share fewer than ' + MIN + ' rated shows with each, which is not enough to judge. Rate a few more shows you have seen.' :
+      'No matches yet. Tap ❤️ 👍 or 👎 on a few shows you have seen and the people who agree with you show up here.') + '</div>';
+  LIKE.pics();
   const recs = Object.entries(pred).filter(([id]) => !S.my[id]).sort((a,b)=>b[1].v-a[1].v).slice(0, 40);
   $('#rec-list').innerHTML = recs.length ? recs.map(([id, p]) => { const s = S.byId[id];
     return '<button class="rec" data-open="'+id+'">'+badge(p.v)+'<div style="min-width:0"><div class="t" style="font-weight:650">'+WL.tag(s.id)+esc(s.n)+'</div><div class="m" style="font-size:12px;color:var(--muted)">'+esc([years(s), (s.g||[]).slice(0,3).join(', ')].join(' · '))+' · liked by '+p.k+' of your critics</div>'+strip(s)+'</div></button>'; }).join('')
@@ -2906,6 +3020,7 @@ function wire(){
     if (e.target.id === 'back'){ closeShow(); return; }
     if (e.target.id === 'flip'){ S.gridMode = S.gridMode==='cols'?'rows':'cols'; LS.set('gridMode', S.gridMode); renderDetail(); return; }
     if (e.target.id === 'auto-pick'){ S.picked = null; LS.set('picked', null); renderCritics(); return; }
+    if (e.target.id === 'trakt-go'){ traktFind(); return; }
     const hb = e.target.closest('table.heat button[data-s], .xt-ep'); if (hb){ epDetail(hb.dataset.s, hb.dataset.e); return; }
     if (e.target.closest('[data-close]')){ closeSheet(); return; }
     const pb = e.target.closest('[data-person]'); if (pb){
