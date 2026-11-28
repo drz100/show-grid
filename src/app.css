@@ -959,3 +959,14 @@ details.cr-more > summary{cursor:pointer;font-size:13px;font-weight:650;color:va
 .sem-offer{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-top:10px;padding:10px 12px;border:1px dashed var(--accent);border-radius:12px}
 .sem-offer b{width:100%}
 .sem-offer span{flex:1 1 200px;font-size:13.5px;color:var(--muted)}
+
+/* 3.13: I'm Looking For… */
+.lk-row input{flex:1 1 220px;min-width:0}
+.lk-ex{margin-top:8px}
+.lk-chip{cursor:pointer;font:inherit;font-size:13px}
+.lk-sum{margin:12px 0 8px}
+.lk-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.lk-item{display:flex;flex-direction:column;gap:4px;min-width:0}
+.lk-item .tile{width:100%}
+.lk-why{margin:0;font-size:12.5px;color:var(--muted);line-height:1.3}
+@media (max-width:479px){ .lk-list{grid-template-columns:1fr 1fr} }

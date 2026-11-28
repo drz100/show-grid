@@ -2,8 +2,8 @@
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '58', APP_NOTE = 'Optional search by meaning for Find an Episode';
-const APP_LABEL = '3.12';
+const APP_VERSION = '59', APP_NOTE = 'New: I\'m Looking For… Describe the kind of show you want and get matches with reasons';
+const APP_LABEL = '3.13';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1950,7 +1950,8 @@ function wire(){
 function setTab(t){
   if (t === 'shows') t = 'browse';
   S.tab = t; window.scrollTo(0, 0); MENU.mark(t);
-  ['browse','wl','top','like','find','binge','critics','mine','emmys','data'].forEach(v => { $('#v-'+v).hidden = v !== t; });
+  ['browse','wl','top','look','like','find','binge','critics','mine','emmys','data'].forEach(v => { $('#v-'+v).hidden = v !== t; });
+  if (t==='look') LOOK.renderTab();
   if (t==='find'){ const q = $('#fe-q'); if (q && !q.value && window.innerWidth >= 740) q.focus(); }
   if (t==='wl') WL.render();
   if (t==='browse' && S.current && S.byId[S.current]) WATCH.fill(S.byId[S.current]);
@@ -2545,6 +2546,116 @@ const SCORES = (function(){
    Uses Wikipedia's search across its episode articles (full plot write-ups, so small details like "a flute" are there),
    then matches each article to the show, season and episode in Season Grid. Needs a connection; results are kept on
    this device, so a search you have done before also works offline. */
+/* ---------- I'm Looking For… ----------
+   Turns a description ("a post-apocalyptic comedy with grit") into ideas (post-apocalyptic, comedy, gritty), scores
+   every show on how many it fits (genres, tags, summary), adds meaning matching when Smarter Search is on, then
+   leans toward your taste. Each result says why it matched. */
+const LOOK = (function(){
+  const has = (s, t) => TAGS.of(s).has(t), G = (s, g) => (s.g || []).includes(g), sum = s => (s.sum || '').toLowerCase();
+  // [label, what you might type, does a show fit?, how the reason reads]
+  const IDEAS = [
+    ['post-apocalyptic', /apocalyp|end of the world|wasteland|collapse of (society|civili)|after the (fall|end)|nuclear (war|fallout)|survivors? of/, s => has(s, 'post-apocalyptic') || /apocalyp|wasteland|end of the world|nuclear (war|holocaust|winter)|almost nothing left|civilization (has )?(collapsed|fallen|ended)|after the bombs/.test(sum(s))],
+    ['comedy', /comed|funny|hilarious|laugh|humou?r|sitcom|witty|silly|goofy/, s => G(s, 'Comedy')],
+    ['gritty', /grit|gritty|bleak|brutal|violent|harsh|raw\b|dark\b|edgy|intense|ruthless|grim/, s => ['Crime', 'Thriller', 'Horror', 'War'].some(g => G(s, g)) || (G(s, 'Action') && G(s, 'Drama')) || has(s, 'dark comedy') || /brutal|violent|gritty|bleak|harsh|ruthless|savage|deadly|grim|unforgiving|have nots|lawless/.test(sum(s))],
+    ['feel-good', /feel[- ]good|cozy|cosy|wholesome|heartwarming|uplifting|comfort|lighthearted|light[- ]hearted|sweet|gentle|warm/, s => (G(s, 'Comedy') || G(s, 'Family') || G(s, 'Romance')) && !['Crime', 'Horror', 'Thriller', 'War'].some(g => G(s, g))],
+    ['drama', /\bdrama/, s => G(s, 'Drama')], ['horror', /horror|scary|terrif|creepy|frighten/, s => G(s, 'Horror')],
+    ['sci-fi', /sci[- ]?fi|science fiction|futur|space|alien|robot|dystop/, s => G(s, 'Science-Fiction') || has(s, 'space') || has(s, 'aliens') || has(s, 'dystopia')],
+    ['fantasy', /fantasy|magic|dragon|sword|wizard|myth/, s => G(s, 'Fantasy') || has(s, 'magic') || has(s, 'dragons')],
+    ['crime', /crime|criminal|gangster|mob\b|mafia|heist|cartel|drug/, s => G(s, 'Crime') || has(s, 'organized crime') || has(s, 'heist')],
+    ['mystery', /myster|whodunn?it|detective|murder|puzzle|investigat/, s => G(s, 'Mystery') || has(s, 'detective') || has(s, 'mystery box')],
+    ['thriller', /thrill|suspense|tense|edge of (my|your) seat|nail[- ]?biting/, s => G(s, 'Thriller')],
+    ['romance', /romanc|romantic|love story|relationship/, s => G(s, 'Romance')],
+    ['action', /action|fight|explosi|chase|shootout/, s => G(s, 'Action')],
+    ['adventure', /adventur|quest|journey|explor|road trip/, s => G(s, 'Adventure') || has(s, 'road trip')],
+    ['historical', /histor|period|victorian|medieval|ancient|world war|1[5-9]\d0s|century/, s => G(s, 'History') || has(s, 'period drama')],
+    ['war', /\bwar\b|military|soldier|army|battle/, s => G(s, 'War') || has(s, 'war')],
+    ['western', /western|cowboy|frontier|wild west/, s => G(s, 'Western')],
+    ['animated', /animat|cartoon/, s => s.t === 'Animation'], ['anime', /anime/, s => has(s, 'anime')],
+    ['documentary', /documentar|true story|real life/, s => s.t === 'Documentary' || has(s, 'true story')],
+    ['family', /family|kids|children|all ages/, s => G(s, 'Family') || G(s, 'Children')],
+    ['supernatural', /supernatural|ghost|paranormal|vampire|werewol|witch|demon|occult/, s => G(s, 'Supernatural') || ['ghosts', 'vampires', 'werewolves', 'monsters'].some(t => has(s, t))],
+    ['short', /short|quick|miniseries|limited series|one season|weekend|binge/, s => has(s, 'miniseries') || has(s, 'one and done') || has(s, 'binge-worthy')],
+    ['British', /british|\buk\b|england|english/, s => s.c === 'GB'],
+    ['smart', /smart|clever|intelligent|cerebral|thought[- ]provoking|mind[- ]bending/, s => has(s, 'psychological') || has(s, 'plot twists') || (s._score || 0) >= 8.3],
+    ['weird', /weird|surreal|absurd|bizarre|strange|quirky|offbeat/, s => has(s, 'absurd humor')],
+    ['satire', /satir|parod|spoof/, s => has(s, 'satire')],
+    ['highly rated', /best|great|acclaimed|award|masterpiece|top[- ]rated|highly rated/, s => (s._score || 0) >= 8.3 || has(s, 'Emmy winner')],
+  ];
+  const STOP = new Set('a an the and or with of in on for about to i im looking show series something some like that is it set where who what when kind type sort want need tv shows one please'.split(' '));
+  function ideas(q){
+    const lq = q.toLowerCase(), out = IDEAS.filter(([, re]) => re.test(lq)).map(([l, , f]) => ({l, f}));
+    // Any tag named in the description counts too ("time travel", "heist", "small town").
+    TAGS.list().map(([t]) => t).filter(t => t.length > 3 && lq.includes(t.toLowerCase())).sort((a, b) => b.length - a.length).forEach(t => { if (!out.some(x => x.l.includes(t))) out.push({l: t, f: s => has(s, t)}); });
+    // Leftover words are looked for in the show's summary.
+    const covered = IDEAS.filter(([, re]) => re.test(lq)).map(([, re]) => re);
+    const words = lq.replace(/[^a-z0-9' -]+/g, ' ').split(/\s+/).filter(w => w.length > 3 && !STOP.has(w) && !covered.some(re => re.test(w)) && !out.some(x => x.l.includes(w)));
+    return {ideas: out, words};
+  }
+  let SV = null; // show vectors for meaning matching
+  async function showVecs(prog){
+    if (SV) return SV; const key = 'lkv:' + (S.shows.length) + ':' + (META.fetched || '');
+    const got = await IDB.get(key); if (got && got.length === S.shows.length) return (SV = got);
+    const v = [];
+    for (let i = 0; i < S.shows.length; i += 24){
+      const part = S.shows.slice(i, i + 24).map(s => s.n + '. ' + (s.g || []).join(', ') + '. ' + [...TAGS.of(s)].slice(0, 8).join(', ') + '. ' + (s.sum || ''));
+      const r = await SEM.vecs(part); r.forEach(x => v.push(x.map(y => Math.round(y * 1000) / 1000)));
+      prog && prog(Math.round(v.length / S.shows.length * 100));
+    }
+    IDB.set(key, v); return (SV = v);
+  }
+  let runN = 0;
+  async function run(){
+    const qi = $('#lk-q'), out = $('#lk-out'); const q = qi.value.trim(); if (!q){ out.innerHTML = ''; return; }
+    const my = ++runN, {ideas: ID, words} = ideas(q);
+    let cos = null;
+    if (SEM.ready()){
+      out.innerHTML = '<p class="muted">Reading every show for meaning…</p>';
+      try{ const sv = await showVecs(p => { if (my === runN) out.innerHTML = '<p class="muted">Getting every show ready for meaning matching (' + p + '%). This happens once.</p>'; });
+        const qv = (await SEM.vecs([q]))[0]; cos = sv.map(v => SEM.dot(qv, v)); }catch(e){ cos = null; }
+      if (my !== runN) return;
+    } else if (SEM.on()) SEM.load();
+    if (!ID.length && !words.length && !cos){ out.innerHTML = '<p class="fe-none"><b>Tell me a bit more.</b> Try a mood, a genre or a setting, like "a cozy British mystery" or "a smart sci-fi thriller".</p>'; return; }
+    let pred = {}; try{ pred = predictions().pred; }catch(e){}
+    const df = {}; words.forEach(w => { df[w] = S.shows.filter(s => sum(s).includes(w)).length; });
+    const res = [], N = S.shows.length;
+    // Rarer ideas count more: "post-apocalyptic" says more than "comedy".
+    const fits = S.shows.map(s => ID.map(x => { try{ return !!x.f(s); }catch(e){ return false; } }));
+    const wI = ID.map((x, k) => 1 + Math.log(N / (1 + fits.filter(f => f[k]).length))), wW = words.map(w => 0.5 * (1 + Math.log(N / (1 + df[w]))));
+    const parts = wI.reduce((a, b) => a + b, 0) + wW.reduce((a, b) => a + b, 0);
+    S.shows.forEach((s, i) => {
+      const hit = ID.filter((x, k) => fits[i][k]).map(x => x.l);
+      const wh = words.filter(w => sum(s).includes(w));
+      let fit = parts ? (ID.reduce((a, x, k) => a + (fits[i][k] ? wI[k] : 0), 0) + words.reduce((a, w, k) => a + (sum(s).includes(w) ? wW[k] : 0), 0)) / parts : 0;
+      const c = cos ? cos[i] : null;
+      if (c != null) fit = parts ? 0.6 * fit + 0.4 * Math.max(0, Math.min(1, (c - 0.15) / 0.4)) : Math.max(0, Math.min(1, (c - 0.15) / 0.4));
+      if (fit < 0.5) return;
+      const taste = pred[s.id] ? pred[s.id].v : (s._score || 6);
+      res.push({s, fit, hit, wh, c, rank: fit * 0.75 + (taste / 10) * 0.25 + (S.my[s.id] ? -0.2 : 0)});
+    });
+    res.sort((a, b) => b.rank - a.rank);
+    const why = x => { const bits = x.hit.map(h => h[0].toUpperCase() + h.slice(1)).concat(x.wh.map(w => '“' + w + '”'));
+      const p = pred[x.s.id]; return (bits.length ? bits.join(' · ') : 'Close in spirit to what you described') + (x.c != null && x.c > 0.45 && bits.length ? ' · close in spirit' : '') +
+        (S.my[x.s.id] ? ' · you rated it ' + S.my[x.s.id] : p ? ' · your critics predict ' + fmt(p.v) : ''); };
+    const all = ID.length + words.length, full = res.filter(x => x.hit.length + x.wh.length === all && all > 1);
+    out.innerHTML = res.length ? '<p class="lk-sum">' + (all ? 'Looking for: <b>' + ID.map(x => esc(x.l)).concat(words.map(w => '“' + esc(w) + '”')).join(' + ') + '</b>. ' : '') +
+        (full.length ? full.length + ' show' + (full.length > 1 ? 's fit' : ' fits') + ' all of it.' : all > 1 ? 'Nothing fits all of it, so these fit most of it.' : '') + '</p>' +
+        '<div class="lk-list">' + res.slice(0, 24).map(x => '<div class="lk-item">' + tileHTML(x.s) + '<p class="lk-why">' + esc(why(x)) + '</p></div>').join('') + '</div>'
+      : '<p class="fe-none"><b>No strong match.</b> Try fewer details or other words.</p>';
+    LIKE.pics();
+  }
+  const EX = ['a post-apocalyptic comedy with grit', 'a cozy British mystery', 'a smart sci-fi thriller', 'a short dark comedy to binge this weekend', 'a feel-good workplace comedy', 'a gritty crime drama with a great ending'];
+  let wired = false;
+  function renderTab(){
+    SEM.paint(); $('#lk-ex').innerHTML = EX.map(x => '<button class="chip lk-chip" data-lkex="' + esc(x) + '">' + esc(x) + '</button>').join('');
+    if (!SEM.on()) $('.lk-sem').innerHTML = 'Tip: turn on <b>Smarter search</b> under Find an Episode or Data &amp; Keys and this will also match by meaning.';
+    if (wired) return; wired = true;
+    $('#lk-go').addEventListener('click', run);
+    $('#lk-q').addEventListener('keydown', e => { if (e.key === 'Enter'){ run(); e.target.blur(); } });
+    $('#lk-ex').addEventListener('click', e => { const b = e.target.closest('[data-lkex]'); if (!b) return; $('#lk-q').value = b.dataset.lkex; run(); });
+    $('#lk-out').addEventListener('click', e => { const t = e.target.closest('[data-tile]'); if (!t) return; e.stopPropagation(); setTab('browse'); openShow(+t.dataset.tile); });
+  }
+  return {renderTab, run, ideas};
+})();
 /* ---------- Search by meaning (optional, about 25 MB) ----------
    A small sentence model (all-MiniLM-L6-v2) runs on the device and compares what you remember with each
    episode's plot. It only adjusts the order of what keyword search found; if it can't load, Find works as before. */
@@ -2595,7 +2706,7 @@ const SEM = (function(){
     $$('.sem-st').forEach(el => { el.innerHTML = label(); });
     $$('[data-semtoggle]').forEach(el => { el.checked = on(); });
   }
-  return {on, enable, load, boost, label, paint, state: () => state};
+  return {on, enable, load, boost, label, paint, state: () => state, ready: () => !!ext && on(), vecs, dot};
 })();
 const FIND = (function(){
   const API = 'https://en.wikipedia.org/w/api.php?format=json&origin=*&formatversion=2&';
@@ -2985,7 +3096,7 @@ const WL = (function(){
 
 /* ---------- Menu: All Shows, Discover, Mine and Settings, always on one line ---------- */
 const MENU = (function(){
-  const GROUP = {top: 'discover', binge: 'discover', like: 'discover', find: 'discover', emmys: 'discover', mine: 'mine', critics: 'mine', data: 'more'};
+  const GROUP = {look: 'discover', top: 'discover', binge: 'discover', like: 'discover', find: 'discover', emmys: 'discover', mine: 'mine', critics: 'mine', data: 'more'};
   let open = null;
   function close(){ if (!open) return; $('#dd-' + open).hidden = true; $('[data-dd="' + open + '"]').setAttribute('aria-expanded', 'false'); open = null; }
   function toggle(k){ const was = open; close(); if (was === k) return; open = k; $('#dd-' + k).hidden = false; $('[data-dd="' + k + '"]').setAttribute('aria-expanded', 'true'); }

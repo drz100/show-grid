@@ -10,6 +10,7 @@
         <div class="dd-m" id="dd-discover" hidden>
           <button data-tab="top">🏆 Top 25</button>
           <button data-tab="binge">🍿 Binge-Worthy</button>
+          <button data-tab="look">🧭 I'm Looking For…</button>
           <button data-tab="like">💡 Like This</button>
           <button data-tab="find">🔎 Find an Episode</button>
           <button data-tab="emmys">🏅 Emmys</button>
@@ -117,6 +118,16 @@
       </div>
     </section>
 
+    <section class="view" id="v-look" hidden>
+      <div class="panel">
+        <h3>🧭 I'm Looking For…</h3>
+        <p class="note">Describe the kind of show you're in the mood for, in your own words. Season Grid matches it against every show's story, genres, tags and tone, then puts the ones you're likely to enjoy first.</p>
+        <div class="row lk-row"><input type="search" id="lk-q" placeholder="a post-apocalyptic comedy with grit" autocomplete="off" enterkeyhint="search"><button class="btn primary" id="lk-go">Find Shows</button></div>
+        <div class="chips lk-ex" id="lk-ex"></div>
+        <p class="muted sem-st lk-sem"></p>
+        <div id="lk-out"></div>
+      </div>
+    </section>
     <section class="view" id="v-like" hidden>
       <div class="panel">
         <h3>If You Like These, You Might Like…</h3>
