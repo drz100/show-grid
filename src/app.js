@@ -2,8 +2,8 @@
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '37', APP_NOTE = 'a tidier one-line menu: All Shows, Discover, Mine and Settings, Nov 28';
-const APP_LABEL = '2.14';
+const APP_VERSION = '38', APP_NOTE = 'the intro waits for a big Start button, with pictures cycling until you tap it, Nov 28';
+const APP_LABEL = '2.15';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1875,24 +1875,28 @@ const SPLASH = (function(){
     // Very first launch, before anything is saved: load the hand-picked ones straight from the internet.
     if (!ok.length && navigator.onLine) ok = all;
     for (let i = ok.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [ok[i], ok[j]] = [ok[j], ok[i]]; }
-    return ok.slice(0, 4).map(([x, u]) => ({u, x}));
+    return ok.map(([x, u]) => ({u, x}));
   }
+  const load = ({u, x}) => new Promise(res => { const im = new Image(); im.alt = ''; im.style.objectPosition = x + '% 40%';
+    im.onload = () => (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(() => res(im)); im.onerror = () => res(null); im.src = u; setTimeout(() => res(null), 4000); });
   async function start(){
     const s = el(); if (!s) return;
     if (/nosplash/.test(location.search)){ s.remove(); return; }
-    s.addEventListener('click', done); document.addEventListener('keydown', done, {once: true});
-    timer = setTimeout(done, 3800);
-    const pics = await pictures();
-    if (pics.length && !gone){
-      // Load the pictures from the device before showing them, then fade through them one after another.
-      const imgs = await Promise.all(pics.slice(0, 3).map(({u, x}) => new Promise(res => { const im = new Image(); im.alt = ''; im.style.objectPosition = x + '% 40%'; im.onload = () => (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(() => res(im)); im.onerror = () => res(null); im.src = u; setTimeout(() => res(null), 1200); })));
-      const good = imgs.filter(Boolean);
-      if (good.length && !gone){ const bg = s.querySelector('.sp-bg'); s.classList.add('has-pics');
-        good.forEach((im, i) => { im.style.animationDelay = (i * 1.15) + 's'; bg.appendChild(im); }); }
-    }
+    // The intro stays until Start is tapped (or Enter is pressed); the pictures keep cycling meanwhile.
+    const btn = $('#sp-start'); btn.addEventListener('click', done);
+    document.addEventListener('keydown', key);
+    const pics = await pictures(); if (!pics.length || gone) return;
+    const bg = s.querySelector('.sp-bg'), shown = [];
+    // Show each picture only once it has fully loaded, so nothing ever appears half drawn.
+    const add = im => { if (!im || gone) return; bg.appendChild(im); shown.push(im); if (shown.length === 1){ s.classList.add('has-pics'); requestAnimationFrame(() => requestAnimationFrame(() => im.classList.add('on'))); } };
+    add(await load(pics[0]));
+    (async () => { for (const p of pics.slice(1)){ if (gone) return; add(await load(p)); } })();
+    let at = 0;
+    timer = setInterval(() => { if (gone || shown.length < 2) return; shown[at].classList.remove('on'); at = (at + 1) % shown.length; const im = shown[at]; im.classList.remove('on'); void im.offsetWidth; im.classList.add('on'); }, 3600);
   }
+  function key(e){ if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape'){ e.preventDefault(); done(); } }
   function done(){
-    if (gone) return; gone = true; clearTimeout(timer);
+    if (gone) return; gone = true; clearInterval(timer); document.removeEventListener('keydown', key);
     const s = el(); if (s){ s.classList.add('out'); setTimeout(() => s.remove(), 350); }
     if (!LS.get('welcomed', false)) welcome();
   }

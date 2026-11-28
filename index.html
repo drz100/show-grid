@@ -381,7 +381,7 @@ button.brand:active{opacity:.7}
 .tagchip.on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
 
 /* Intro screen */
-#splash{position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:#0f1420;color:#fff;overflow:hidden;cursor:pointer;transition:opacity .3s}
+#splash{position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:#0f1420;color:#fff;overflow:hidden;transition:opacity .3s}
 #splash.out{opacity:0;pointer-events:none}
 .sp-bg{position:absolute;inset:0}
 .sp-bg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transform:scale(1.08);animation:spfade 2.4s ease-in-out forwards}
@@ -495,7 +495,9 @@ body.ov-on{overflow:hidden}
 @media (min-width:740px){ .sheet{max-height:calc(var(--vvh,100dvh) - 32px)} .ov-box{max-height:calc(var(--vvh,100dvh) * .88)} }
 
 /* 2.13: intro pictures fill the screen at full resolution; each is framed on its subject */
-#splash.has-pics .sp-bg img{object-fit:cover;transform:none;animation:spfade2 1.6s ease-in-out forwards}
+#splash.has-pics .sp-bg img{object-fit:cover;opacity:0;transform:scale(1);animation:none;transition:opacity 1.2s ease-in-out}
+#splash.has-pics .sp-bg img.on{opacity:1;animation:spzoom 5s ease-out forwards}
+@keyframes spzoom{from{transform:scale(1)}to{transform:scale(1.05)}}
 @keyframes spfade2{0%{opacity:0}30%{opacity:1}100%{opacity:1}}
 #splash.has-pics::after{background:linear-gradient(180deg,rgba(10,14,22,.15) 0%,rgba(10,14,22,.1) 35%,rgba(10,14,22,.75) 70%,rgba(10,14,22,.92) 100%)}
 #splash.has-pics .sp-c{align-self:end;padding-bottom:calc(70px + env(safe-area-inset-bottom))}
@@ -542,9 +544,16 @@ body.ov-on{overflow:hidden}
 .more-btn{display:inline-block;border:0;background:none;color:var(--accent);font:inherit;font-size:14px;font-weight:700;padding:2px 0 6px;cursor:pointer}
 @media (max-width:739px){ .start-ways{gap:6px} .sw-btn small{font-size:11.5px} }
 .gk-row{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;margin:2px 0 6px}.gk-row span{display:inline-flex;align-items:center;gap:5px}
+
+/* 2.15: the intro waits for a big Start button */
+.sp-start{display:block;margin:26px auto 0;min-width:220px;border:0;background:#1a7f37;color:#fff;font:inherit;font-size:20px;font-weight:800;letter-spacing:.02em;padding:16px 40px;border-radius:999px;cursor:pointer;box-shadow:0 8px 28px rgba(0,0,0,.45)}
+.sp-start:hover{background:#1f9142}.sp-start:active{background:#14662c;transform:scale(.98)}
+.sp-start:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#splash.has-pics .sp-c{padding-bottom:calc(44px + env(safe-area-inset-bottom))}
+@media (prefers-reduced-motion: reduce){#splash.has-pics .sp-bg img.on{animation:none}}
 </style>
 </head><body>
-<div id="splash" aria-hidden="true"><div class="sp-bg"></div><div class="sp-c"><div class="sp-grid"><b style="--d:0"></b><b style="--d:7"></b><b style="--d:14"></b><b style="--d:1"></b><b style="--d:8"></b><b style="--d:15"></b><b style="--d:2"></b><b style="--d:9"></b><b style="--d:16"></b><b style="--d:3"></b><b style="--d:10"></b><b style="--d:17"></b><b style="--d:4"></b><b style="--d:11"></b><b style="--d:18"></b><b style="--d:5"></b><b style="--d:12"></b><b style="--d:19"></b><b style="--d:6"></b><b style="--d:13"></b></div><h1>Season Grid</h1><p>Every season, every episode, at a glance</p></div><span class="sp-tap">Tap to start</span></div>
+<div id="splash" role="dialog" aria-label="Season Grid intro"><div class="sp-bg"></div><div class="sp-c"><div class="sp-grid"><b style="--d:0"></b><b style="--d:7"></b><b style="--d:14"></b><b style="--d:1"></b><b style="--d:8"></b><b style="--d:15"></b><b style="--d:2"></b><b style="--d:9"></b><b style="--d:16"></b><b style="--d:3"></b><b style="--d:10"></b><b style="--d:17"></b><b style="--d:4"></b><b style="--d:11"></b><b style="--d:18"></b><b style="--d:5"></b><b style="--d:12"></b><b style="--d:19"></b><b style="--d:6"></b><b style="--d:13"></b></div><h1>Season Grid</h1><p>Every Season, Every Episode, at a Glance</p><button type="button" class="sp-start" id="sp-start">Start</button></div></div>
 <div class="app">
   <header class="top">
     <button class="brand" id="home-btn" aria-label="Season Grid home: show all shows"><i aria-hidden="true"><b style="background:#1a7f37"></b><b style="background:#7cc24a"></b><b style="background:#f2c94c"></b><b style="background:#f2994a"></b><b style="background:#1a7f37"></b><b style="background:#e05252"></b></i>Season Grid</button>
@@ -830,8 +839,8 @@ body.ov-on{overflow:hidden}
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '37', APP_NOTE = 'a tidier one-line menu: All Shows, Discover, Mine and Settings, Nov 28';
-const APP_LABEL = '2.14';
+const APP_VERSION = '38', APP_NOTE = 'the intro waits for a big Start button, with pictures cycling until you tap it, Nov 28';
+const APP_LABEL = '2.15';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2703,24 +2712,28 @@ const SPLASH = (function(){
     // Very first launch, before anything is saved: load the hand-picked ones straight from the internet.
     if (!ok.length && navigator.onLine) ok = all;
     for (let i = ok.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [ok[i], ok[j]] = [ok[j], ok[i]]; }
-    return ok.slice(0, 4).map(([x, u]) => ({u, x}));
+    return ok.map(([x, u]) => ({u, x}));
   }
+  const load = ({u, x}) => new Promise(res => { const im = new Image(); im.alt = ''; im.style.objectPosition = x + '% 40%';
+    im.onload = () => (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(() => res(im)); im.onerror = () => res(null); im.src = u; setTimeout(() => res(null), 4000); });
   async function start(){
     const s = el(); if (!s) return;
     if (/nosplash/.test(location.search)){ s.remove(); return; }
-    s.addEventListener('click', done); document.addEventListener('keydown', done, {once: true});
-    timer = setTimeout(done, 3800);
-    const pics = await pictures();
-    if (pics.length && !gone){
-      // Load the pictures from the device before showing them, then fade through them one after another.
-      const imgs = await Promise.all(pics.slice(0, 3).map(({u, x}) => new Promise(res => { const im = new Image(); im.alt = ''; im.style.objectPosition = x + '% 40%'; im.onload = () => (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(() => res(im)); im.onerror = () => res(null); im.src = u; setTimeout(() => res(null), 1200); })));
-      const good = imgs.filter(Boolean);
-      if (good.length && !gone){ const bg = s.querySelector('.sp-bg'); s.classList.add('has-pics');
-        good.forEach((im, i) => { im.style.animationDelay = (i * 1.15) + 's'; bg.appendChild(im); }); }
-    }
+    // The intro stays until Start is tapped (or Enter is pressed); the pictures keep cycling meanwhile.
+    const btn = $('#sp-start'); btn.addEventListener('click', done);
+    document.addEventListener('keydown', key);
+    const pics = await pictures(); if (!pics.length || gone) return;
+    const bg = s.querySelector('.sp-bg'), shown = [];
+    // Show each picture only once it has fully loaded, so nothing ever appears half drawn.
+    const add = im => { if (!im || gone) return; bg.appendChild(im); shown.push(im); if (shown.length === 1){ s.classList.add('has-pics'); requestAnimationFrame(() => requestAnimationFrame(() => im.classList.add('on'))); } };
+    add(await load(pics[0]));
+    (async () => { for (const p of pics.slice(1)){ if (gone) return; add(await load(p)); } })();
+    let at = 0;
+    timer = setInterval(() => { if (gone || shown.length < 2) return; shown[at].classList.remove('on'); at = (at + 1) % shown.length; const im = shown[at]; im.classList.remove('on'); void im.offsetWidth; im.classList.add('on'); }, 3600);
   }
+  function key(e){ if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape'){ e.preventDefault(); done(); } }
   function done(){
-    if (gone) return; gone = true; clearTimeout(timer);
+    if (gone) return; gone = true; clearInterval(timer); document.removeEventListener('keydown', key);
     const s = el(); if (s){ s.classList.add('out'); setTimeout(() => s.remove(), 350); }
     if (!LS.get('welcomed', false)) welcome();
   }
