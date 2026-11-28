@@ -2,8 +2,8 @@
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '45', APP_NOTE = 'clearer Watchlist buttons and an easy Create Your Watchlist start, Nov 28';
-const APP_LABEL = '3.3';
+const APP_VERSION = '46', APP_NOTE = 'a simpler Not Yet or Watched watchlist, Critics Who Agree With You explained, and a few helpful tips, Nov 28';
+const APP_LABEL = '3.4';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -154,6 +154,9 @@ function critics(){
 }
 function matchCritics(){
   const mine = Object.entries(S.my).filter(([id]) => S.byId[id]);
+  const myMean = mine.length ? mine.reduce((a, p) => a + p[1], 0) / mine.length : 7.5;
+  // You liked it: a reaction other than Didn't Like It, or a rating at or above your own average.
+  const youLike = (id, v) => S.myQ[id] ? S.myQ[id] !== 'nope' : v >= myMean;
   const out = critics().map(c => {
     const pairs = mine.filter(([id]) => c.scores[id] != null).map(([id, v]) => [v*10, c.scores[id]]);
     const n = pairs.length;
@@ -169,14 +172,18 @@ function matchCritics(){
       const sim = r==null ? agree : .6*r + .4*agree;
       match = sim * (n/(n+2));
     }
-    return Object.assign({}, c, {overlap:n, r, diff, match});
+    // They liked it: scored at or above their own average. Agreeing means you both liked it or both didn't.
+    const yes = [], no = [];
+    mine.forEach(([id, v]) => { if (c.scores[id] == null) return; const u = youLike(id, v), t = c.scores[id] >= c.mean; (u === t ? yes : no).push({id: +id, u}); });
+    const ag = (yes.length + 1) / (n + 2);
+    return Object.assign({}, c, {overlap:n, r, diff, match, yes, no, ag});
   });
-  out.sort((a,b) => b.match - a.match || b.overlap - a.overlap);
+  out.sort((a,b) => b.ag - a.ag || b.match - a.match || b.overlap - a.overlap);
   return out;
 }
 function pickedSet(matched){
   if (Array.isArray(S.picked)) return new Set(S.picked);
-  return new Set(matched.filter(c => c.match > 0.15).slice(0, 5).map(c => c.id));
+  return new Set(matched.filter(c => c.match > 0.15 && c.yes.length > c.no.length).slice(0, 5).map(c => c.id));
 }
 function predictions(){
   const matched = matchCritics(); const pick = pickedSet(matched);
@@ -1070,24 +1077,31 @@ async function stepSheet(d){
 
 /* ---------- critics view ---------- */
 function renderCritics(){
-  const nMine = Object.keys(S.my).length;
+  const nMine = Object.keys(S.my).filter(id => S.byId[id]).length;
   const {pred, use, matched, pick} = predictions();
   const sim = S.useSim, imp = S.imported.length;
-  $('#critic-note').innerHTML = (nMine < 3 ? '<b>Rate at least 3 shows to get good matches.</b> You have rated '+nMine+'. ' : 'Based on your '+nMine+' ratings. ') +
-    'Tick the critics you trust. '+(sim?'The panel includes <b>simulated example critics</b> with different tastes, so you can see how matching works. ':'')+
-    (imp?imp+' imported critic'+(imp>1?'s':'')+'. ':'Add real critic scores under Data.');
-  const top = matched.filter(c => c.overlap > 0).slice(0, 15);
-  $('#critic-list').innerHTML = top.length ? top.map(c =>
-    '<label class="critic"><input type="checkbox" data-critic="'+esc(c.id)+'" '+(pick.has(c.id)?'checked':'')+'>'+
-    '<div style="min-width:0"><div class="nm">'+esc(c.name)+(c.sim?'<span class="tag">simulated</span>':'')+'</div>'+
-    '<div class="sm">Scored '+c.overlap+' of your shows · off by '+(c.diff==null?'–':(c.diff/10).toFixed(1))+' points on average · '+c.n+' reviews</div></div>'+
-    '<div class="pct" style="color:'+(c.match>0.3?'#2e9e48':c.match>0?'var(--fg)':'#e0623c')+'">'+Math.round(c.match*100)+'%</div></label>').join('') +
-    (Array.isArray(S.picked)?'<div class="row" style="margin-top:8px"><button class="btn small" id="auto-pick">Pick the best matches for me</button></div>':'')
-    : '<div class="empty">No critic overlaps yet. Open a show you love and give it a rating.</div>';
+  $('#critic-note').innerHTML = (nMine < 3 ? '<b>Tell us about at least 3 shows you have seen to find your matches.</b> You have ' + nMine + ' so far. <button class="btn small" data-gotab="mine">Rate Shows</button> ' : 'Based on the ' + nMine + ' shows you have rated. ') +
+    (sim ? 'Honest note: for now these are <b>simulated example critics</b>, each built with a different taste so you can see how matching works. ' : '') +
+    (imp ? imp + ' real critic' + (imp > 1 ? 's' : '') + ' imported. ' : 'Real critic scores can be added under Data &amp; Keys.');
+  const chip = (x, ok) => { const s = S.byId[x.id]; return '<button class="cr-chip' + (ok ? '' : ' no') + '" data-open="' + x.id + '" title="' + (ok ? (x.u ? 'You both liked it' : 'Neither of you liked it') : (x.u ? 'You liked it, they did not' : 'They liked it, you did not')) + '">' + (ok ? '✓ ' : '✗ ') + esc(s.n) + '<small>' + (ok ? (x.u ? 'both liked' : 'both didn\'t') : (x.u ? 'they didn\'t' : 'they did')) + '</small></button>'; };
+  const top = matched.filter(c => c.overlap > 0).slice(0, 8);
+  $('#critic-list').innerHTML = top.length ? top.map(c => {
+    const k = c.yes.length, n = c.overlap, pct = Math.round(k / n * 100), col = k > n / 2 ? '#2e9e48' : k === n / 2 ? 'var(--muted)' : '#e0623c';
+    const loves = Object.keys(c.scores).filter(id => S.byId[id] && !S.my[id] && !WL.get(id) && c.scores[id] >= c.mean + 8).sort((a, b) => c.scores[b] - c.scores[a] || (S.byId[b]._score || 0) - (S.byId[a]._score || 0)).slice(0, 3);
+    return '<div class="critic2"><div class="cr-top"><div style="min-width:0"><div class="nm">' + esc(c.name) + (c.sim ? '<span class="tag">simulated</span>' : '') + '</div>' +
+      '<div class="cr-ag" style="color:' + col + '">Agrees with you on ' + k + ' of ' + n + ' show' + (n === 1 ? '' : 's') + '</div></div>' +
+      '<label class="cr-use"><input type="checkbox" data-critic="' + esc(c.id) + '" ' + (pick.has(c.id) ? 'checked' : '') + '> Use for picks</label></div>' +
+      '<div class="cr-bar" aria-hidden="true"><i style="width:' + pct + '%;background:' + col + '"></i></div>' +
+      (k ? '<div class="cr-row"><span class="cr-l">You agree on</span>' + c.yes.slice(0, 6).map(x => chip(x, true)).join('') + '</div>' : '') +
+      (c.no.length ? '<div class="cr-row"><span class="cr-l">You disagree on</span>' + c.no.slice(0, 4).map(x => chip(x, false)).join('') + '</div>' : '') +
+      (loves.length ? '<div class="cr-row"><span class="cr-l">Loves that you haven\'t seen</span>' + loves.map(id => '<button class="cr-chip love" data-open="' + id + '">❤️ ' + esc(S.byId[id].n) + '</button>').join('') + '</div>' : '') +
+      '</div>'; }).join('') +
+    (Array.isArray(S.picked) ? '<div class="row" style="margin-top:8px"><button class="btn small" id="auto-pick">Pick the best matches for me</button></div>' : '')
+    : '<div class="empty">No matches yet. Tap ❤️ 👍 or 👎 on a few shows you have seen and the critics who agree with you show up here.</div>';
   const recs = Object.entries(pred).filter(([id]) => !S.my[id]).sort((a,b)=>b[1].v-a[1].v).slice(0, 40);
   $('#rec-list').innerHTML = recs.length ? recs.map(([id, p]) => { const s = S.byId[id];
-    return '<button class="rec" data-open="'+id+'">'+badge(p.v)+'<div style="min-width:0"><div class="t" style="font-weight:650">'+esc(s.n)+'</div><div class="m" style="font-size:12px;color:var(--muted)">'+esc([years(s), (s.g||[]).slice(0,3).join(', ')].join(' · '))+' · '+p.k+' of your critics</div>'+strip(s)+'</div></button>'; }).join('')
-    : '<div class="empty">'+(use.length?'Your critics haven\'t scored anything you haven\'t rated.':'Pick at least one critic to see recommendations.')+'</div>';
+    return '<button class="rec" data-open="'+id+'">'+badge(p.v)+'<div style="min-width:0"><div class="t" style="font-weight:650">'+WL.tag(s.id)+esc(s.n)+'</div><div class="m" style="font-size:12px;color:var(--muted)">'+esc([years(s), (s.g||[]).slice(0,3).join(', ')].join(' · '))+' · liked by '+p.k+' of your critics</div>'+strip(s)+'</div></button>'; }).join('')
+    : '<div class="empty">'+(use.length?'Your critics haven\'t scored anything you haven\'t rated.':'Tick <b>Use for picks</b> on at least one critic to see what they love.')+'</div>';
 }
 // One show with a 1-10 row, for rating without opening the show.
 // One show: your current rating and a Re-rate button; the 1-10 picker only opens for the show you're re-rating.
@@ -1217,7 +1231,7 @@ function backupRatings(){
   if (list[0] && JSON.stringify(list[0].my) === snap) return;
   list.unshift({t: Date.now(), my: Object.assign({}, S.my)}); LS.set('myBackups', list.slice(0, 30));
 }
-function refreshRatings(id){ renderList(); if (S.current === id || S.current) renderDetail(); if (S.tab === 'mine'){ renderMineAdd(); renderMine(); } if (S.tab === 'critics') renderCritics(); }
+function refreshRatings(id){ POP.check(); renderList(); if (S.current === id || S.current) renderDetail(); if (S.tab === 'mine'){ renderMineAdd(); renderMine(); } if (S.tab === 'critics') renderCritics(); }
 let toastTimer = null;
 function toast(msg, undo){
   let el = $('#toast'); if (!el){ el = document.createElement('div'); el.id = 'toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
@@ -1593,7 +1607,7 @@ function wire(){
     if (e.target.closest('[data-fav-skip]')){ FAV.skip(); return; }
   });
   document.addEventListener('input', e => { if (e.target.id === 'fav-q') FAV.update(); });
-  TIPS.fill(); CLAMP.start();
+  TIPS.fill(); CLAMP.start(); POP.check();
   $('#sw-search').addEventListener('click', () => { const q = $('#f-q'); q.scrollIntoView({block: 'center', behavior: 'smooth'}); q.focus({preventScroll: true}); });
   $('#sw-scroll').addEventListener('click', () => { $('.count').scrollIntoView({block: 'start', behavior: 'smooth'}); });
   $('#sw-more').addEventListener('click', e => { const m = $('#sw-ways'), open = m.hidden; m.hidden = !open; e.currentTarget.setAttribute('aria-expanded', open); });
@@ -1650,12 +1664,14 @@ function setTab(t){
   if (t==='like') LIKE.renderTab(); if (t==='binge') BINGE.renderTab();
   if (t==='emmys') EMMY.renderTab();
   if (t==='top') TOP.render(); if (t==='critics') renderCritics(); if (t==='mine'){ MINE_ORDER = null; MINE_OPEN = null; renderMine(); } if (t==='data') renderData(); if (t==='browse') renderList();
+  POP.check();
 }
 function openShow(id){
   if (!S.current) S.scrollY = window.scrollY;
   S.current = id; renderDetail();
   $$('.card').forEach(c => c.setAttribute('aria-selected', +c.dataset.id===id));
   if (window.innerWidth < 740) window.scrollTo(0, 0); else { const d = $('#detailcol'); if (d) d.scrollTop = 0; }
+  POP.check();
 }
 
 /* ---------- boot ---------- */
@@ -1948,11 +1964,11 @@ const SPLASH = (function(){
     timer = setTimeout(step, HOLD);
   }
   function key(e){ if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape'){ e.preventDefault(); done(); } }
-  // The top show on your Up Next list, with where it streams (from this device's saved copy, refreshed when online).
+  // The top show on your watchlist, with where it streams (from this device's saved copy, refreshed when online).
   async function upNext(){
     const s = el(), s0 = WL.top(); if (!s || gone || !s0) return;
     const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'sp-next'; btn.id = 'sp-next';
-    const fill = v => { const p = v && ((v.sub && v.sub[0]) || (v.free && v.free[0])); btn.innerHTML = '<small>Up Next</small><b>' + esc(s0.n) + '</b>' + (p ? '<span>on ' + esc(p[0]) + '</span>' : ''); };
+    const fill = v => { const p = v && ((v.sub && v.sub[0]) || (v.free && v.free[0])); btn.innerHTML = '<small>Next to Watch</small><b>' + esc(s0.n) + '</b>' + (p ? '<span>on ' + esc(p[0]) + '</span>' : ''); };
     fill(await IDB.get('wp:' + s0.id)); s.querySelector('.sp-c').appendChild(btn);
     btn.addEventListener('click', e => { e.stopPropagation(); done(); setTab('browse'); openShow(s0.id); });
     if (navigator.onLine && WATCH.key()) WATCH.load(s0).then(v => { if (!gone) fill(v); }).catch(() => {});
@@ -2063,6 +2079,30 @@ const TIPS = (function(){
   function done(k){ LS.set('tip_' + k, true); $$('[data-tipbox="' + k + '"]').forEach(e => e.remove()); }
   return {html, fill, done};
 })();
+// Pop-up tips: a short card about an easy-to-miss feature. At most one per visit, each shown once ever.
+const POP = (function(){
+  const n = () => Object.keys(S.my).filter(id => S.byId[id]).length;
+  const T = {
+    critics: {h: '🎬 Critics Who Agree With You', p: 'Find critics who liked and disliked the same shows you did. The shows they love that you haven\'t seen are strong picks for you.', when: () => n() >= 3 && S.tab !== 'critics', go: () => setTab('critics')},
+    react: {h: '❤️ 👍 👎 No number needed', p: 'Just tap Loved It, Liked It or Didn\'t Like It on any show you have seen. Every tap makes your picks smarter.', when: () => S.current && n() < 3 && $('.detail .react'), go: () => { const r = $('.detail .react'); if (r) r.scrollIntoView({block: 'center', behavior: 'smooth'}); }},
+    wl: {h: '🔖 Save shows for later', p: 'Tap ＋ Watchlist on any show. When you have seen it, mark it Watched and say how you liked it.', when: () => S.tab === 'browse' && !S.current && WL.empty(), go: () => setTab('wl')},
+    like: {h: '🧭 Like This', p: 'Pick a show you love and see others like it, under Discover in the menu.', when: () => S.tab === 'browse' && n() >= 1, go: () => setTab('like')}};
+  const off = () => /nosplash/.test(location.search) && !/tips/.test(location.search);
+  let shown = false, timer = 0;
+  function check(){ clearTimeout(timer); if (shown || off()) return; timer = setTimeout(run, 1200); }
+  function run(){
+    if (shown) return;
+    const busy = $('#splash') || ($('#wl-sheet') && !$('#wl-sheet').hidden) || ($('#ep-sheet') && !$('#ep-sheet').hidden) || ($('#toast') && $('#toast').className === 'show') || document.body.classList.contains('noscroll');
+    if (busy){ timer = setTimeout(run, 2500); return; }
+    const k = Object.keys(T).find(k => !LS.get('pop_' + k, false) && T[k].when()); if (!k) return;
+    shown = true; LS.set('pop_' + k, true);
+    const el = document.createElement('div'); el.id = 'pop'; el.className = 'pop'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Tip');
+    el.innerHTML = '<small class="pop-k">💡 Tip</small><b>' + T[k].h + '</b><p>' + T[k].p + '</p><div class="pop-b"><button class="btn small primary" data-pop="go">Show Me</button><button class="btn small" data-pop="x">Got It</button></div>';
+    el.addEventListener('click', e => { const b = e.target.closest('[data-pop]'); if (!b) return; e.stopPropagation(); el.remove(); if (b.dataset.pop === 'go') T[k].go(); });
+    document.body.appendChild(el); requestAnimationFrame(() => el.classList.add('show'));
+  }
+  return {check};
+})();
 function gridKeyHTML(){
   if (LS.get('gridKey', false)) return '';
   return '<div class="gk" id="gk"><b>How to read the grid</b><p>Each block is one episode and its rating, colored from best to worst:</p><div class="gk-row">' +
@@ -2161,17 +2201,18 @@ const SCORES = (function(){
   return {auto};
 })();
 
-/* ---------- Watchlist: Up Next, Watching and Watched ----------
+/* ---------- Watchlist: Not Yet and Watched ----------
+   (Older lists may hold 'watching'; it reads as Not Yet.)
    Stored per show as {st, t, p}: st is next / watching / watched ('' once removed, kept so removals sync),
    t is when it last changed (newest wins when syncing), p orders Up Next. Rides along in the ratings gist. */
 const WL = (function(){
   let D = LS.get('wl', {}), seed = 0;
-  const NAME = {next: 'Up Next', watching: 'Watching', watched: 'Watched'};
-  const get = id => (D[id] && D[id].st) || '';
+  const NAME = {next: 'Not Yet', watched: 'Watched'};
+  const get = id => { const st = (D[id] && D[id].st) || ''; return st === 'watching' ? 'next' : st; };
   function list(st){
-    return Object.keys(D).filter(id => D[id].st === st && S.byId[id]).sort((a, b) => st === 'next' ? (D[a].p || 0) - (D[b].p || 0) : (D[b].t || 0) - (D[a].t || 0)).map(id => S.byId[id]);
+    return Object.keys(D).filter(id => (D[id].st === st || (st === 'next' && D[id].st === 'watching')) && S.byId[id]).sort((a, b) => st === 'next' ? (D[a].p || 0) - (D[b].p || 0) : (D[b].t || 0) - (D[a].t || 0)).map(id => S.byId[id]);
   }
-  function count(){ const n = list('next').length + list('watching').length, el = $('#wl-n'); if (el) el.textContent = n ? String(n) : ''; }
+  function count(){ const n = list('next').length, el = $('#wl-n'); if (el) el.textContent = n ? String(n) : ''; }
   function save(){ LS.set('wl', D); count(); Sync.soon(); }
   function refresh(id){
     renderList(); if (S.current === id){ const c = $('#wl-ctl'); if (c) c.innerHTML = control(id); }
@@ -2179,27 +2220,27 @@ const WL = (function(){
   }
   function set(id, st, opts){
     opts = opts || {}; id = +id; const prev = Object.assign({}, D[id] || {}), s = S.byId[id];
-    D[id] = {st: st || '', t: Date.now(), p: st === 'next' && prev.st !== 'next' ? (opts.top ? topP() : Date.now()) : (prev.p || Date.now())};
+    D[id] = {st: st || '', t: Date.now(), p: st === 'next' && prev.st !== 'next' && prev.st !== 'watching' ? (opts.top ? topP() : Date.now()) : (prev.p || Date.now())};
     save(); refresh(id);
     // Marking a show watched goes straight to the rating picker, so no toast covers it.
-    if (!opts.quiet && s && !(st === 'watched' && !opts.noRate)) toast(st ? (prev.st ? 'Moved ' + s.n + ' to ' + NAME[st] : 'Added ' + s.n + ' to Up Next') : 'Removed ' + s.n + ' from your watchlist',
+    if (!opts.quiet && s && !(st === 'watched' && !opts.noRate)) toast(st ? (prev.st ? 'Moved ' + s.n + ' back to Not Yet' : 'Added ' + s.n + ' to your watchlist') : 'Removed ' + s.n + ' from your watchlist',
       () => { if (prev.st) D[id] = Object.assign(prev, {t: Date.now()}); else D[id] = {st: '', t: Date.now(), p: prev.p || 0}; save(); refresh(id); });
     if (st === 'watched' && !opts.noRate) rate(id);
   }
   function topP(){ const ps = list('next').map(s => D[s.id].p || 0); return ps.length ? Math.min.apply(null, ps) - 1 : Date.now(); }
   function tag(id){ const st = get(id);
-    return st === 'watched' ? '<span class="wl-tag done" title="Watched">✓</span>' : st === 'watching' ? '<span class="wl-tag on" title="Watching">▶</span>' : st === 'next' ? '<span class="wl-tag" title="On your Up Next list">🔖</span>' : ''; }
-  function plus(id){ const st = get(id), lab = st === 'watched' ? 'Watched' : st === 'watching' ? 'Watching' : st ? 'On List' : 'Watchlist';
-    return '<span class="wl-add' + (st ? ' in' : '') + '" role="button" tabindex="0" data-wl="' + id + '" aria-label="' + (st ? NAME[st] + ' on your watchlist: change' : 'Add to watchlist') + '"><b aria-hidden="true">' + (st === 'watching' ? '▶' : st ? '✓' : '＋') + '</b><small>' + lab + '</small></span>'; }
+    return st === 'watched' ? '<span class="wl-tag done" title="Watched">✓</span>' : st === 'next' ? '<span class="wl-tag" title="On your watchlist, not watched yet">🔖</span>' : ''; }
+  function plus(id){ const st = get(id), lab = st === 'watched' ? 'Watched' : st ? 'On List' : 'Watchlist';
+    return '<span class="wl-add' + (st ? ' in' : '') + '" role="button" tabindex="0" data-wl="' + id + '" aria-label="' + (st ? NAME[st] + ' on your watchlist: change' : 'Add to watchlist') + '"><b aria-hidden="true">' + (st ? '✓' : '＋') + '</b><small>' + lab + '</small></span>'; }
   function control(id){ const st = get(id);
     if (!st) return '<div class="wl-ctl"><button class="btn primary wl-big" data-wlset="next" data-id="' + id + '">＋ Add to Watchlist</button></div>';
-    return '<div class="wl-ctl" role="group" aria-label="Watchlist">' + ['next', 'watching', 'watched'].map(k => '<button class="wl-seg" data-wlset="' + k + '" data-id="' + id + '" aria-pressed="' + (st === k) + '">' + (k === 'watched' ? '✓ ' : k === 'watching' ? '▶ ' : '🔖 ') + NAME[k] + '</button>').join('') +
+    return '<div class="wl-ctl" role="group" aria-label="Watchlist">' + ['next', 'watched'].map(k => '<button class="wl-seg" data-wlset="' + k + '" data-id="' + id + '" aria-pressed="' + (st === k) + '">' + (k === 'watched' ? '✓ ' : '🔖 ') + NAME[k] + '</button>').join('') +
       '<button class="wl-seg wl-x" data-wlset="" data-id="' + id + '" aria-label="Remove from watchlist">✕</button></div>'; }
   // Sheets: change the status, then a quick 1 to 10 rating in the grid colors once watched.
   function sheet(html){ const tt = $('#toast'); if (tt) tt.className = ''; const el = $('#wl-sheet'); el.innerHTML = '<div class="sheet-back" data-wlclose></div><div class="sheet wl-sh" role="dialog" aria-modal="true">' + html + '</div>'; el.hidden = false; document.body.classList.add('noscroll'); }
   function close(){ const el = $('#wl-sheet'); if (!el || el.hidden) return; el.hidden = true; el.innerHTML = ''; if (!$('#ep-sheet') || $('#ep-sheet').hidden) document.body.classList.remove('noscroll'); }
   function menu(id){ const s = S.byId[id], st = get(id); if (!s) return;
-    sheet('<h3>' + esc(s.n) + '</h3><div class="wl-opts">' + ['next', 'watching', 'watched'].map(k => '<button class="wl-opt" data-wlset="' + k + '" data-id="' + id + '" aria-pressed="' + (st === k) + '">' + (k === 'watched' ? '✓ ' : k === 'watching' ? '▶ ' : '🔖 ') + NAME[k] + '</button>').join('') +
+    sheet('<h3>' + esc(s.n) + '</h3><div class="wl-opts">' + ['next', 'watched'].map(k => '<button class="wl-opt" data-wlset="' + k + '" data-id="' + id + '" aria-pressed="' + (st === k) + '">' + (k === 'watched' ? '✓ Watched' : '🔖 Not Yet Watched') + '</button>').join('') +
       '<button class="wl-opt wl-rm" data-wlset="" data-id="' + id + '">Remove from Watchlist</button><button class="wl-opt wl-cancel" data-wlclose>Cancel</button></div>'); }
   function rate(id){ const s = S.byId[id]; if (!s) return; const mine = S.my[id] || 0;
     sheet('<h3>How was ' + esc(s.n) + '?</h3>' + reactHTML(id, true) + '<p class="note">Or rate it 1 to 10:</p><div class="wl-rate">' +
@@ -2207,8 +2248,7 @@ const WL = (function(){
       '</div><button class="wl-opt wl-cancel" data-wlclose>Skip</button>'); }
   function rowHTML(s){ const st = get(s.id);
     return '<div class="wl-item"><button class="wl-open" data-open="' + s.id + '">' + badge(s._score) + '<span><b>' + esc(s.n) + '</b><small>' + esc([years(s), s.net].filter(Boolean).join(' · ')) + (S.my[s.id] ? ' · you: ' + S.my[s.id] : '') + '</small></span></button>' +
-      '<span class="wl-acts">' + (st === 'next' ? '<button class="btn small" data-wltop="' + s.id + '" aria-label="Move to top">↑</button><button class="btn small" data-wlset="watching" data-id="' + s.id + '">▶ Start</button>' :
-        st === 'watching' ? '<button class="btn small" data-wlset="watched" data-id="' + s.id + '">✓ Done</button>' : '<button class="btn small" data-wlrateopen="' + s.id + '">' + (S.myQ[s.id] ? QK[S.myQ[s.id]].e + ' ' + QK[S.myQ[s.id]].l : S.my[s.id] ? 'Rated ' + S.my[s.id] : 'Rate') + '</button>') +
+      '<span class="wl-acts">' + (st === 'next' ? '<button class="btn small" data-wltop="' + s.id + '" aria-label="Move to top">↑</button><button class="btn small" data-wlset="watched" data-id="' + s.id + '">✓ Watched</button>' : '<button class="btn small" data-wlrateopen="' + s.id + '">' + (S.myQ[s.id] ? QK[S.myQ[s.id]].e + ' ' + QK[S.myQ[s.id]].l : S.my[s.id] ? 'Rated ' + S.my[s.id] : 'Rate') + '</button>') +
       '<button class="btn small" data-wlmenu="' + s.id + '" aria-label="More">⋯</button></span></div>'; }
   function picks(n){
     const mine = Object.keys(S.my).filter(id => S.my[id] >= 8 && S.byId[id]).map(Number);
@@ -2235,7 +2275,7 @@ const WL = (function(){
     const out = $('#wl-lists'); if (!out) return;
     const none = empty();
     $('#wl-title').textContent = none ? '🔖 Create Your Watchlist' : '🔖 Your Watchlist';
-    $('#wl-intro').innerHTML = none ? 'Keep track of what to watch next. Search for shows and tap <b>＋ Add</b>, as many as you like, or start with a few picks below.' : 'Tap <b>＋ Watchlist</b> on any show to save it. Move it to Watching when you start and Watched when you finish, then give it a quick rating.';
+    $('#wl-intro').innerHTML = none ? 'Keep track of what to watch next. Search for shows and tap <b>＋ Add</b>, as many as you like, or start with a few picks below.' : 'Two lists, nothing to manage: shows you have <b>Not Yet</b> watched, and shows you have <b>Watched</b>. Tap <b>✓ Watched</b> when you have seen one and say how you liked it.';
     $('#wl-share').hidden = none; $('#wl-next-panel').hidden = none; $('#wl-find-l').textContent = none ? 'Find shows to add' : 'Add a show';
     search();
     if (none){
@@ -2243,11 +2283,11 @@ const WL = (function(){
       return;
     }
     const sec = (st, h, empty) => { const l = list(st); return '<h4 class="wl-h">' + h + ' <span class="muted">' + l.length + '</span></h4>' + (l.length ? '<div class="wl-list">' + l.map(rowHTML).join('') + '</div>' : '<p class="muted wl-empty">' + empty + '</p>'); };
-    out.innerHTML = sec('next', '🔖 Up Next', 'Nothing yet. Tap ＋ on any show, or pick one from Watch This Next below.') + sec('watching', '▶ Watching', 'Tap Start on a show when you begin it.') + sec('watched', '✓ Watched', 'Shows you finish land here.');
+    out.innerHTML = sec('next', '🔖 Not Yet Watched', 'Nothing yet. Tap ＋ on any show, or pick one from Watch This Next below.') + sec('watched', '✓ Watched', 'Tap ✓ Watched on a show once you have seen it.');
     $('#wl-next').innerHTML = '<div class="wl-picks">' + picks(8).map(r => '<div class="wl-pick"><button class="tile" data-open="' + r.s.id + '">' + miniGrid(r.s) + '<b>' + esc(r.s.n) + '</b><span>' + esc(years(r.s)) + ' · ' + fmt(r.s._score) + (BINGE.score(r.s) >= 70 ? ' · 🍿' : '') + '</span>' +
-      (r.from ? '<small class="why">Like ' + esc(r.from.n) + '</small>' : '') + '</button><button class="btn small primary wl-pick-add" data-wlset="next" data-id="' + r.s.id + '">＋ Up Next</button></div>').join('') + '</div>';
+      (r.from ? '<small class="why">Like ' + esc(r.from.n) + '</small>' : '') + '</button><button class="btn small primary wl-pick-add" data-wlset="next" data-id="' + r.s.id + '">＋ Add</button></div>').join('') + '</div>';
   }
-  function top(){ return list('next')[0] || list('watching')[0] || null; }
+  function top(){ return list('next')[0] || null; }
   // Sync: newest change per show wins.
   function data(){ return D; }
   function merge(R){
@@ -2260,11 +2300,11 @@ const WL = (function(){
     if (changedLocal){ LS.set('wl', D); count(); }
     return {changedLocal, needPush};
   }
-  // Share by link: the shows on Up Next and Watching, as TVmaze ids after #wl=
+  // Share by link: the shows not watched yet, as TVmaze ids after #wl=
   async function share(){
-    const ids = list('next').concat(list('watching')).map(s => s.id);
+    const ids = list('next').map(s => s.id);
     if (!ids.length){ toast('Add a few shows to your watchlist first.'); return; }
-    const url = APP_URL + '#wl=' + ids.join('.'), data = {title: 'My Season Grid watchlist', text: ids.length + ' shows I\'m watching or about to watch', url};
+    const url = APP_URL + '#wl=' + ids.join('.'), data = {title: 'My Season Grid watchlist', text: ids.length + ' shows I want to watch', url};
     if (navigator.share){ try{ await navigator.share(data); return; }catch(e){ if (e && e.name === 'AbortError') return; } }
     try{ await navigator.clipboard.writeText(url); toast('Watchlist link copied'); }catch(e){ window.prompt('Copy this link to share your watchlist:', url); }
   }
@@ -2272,9 +2312,9 @@ const WL = (function(){
     const m = /[#&]wl=([\d.]+)/.exec(location.hash); if (!m) return;
     history.replaceState(null, '', location.pathname + location.search);
     const shows = m[1].split('.').map(Number).filter(id => S.byId[id]).slice(0, 60).map(id => S.byId[id]); if (!shows.length) return;
-    const go = () => sheet('<h3>A shared watchlist</h3><p class="note">' + shows.length + ' show' + (shows.length > 1 ? 's' : '') + ' from a friend. Add them all to your Up Next, or tap one to look first.</p><div class="wl-list">' +
+    const go = () => sheet('<h3>A shared watchlist</h3><p class="note">' + shows.length + ' show' + (shows.length > 1 ? 's' : '') + ' from a friend. Add them all to your watchlist, or tap one to look first.</p><div class="wl-list">' +
       shows.map(s => '<div class="wl-item"><button class="wl-open" data-open="' + s.id + '" data-wlclose>' + badge(s._score) + '<span><b>' + esc(s.n) + '</b><small>' + esc([years(s), s.net].filter(Boolean).join(' · ')) + '</small></span></button>' + (get(s.id) ? '<span class="muted" style="font-size:13px">' + NAME[get(s.id)] + '</span>' : '') + '</div>').join('') +
-      '</div><div class="wl-opts"><button class="wl-opt wl-all" data-wladdall="' + shows.map(s => s.id).join('.') + '">＋ Add All to Up Next</button><button class="wl-opt wl-cancel" data-wlclose>Not Now</button></div>');
+      '</div><div class="wl-opts"><button class="wl-opt wl-all" data-wladdall="' + shows.map(s => s.id).join('.') + '">＋ Add All to My Watchlist</button><button class="wl-opt wl-cancel" data-wlclose>Not Now</button></div>');
     if ($('#splash')){ const t = setInterval(() => { if (!$('#splash')){ clearInterval(t); go(); } }, 300); } else go();
   }
   function wire(){
@@ -2287,7 +2327,7 @@ const WL = (function(){
       const ro = t.closest('[data-wlrateopen]'); if (ro){ e.stopPropagation(); rate(+ro.dataset.wlrateopen); return; }
       const mn = t.closest('[data-wlmenu]'); if (mn){ e.stopPropagation(); menu(+mn.dataset.wlmenu); return; }
       const tp = t.closest('[data-wltop]'); if (tp){ e.stopPropagation(); const id = +tp.dataset.wltop; D[id].p = topP(); D[id].t = Date.now(); save(); render(); return; }
-      const all = t.closest('[data-wladdall]'); if (all){ e.stopPropagation(); const ids = all.dataset.wladdall.split('.').map(Number).filter(id => !get(id)); ids.forEach(id => { D[id] = {st: 'next', t: Date.now(), p: Date.now() + ids.indexOf(id)}; }); save(); close(); refresh(0); toast('Added ' + ids.length + ' show' + (ids.length === 1 ? '' : 's') + ' to Up Next'); return; }
+      const all = t.closest('[data-wladdall]'); if (all){ e.stopPropagation(); const ids = all.dataset.wladdall.split('.').map(Number).filter(id => !get(id)); ids.forEach(id => { D[id] = {st: 'next', t: Date.now(), p: Date.now() + ids.indexOf(id)}; }); save(); close(); refresh(0); toast('Added ' + ids.length + ' show' + (ids.length === 1 ? '' : 's') + ' to your watchlist'); return; }
       const gt = t.closest('[data-gotab]'); if (gt){ e.stopPropagation(); setTab(gt.dataset.gotab); return; }
       if (t.closest('[data-wlclose]')){ close(); if (!t.closest('[data-open]')) e.stopPropagation(); }
     }, true);

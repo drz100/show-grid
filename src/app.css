@@ -625,3 +625,30 @@ body.ov-on{overflow:hidden}
 .wl-cta b{font-size:16px}
 .wl-cta small{color:var(--muted);font-size:13px}
 .wl-cta i{font-style:normal;font-size:24px;color:var(--accent)}
+
+/* 3.4: critics who agree with you */
+.cr-explain p{margin:6px 0;line-height:1.5}
+.cr-steps{margin:8px 0;padding-left:22px;line-height:1.5}
+.cr-steps li{margin:3px 0}
+#critic-note .btn{margin-left:4px}
+.critic2{padding:12px 0;border-top:1px solid var(--line)}
+.critic2:first-child{border-top:0;padding-top:4px}
+.critic2 .nm{font-weight:650}
+.cr-top{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+.cr-ag{font-weight:700;font-size:15px;margin-top:2px}
+.cr-use{flex:none;display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:650;color:var(--muted);white-space:nowrap;cursor:pointer;padding:4px 0}
+.cr-bar{height:6px;border-radius:3px;background:var(--chip);margin:8px 0 6px;overflow:hidden}
+.cr-bar i{display:block;height:100%;border-radius:3px}
+.cr-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
+.cr-l{width:100%;font-size:12px;font-weight:650;color:var(--muted)}
+.cr-chip{display:inline-flex;align-items:baseline;gap:5px;border:1px solid var(--line);background:var(--panel2);color:var(--fg);font:inherit;font-size:13px;font-weight:600;padding:5px 9px;border-radius:999px;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cr-chip small{font-size:11px;font-weight:500;color:var(--muted)}
+.cr-chip.no{border-style:dashed}
+.cr-chip.love{border-color:var(--accent)}
+/* 3.4: pop-up tips */
+.pop{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translate(-50%,30px);opacity:0;transition:transform .25s,opacity .25s;width:min(92vw,420px);background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:16px;padding:14px 16px;box-shadow:0 10px 36px rgba(0,0,0,.3);z-index:90}
+.pop.show{transform:translate(-50%,0);opacity:1}
+.pop-k{display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:2px}
+.pop b{font-size:16px}
+.pop p{margin:6px 0 10px;font-size:14px;line-height:1.45}
+.pop-b{display:flex;gap:8px;justify-content:flex-end}
