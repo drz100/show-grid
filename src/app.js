@@ -2,8 +2,8 @@
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '57', APP_NOTE = 'Real critics: Trakt members who share your taste and TMDB reviews on every show';
-const APP_LABEL = '3.11';
+const APP_VERSION = '58', APP_NOTE = 'Optional search by meaning for Find an Episode';
+const APP_LABEL = '3.12';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1456,6 +1456,7 @@ function renderMine(){
 /* ---------- data view ---------- */
 let META = {};
 async function renderData(){
+  SEM.paint();
   const eps = S.shows.reduce((a,s)=>a+s._neps,0);
   let est = '';
   try{ if (navigator.storage && navigator.storage.estimate){ const e = await navigator.storage.estimate(); est = (e.usage/1048576).toFixed(1)+' MB used of '+(e.quota/1073741824).toFixed(1)+' GB allowed'; } }catch(e){}
@@ -1710,6 +1711,8 @@ function wire(){
     if (e.target.id === 'flip'){ S.gridMode = S.gridMode==='cols'?'rows':'cols'; LS.set('gridMode', S.gridMode); renderDetail(); return; }
     if (e.target.id === 'auto-pick'){ S.picked = null; LS.set('picked', null); renderCritics(); return; }
     if (e.target.id === 'trakt-go'){ traktFind(); return; }
+    if (e.target.closest('[data-semon]')){ SEM.enable(true); const b = e.target.closest('.sem-offer'); if (b) b.outerHTML = '<p class="muted sem-st">' + SEM.label() + '</p>'; return; }
+    if (e.target.closest('[data-semretry]')){ SEM.load(); return; }
     const hb = e.target.closest('table.heat button[data-s], .xt-ep'); if (hb){ epDetail(hb.dataset.s, hb.dataset.e); return; }
     if (e.target.closest('[data-close]')){ closeSheet(); return; }
     const pb = e.target.closest('[data-person]'); if (pb){
@@ -1747,6 +1750,7 @@ function wire(){
       if (e.target.checked) set.add(e.target.dataset.critic); else set.delete(e.target.dataset.critic);
       S.picked = Array.from(set); LS.set('picked', S.picked); renderCritics();
     }
+    if (e.target.matches && e.target.matches('[data-semtoggle]')){ SEM.enable(e.target.checked); return; }
     if (e.target.id === 'use-sim'){ S.useSim = e.target.checked; LS.set('useSim', S.useSim); }
   });
   $('#add-go').addEventListener('click', async () => {
@@ -2541,6 +2545,58 @@ const SCORES = (function(){
    Uses Wikipedia's search across its episode articles (full plot write-ups, so small details like "a flute" are there),
    then matches each article to the show, season and episode in Season Grid. Needs a connection; results are kept on
    this device, so a search you have done before also works offline. */
+/* ---------- Search by meaning (optional, about 25 MB) ----------
+   A small sentence model (all-MiniLM-L6-v2) runs on the device and compares what you remember with each
+   episode's plot. It only adjusts the order of what keyword search found; if it can't load, Find works as before. */
+const SEM = (function(){
+  const LIB = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.6/dist/transformers.min.js';
+  let ext = null, state = LS.get('semOn', false) ? 'off-wait' : 'off', loading = null, err = '';
+  const on = () => LS.get('semOn', false);
+  function withTimeout(p, ms){ return Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), ms))]); }
+  async function load(prog){
+    if (ext) return ext; if (loading) return loading;
+    state = 'loading'; paint();
+    loading = (async () => {
+      try{
+        const T = await withTimeout(import(LIB), 60000);
+        try{ T.env.allowLocalModels = false; T.env.backends.onnx.wasm.numThreads = 1; }catch(e){}
+        ext = await withTimeout(T.pipeline('feature-extraction', 'Xenova/all-MiniLM-L6-v2', {dtype: 'q8',
+          progress_callback: p => { if (p && p.status === 'progress' && p.total){ state = 'loading:' + Math.round(p.loaded / p.total * 100); paint(); } }}), 240000);
+        await ext('warm up', {pooling: 'mean', normalize: true});
+        state = 'ready'; err = '';
+      }catch(e){ ext = null; state = 'failed'; err = (e && e.message) || 'error'; }
+      loading = null; paint(); return ext;
+    })();
+    return loading;
+  }
+  function enable(v){ LS.set('semOn', !!v); if (v) load(); else { state = 'off'; paint(); } }
+  async function vecs(texts){ const out = await withTimeout(ext(texts, {pooling: 'mean', normalize: true}), 15000); return out.tolist(); }
+  const dot = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; };
+  // Adds a meaning score (0 to 1) to the best keyword candidates. Never throws.
+  async function boost(q, list){
+    if (!on()) return false;
+    if (!ext){ if (state !== 'failed') load(); return false; }
+    try{
+      const top = list.slice().sort((a, b) => b.sc - a.sc).slice(0, 30);
+      if (!top.length) return false;
+      const v = await vecs([q].concat(top.map(x => x.c.pt.story || x.c.p.t)));
+      top.forEach((x, i) => { x.cos = dot(v[0], v[i + 1]); });
+      return true;
+    }catch(e){ return false; }
+  }
+  function label(){
+    if (!on()) return '';
+    if (state === 'ready') return '🧠 Search by meaning is on.';
+    if (state === 'failed') return 'Search by meaning couldn\'t load on this device, so Find is using word matching. <button class="btn small" data-semretry>Try again</button>';
+    if (/^loading/.test(state)) return '🧠 Downloading search by meaning' + (state.includes(':') ? ' (' + state.split(':')[1] + '%)' : '') + '… Find keeps working meanwhile.';
+    return '🧠 Search by meaning will load with your next search.';
+  }
+  function paint(){
+    $$('.sem-st').forEach(el => { el.innerHTML = label(); });
+    $$('[data-semtoggle]').forEach(el => { el.checked = on(); });
+  }
+  return {on, enable, load, boost, label, paint, state: () => state};
+})();
 const FIND = (function(){
   const API = 'https://en.wikipedia.org/w/api.php?format=json&origin=*&formatversion=2&';
   const nm = t => (t || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -2604,7 +2660,7 @@ const FIND = (function(){
     const lead = plain.split(/\n==/)[0];
     const pm = /\n==\s*(Plot|Synopsis|Summary|Story|Plot summary)\s*==\s*\n([\s\S]*?)(?=\n==[^=]|$)/i.exec(plain);
     const main = title + ' . ' + lead + ' . ' + (pm ? pm[2] : '');
-    return {main: tok(main).map(stem), rest: new Set(tok(plain).map(stem))};
+    return {main: tok(main).map(stem), rest: new Set(tok(plain).map(stem)), story: (pm ? pm[2] : lead).replace(/\s+/g, ' ').trim().slice(0, 1000)};
   }
   async function live(q, key, opt){
     // Ask Wikipedia three ways: every detail together, the telling words (and their other wordings) in any order,
@@ -2637,7 +2693,13 @@ const FIND = (function(){
       ((r.query && r.query.redirects) || []).forEach(x => { red[x.from] = x.to; });
       ((r.query && r.query.pages) || []).forEach(p => { if (p.revisions) info[p.title] = p.revisions[0].slots.main.content; });
     }
-    const out = score(q, opt, hits, info, red, all);
+    const ranked = score(q, opt, hits, info, red, all);
+    if (await SEM.boost(q, ranked)) ranked.forEach(x => { if (x.cos == null) return;
+      // Meaning counts alongside the words: a close plot can lift a result, a plot about something else drags it down.
+      x.sc += 1.2 * (x.cos - 0.3);
+      if (!x.strong && x.cos >= 0.55 && x.cov >= 0.4 && x.names) x.strong = true;
+      if (x.strong && x.cos < 0.12) x.strong = false; });
+    const out = finish(ranked);
     IDB.set(key, out.map(x => ({sid: x.sid, sn: x.sn, en: x.en, t: x.t, snip: x.snip, all: x.all})));
     return out;
   }
@@ -2679,8 +2741,11 @@ const FIND = (function(){
       const cluesOk = clues.every(cl => cl.filter(w => has(c, w)).length >= Math.ceil(cl.length / 2));
       if (!cluesOk) return;
       const sc = cov + near + Math.min(pair, 0.18) + inTitle + (c.every ? 0.08 : 0) - c.i * 0.002;
-      scored.push({c, sc, cov, strong: (cov >= 0.7 || (cov >= 0.55 && inTitle >= 0.15)) && names && (kw.length < 3 || near >= 0.08 || pair > 0 || inTitle >= 0.15) });
+      scored.push({c, sc, cov, names, strong: (cov >= 0.7 || (cov >= 0.55 && inTitle >= 0.15)) && names && (kw.length < 3 || near >= 0.08 || pair > 0 || inTitle >= 0.15) });
     });
+    return scored;
+  }
+  function finish(scored){
     scored.sort((a, b) => (b.strong - a.strong) || b.sc - a.sc);
     // Drop weak padding: anything far below the best, or missing most of what was described.
     const best = scored.length ? scored[0].sc : 0;
@@ -2746,10 +2811,12 @@ const FIND = (function(){
       (every.length ? '<h4 class="fe-g">Best match' + (every.length > 1 ? 'es' : '') + where + '</h4><div class="fe-list">' + every.slice(0, 6).map(row).join('') + '</div>' :
         '<p class="fe-none"><b>No strong match' + where + '.</b> Try a character\'s name or another detail you remember.</p>') +
       (close.length ? '<details class="fe-weak"' + (every.length ? '' : ' open') + '><summary>' + (every.length ? 'Other possibilities' : 'Weaker guesses') + ' (' + Math.min(close.length, 5) + ')</summary><div class="fe-list">' + close.slice(0, 5).map(row).join('') + '</div></details>' : '') +
-      '<p class="muted fe-src">Searches the full episode write-ups on Wikipedia, so the best-known shows have the most detail.</p>'
+      '<p class="muted fe-src">Searches the full episode write-ups on Wikipedia, so the best-known shows have the most detail.</p>' + semBox()
       : '<p class="fe-none"><b>No strong match' + where + '.</b> Try other words for the moment, a character\'s name, or ' + (sh ? 'clear the show.' : 'pick the show.') + '</p>';
     pics(out);
   }
+  function semBox(){ return SEM.on() ? '<p class="muted sem-st">' + SEM.label() + '</p>' :
+    '<div class="sem-offer"><b>Smarter search (25 MB)</b><span>Matches what you describe by meaning, not just words. Downloads once to this device.</span><button class="btn small" data-semon>Turn on</button></div>'; }
   function clear(){
     $('#fe-q').value = ''; $('#fe-show').value = ''; ['#fe-actor', '#fe-dir', '#fe-wri'].forEach(k => { $(k).value = ''; }); $('#fe-pn').textContent = ''; seasons(); runN++; $('#fe-out').innerHTML = ''; $('#fe-clear').hidden = true; $('#fe-q').focus();
   }
