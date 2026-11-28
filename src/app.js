@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const APP_VERSION = '21', APP_NOTE = '124 more cult comedy and Adult Swim shows, Nov 28';
+const APP_VERSION = '22', APP_NOTE = 'steadier My ratings with Re-rate, Nov 28';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -963,11 +963,19 @@ function renderCritics(){
     : '<div class="empty">'+(use.length?'Your critics haven\'t scored anything you haven\'t rated.':'Pick at least one critic to see recommendations.')+'</div>';
 }
 // One show with a 1-10 row, for rating without opening the show.
+// One show: your current rating and a Re-rate button; the 1-10 picker only opens for the show you're re-rating.
+let MINE_OPEN = null, MINE_ORDER = null;
 function quickRateHTML(s){
-  const v = S.my[s.id] || 0;
-  return '<div class="qr"><div class="qr-h"><button class="qr-n" data-open="'+s.id+'"><b>'+esc(s.n)+'</b> <small>'+esc([years(s), s.net].filter(Boolean).join(' · '))+'</small></button>'+
-    (v ? '<button class="qr-x" data-mr="'+s.id+'" data-v="0" aria-label="Clear rating for '+esc(s.n)+'">Clear</button>' : '')+'</div>'+
-    '<div class="qr-r" role="group" aria-label="Rate '+esc(s.n)+'">'+Array.from({length:10},(_,i)=>'<button data-mr="'+s.id+'" data-v="'+(i+1)+'" aria-pressed="'+(v===i+1)+'">'+(i+1)+'</button>').join('')+'</div></div>';
+  const v = S.my[s.id] || 0, open = !v || MINE_OPEN === s.id;
+  const c = v ? color(v) : null;
+  const head = '<div class="qr-h">'+(v ? '<span class="qr-b" style="background:'+c[0]+';color:'+c[1]+'" aria-label="Your rating '+v+'">'+v+'</span>' : '')+
+    '<button class="qr-n" data-open="'+s.id+'"><b>'+esc(s.n)+'</b> <small>'+esc([years(s), s.net].filter(Boolean).join(' · '))+'</small></button>'+
+    (v && !open ? '<button class="btn qr-re" data-rerate="'+s.id+'">Re-rate</button>' : '')+
+    (v && open ? '<button class="qr-x" data-cancel="'+s.id+'">Cancel</button>' : '')+'</div>';
+  if (!open) return '<div class="qr">'+head+'</div>';
+  return '<div class="qr'+(v ? ' editing' : '')+'">'+head+
+    '<div class="qr-r" role="group" aria-label="Rate '+esc(s.n)+'">'+Array.from({length:10},(_,i)=>'<button data-mr="'+s.id+'" data-v="'+(i+1)+'" aria-pressed="'+(v===i+1)+'">'+(i+1)+'</button>').join('')+'</div>'+
+    (v ? '<button class="qr-clear" data-mr="'+s.id+'" data-v="0">Remove my rating</button>' : '')+'</div>';
 }
 function renderMineAdd(){
   const box = $('#mine-add-res'), q = norm($('#mine-add').value);
@@ -1008,7 +1016,11 @@ const RESTORE = (function(){
   return {scan, click};
 })();
 function renderMine(){
-  const all = Object.entries(S.my).filter(([id]) => S.byId[id]).sort((a,b)=>b[1]-a[1] || S.byId[a[0]].n.localeCompare(S.byId[b[0]].n));
+  // The order is set when you open the tab and then stays put while you edit; new ratings go on top.
+  const rated = Object.keys(S.my).filter(id => S.byId[id]);
+  if (!MINE_ORDER) MINE_ORDER = rated.slice().sort((a, b) => S.my[b] - S.my[a] || S.byId[a].n.localeCompare(S.byId[b].n));
+  else { const fresh = rated.filter(id => !MINE_ORDER.includes(id)); if (fresh.length) MINE_ORDER = fresh.concat(MINE_ORDER); }
+  const all = MINE_ORDER.filter(id => S.my[id]).map(id => [id, S.my[id]]);
   const q = norm($('#mine-q').value), items = q ? all.filter(([id]) => S.byId[id]._key.includes(q)) : all;
   $('#mine-count').textContent = all.length ? (q ? items.length + ' of ' + all.length + ' rated shows' : all.length + ' rated show' + (all.length === 1 ? '' : 's')) : '';
   $('#mine-q').parentNode.hidden = all.length < 2;
@@ -1373,8 +1385,11 @@ function wire(){
   $('#mine-q').addEventListener('input', renderMine);
   $('#v-mine').addEventListener('click', e => {
     if (RESTORE.click(e)){ e.stopPropagation(); return; }
+    const re = e.target.closest('[data-rerate]'); if (re){ e.stopPropagation(); MINE_OPEN = +re.dataset.rerate; renderMineAdd(); renderMine(); return; }
+    if (e.target.closest('[data-cancel]')){ e.stopPropagation(); MINE_OPEN = null; renderMineAdd(); renderMine(); return; }
     const b = e.target.closest('[data-mr]'); if (!b) return; e.stopPropagation();
-    const id = +b.dataset.mr, v = +b.dataset.v; if (v === (S.my[id] || 0)) return; setRating(id, v);
+    const id = +b.dataset.mr, v = +b.dataset.v; MINE_OPEN = null;
+    if (v !== (S.my[id] || 0)) setRating(id, v);
     refreshRatings(id);
   });
   $('#f-clear').addEventListener('click', () => { S.f.q = ''; $('#f-q').value = ''; LS.set('filters', S.f); S.limit = 80; renderList(); $('#f-q').focus(); });
@@ -1414,7 +1429,7 @@ function setTab(t){
   if (t==='like') LIKE.renderTab(); if (t==='binge') BINGE.renderTab();
   if (t==='shows') renderIndex();
   if (t==='emmys') EMMY.renderTab();
-  if (t==='critics') renderCritics(); if (t==='mine') renderMine(); if (t==='data') renderData(); if (t==='browse') renderList();
+  if (t==='critics') renderCritics(); if (t==='mine'){ MINE_ORDER = null; MINE_OPEN = null; renderMine(); } if (t==='data') renderData(); if (t==='browse') renderList();
 }
 function openShow(id){
   if (!S.current) S.scrollY = window.scrollY;

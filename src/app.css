@@ -334,3 +334,13 @@ button.brand:active{opacity:.7}
 .rs-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--line)}
 .rs-row small{color:var(--muted)}
 .rs-row .btn{flex:none;white-space:nowrap}
+
+/* My ratings: current rating + Re-rate */
+.qr-h{align-items:center}
+.qr-n{padding:0}
+.qr .qr-r{margin-top:8px}
+.qr-b{flex:none;width:34px;height:34px;border-radius:8px;display:grid;place-items:center;font-weight:800;font-variant-numeric:tabular-nums}
+.qr-re{flex:none;padding:6px 12px;font-size:13px}
+.qr-x{padding:0}
+.qr.editing{background:var(--panel2);border-radius:10px;padding:8px 8px 10px;margin:2px -8px}
+.qr-clear{display:block;margin-top:8px;background:none;border:0;padding:4px 0;color:#c0392b;font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}
