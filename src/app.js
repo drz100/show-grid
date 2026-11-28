@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const APP_VERSION = '12', APP_NOTE = 'bigger logo and Start here, Nov 28';
+const APP_VERSION = '13', APP_NOTE = 'show title cards, Nov 28';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -309,6 +309,35 @@ function extremesBox(s){
     (list.length > 3 ? '<span class="xt-more">and '+(list.length-3)+' more</span>' : '')+'</div>';
   return '<div class="xts">'+item('best', X.best, X.hi)+item('worst', X.worst, X.lo)+'</div>';
 }
+/* Show title card: a wide picture from TVmaze (background, else banner, else poster) with the name on it.
+   The picture URL is kept in IndexedDB and the picture itself by the service worker, so it works offline once seen. */
+const TITLE = (function(){
+  const mem = {};
+  function pick(list){
+    const by = t => list.filter(i => i.type === t && i.resolutions).sort((a, b) => (b.main ? 1 : 0) - (a.main ? 1 : 0));
+    for (const t of ['background', 'banner', 'poster']){ const i = by(t)[0]; if (i){ const r = i.resolutions; return {u: (r.medium || r.original).url, big: r.original && r.original.url, t}; } }
+    return null;
+  }
+  async function get(id){
+    if (id in mem) return mem[id];
+    const k = 'ti:' + id; const v = await IDB.get(k); if (v !== undefined && v !== null){ mem[id] = v.u ? v : null; return mem[id]; }
+    if (!navigator.onLine) return undefined;
+    try{ const list = await getJSON(TVMAZE + '/shows/' + id + '/images'); const p = pick(list || []); mem[id] = p; await IDB.set(k, p || {}); return p; }catch(e){ return undefined; }
+  }
+  function html(s){
+    const hue = (s.id * 47) % 360;
+    return '<div class="titlecard" id="titlecard" style="--h:'+hue+'"><div class="tc-art">'+miniGrid(s)+'</div>'+
+      '<div class="tc-txt"><h2>'+esc(s.n)+'</h2><span>'+esc([years(s), s.net].filter(Boolean).join(' · '))+'</span></div></div>';
+  }
+  async function fill(s){
+    const p = await get(s.id); if (!p || S.current !== s.id) return;
+    const el = $('#titlecard'); if (!el || el.classList.contains('has-img')) return;
+    const img = new Image(); img.alt = ''; img.className = 'tc-img' + (p.t === 'poster' ? ' poster' : '');
+    img.onload = () => { if (S.current === s.id && el.isConnected){ el.classList.add('has-img'); el.prepend(img); } };
+    img.src = p.t === 'poster' ? p.u : (p.big || p.u);
+  }
+  return {html, fill};
+})();
 /* ---------- home screen (no show open) ---------- */
 let TRY = null;
 function pickTry(){
@@ -352,8 +381,8 @@ function renderDetail(){
   col.innerHTML = '<div class="detail">'+
     '<button class="btn small back" id="back">‹ Back to shows</button>'+
     '<button class="close-x" id="close-show" aria-label="Close show">✕</button>'+
-    '<h2>'+esc(s.n)+'</h2>'+
-    '<div class="meta"><span>'+esc(years(s))+'</span><span>'+esc(s.net)+'</span><span>'+s.s.length+' season'+(s.s.length===1?'':'s')+' · '+s._neps+' episodes</span>'+(s.rt?'<span>'+s.rt+' min</span>':'')+'<span>'+esc(s.st||'')+'</span></div>'+
+    TITLE.html(s)+
+    '<div class="meta"><span>'+s.s.length+' season'+(s.s.length===1?'':'s')+' · '+s._neps+' episodes</span>'+(s.rt?'<span>'+s.rt+' min</span>':'')+'<span>'+esc(s.st||'')+'</span></div>'+
     '<div class="chips">'+(s.t?'<span class="chip">'+esc(s.t)+'</span>':'')+s._broad.filter(x=>x!==s.t).map(g=>'<span class="chip">'+esc(g)+'</span>').join('')+s._sub.map(g=>'<span class="chip sub">'+esc(g)+'</span>').join('')+'</div>'+
     '<div class="scores">'+
       '<div class="score"><small>TVmaze</small><b>'+fmt(s.r)+'</b></div>'+
@@ -378,6 +407,7 @@ function renderDetail(){
   '</div>';
   EP.prefetchText(s.id);
   FILL.auto(s);
+  TITLE.fill(s);
 }
 /* Primetime Emmy nominations and wins, bundled in emmy.json (from Wikipedia's ceremony pages, CC BY-SA). */
 const EMMY = (function(){
