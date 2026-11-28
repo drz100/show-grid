@@ -2,8 +2,8 @@
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '35', APP_NOTE = 'easier start for new people, dark by default, easier to read, Nov 28';
-const APP_LABEL = '2.12';
+const APP_VERSION = '36', APP_NOTE = 'full-screen high-res intro pictures framed so faces stay in view, Nov 28';
+const APP_LABEL = '2.13';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1862,20 +1862,22 @@ document.addEventListener('click', e => { if (e.target.closest('[data-share]')){
    about 1.8 seconds or on a tap. The first time, three welcome cards follow, with Skip. */
 // Intro pictures picked by hand: scene shots with no titles, logos or other text, shown whole.
 // The service worker saves them when the app installs, so the intro has them offline and with no key.
-const INTRO_PICS = ["https://static.tvmaze.com/uploads/images/original_untouched/222/556458.jpg", "https://static.tvmaze.com/uploads/images/original_untouched/254/635447.jpg", "https://static.tvmaze.com/uploads/images/original_untouched/404/1011869.jpg", "https://static.tvmaze.com/uploads/images/original_untouched/213/533549.jpg", "https://static.tvmaze.com/uploads/images/original_untouched/219/547788.jpg", "https://static.tvmaze.com/uploads/images/original_untouched/183/458073.jpg", "https://static.tvmaze.com/uploads/images/original_untouched/223/558110.jpg", "https://static.tvmaze.com/uploads/images/original_untouched/223/558001.jpg", "https://static.tvmaze.com/uploads/images/original_untouched/194/486526.jpg", "https://static.tvmaze.com/uploads/images/original_untouched/223/558634.jpg", "https://static.tvmaze.com/uploads/images/original_untouched/219/549382.jpg", "https://static.tvmaze.com/uploads/images/original_untouched/260/652279.jpg", "https://static.tvmaze.com/uploads/images/original_untouched/221/554785.jpg"];
+// Each: [full-resolution picture, where its subject sits across the width in %]. Fills the screen; the
+// subject point was checked by eye on iPhone and iPad (upright and sideways) so faces stay in frame.
+const INTRO_PICS = [["https://static.tvmaze.com/uploads/images/original_untouched/222/556458.jpg", 55], ["https://static.tvmaze.com/uploads/images/original_untouched/254/635447.jpg", 62], ["https://static.tvmaze.com/uploads/images/original_untouched/404/1011869.jpg", 42], ["https://static.tvmaze.com/uploads/images/original_untouched/213/533549.jpg", 30], ["https://static.tvmaze.com/uploads/images/original_untouched/183/458073.jpg", 75], ["https://static.tvmaze.com/uploads/images/original_untouched/223/558110.jpg", 50], ["https://static.tvmaze.com/uploads/images/original_untouched/223/558001.jpg", 62], ["https://static.tvmaze.com/uploads/images/original_untouched/194/486526.jpg", 48], ["https://static.tvmaze.com/uploads/images/original_untouched/223/558634.jpg", 70], ["https://static.tvmaze.com/uploads/images/original_untouched/219/549382.jpg", 58], ["https://static.tvmaze.com/uploads/images/original_untouched/260/652279.jpg", 55]];
 const SPLASH = (function(){
   const el = () => $('#splash');
   let gone = false, timer = null;
   async function pictures(){
     // Only pictures already saved on this device are used, so the intro never shows a blank or half-loaded picture.
-    const all = INTRO_PICS.map(u => [0, u]).concat(LS.get('intro', []));
+    const all = INTRO_PICS.map(([u, x]) => [x, u]);
     let cached = new Set();
     try{ if (window.caches){ const c = await caches.open('sg-img'); cached = new Set((await c.keys()).map(r => r.url)); } }catch(e){}
     let ok = all.filter(([, u]) => cached.has(u));
     // Very first launch, before anything is saved: load the hand-picked ones straight from the internet.
-    if (!ok.length && navigator.onLine) ok = INTRO_PICS.map(u => [0, u]);
+    if (!ok.length && navigator.onLine) ok = all;
     for (let i = ok.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [ok[i], ok[j]] = [ok[j], ok[i]]; }
-    return ok.slice(0, 4).map(x => x[1]);
+    return ok.slice(0, 4).map(([x, u]) => ({u, x}));
   }
   async function start(){
     const s = el(); if (!s) return;
@@ -1885,7 +1887,7 @@ const SPLASH = (function(){
     const pics = await pictures();
     if (pics.length && !gone){
       // Load the pictures from the device before showing them, then fade through them one after another.
-      const imgs = await Promise.all(pics.slice(0, 3).map(u => new Promise(res => { const im = new Image(); im.alt = ''; im.onload = () => (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(() => res(im)); im.onerror = () => res(null); im.src = u; setTimeout(() => res(null), 1200); })));
+      const imgs = await Promise.all(pics.slice(0, 3).map(({u, x}) => new Promise(res => { const im = new Image(); im.alt = ''; im.style.objectPosition = x + '% 40%'; im.onload = () => (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(() => res(im)); im.onerror = () => res(null); im.src = u; setTimeout(() => res(null), 1200); })));
       const good = imgs.filter(Boolean);
       if (good.length && !gone){ const bg = s.querySelector('.sp-bg'); s.classList.add('has-pics');
         good.forEach((im, i) => { im.style.animationDelay = (i * 1.15) + 's'; bg.appendChild(im); }); }
@@ -1928,7 +1930,7 @@ const SPLASH = (function(){
     if (!navigator.onLine || !window.caches) return;
     try{
       const c = await caches.open('sg-img'), have = new Set((await c.keys()).map(r => r.url));
-      for (const u of INTRO_PICS){ if (!have.has(u)){ const r = await fetch(u, {mode: 'no-cors'}).catch(() => null); if (r) await c.put(u, r); } }
+      for (const [u] of INTRO_PICS){ if (!have.has(u)){ const r = await fetch(u, {mode: 'no-cors'}).catch(() => null); if (r) await c.put(u, r); } }
       if (!WATCH.key()) return;
       let list = LS.get('intro', []), count = list.filter(([, u]) => have.has(u)).length;
       const ids = new Set(list.map(x => x[0])), tried = new Set(LS.get('introTried', []));
