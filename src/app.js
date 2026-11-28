@@ -2,8 +2,8 @@
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '31', APP_NOTE = 'step-by-step key instructions, and setup links to share your keys, Nov 28';
-const APP_LABEL = '2.8';
+const APP_VERSION = '32', APP_NOTE = 'episode cards and pop-outs open at the top with the whole picture, Nov 28';
+const APP_LABEL = '2.9';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1001,6 +1001,7 @@ function renderSheet(map, loading){
       '</div>'+
     '</div>';
   if (el.hidden){ el.hidden = false; document.body.classList.add('noscroll'); const x = el.querySelector('.sheet-x'); if (x) x.focus({preventScroll:true}); }
+  const shEl = el.querySelector('.sheet'); if (shEl) shEl.scrollTop = 0;
   if (!loading) fillCast(s, d);
 }
 function personBtn(pid, name, ch){ return '<button class="person" data-person="'+pid+'"><b>'+esc(name)+'</b>'+(ch?'<span>as '+esc(ch)+'</span>':'')+'</button>'; }
@@ -1536,6 +1537,10 @@ function wire(){
   });
   $('#home-btn').addEventListener('click', goHome);
   $('#theme-btn').addEventListener('click', THEME.next);
+  // The visible screen height. On iPhone the browser bars cover part of "100vh", which pushed the top of
+  // pop-up cards (and their pictures) off screen, so cards are sized to what is really visible.
+  const vv = () => document.documentElement.style.setProperty('--vvh', Math.round((window.visualViewport ? visualViewport.height : innerHeight)) + 'px');
+  vv(); window.addEventListener('resize', vv); if (window.visualViewport) visualViewport.addEventListener('resize', vv);
   $('#setup-send').addEventListener('click', SETUP.send);
   $('#setup-use').addEventListener('click', () => { const el = $('#setup-prog'), got = SETUP.apply($('#setup-code').value);
     if (got == null){ el.textContent = 'That doesn\'t look like a setup link. Copy the whole link and try again.'; return; }
@@ -1768,7 +1773,7 @@ const OVERVIEW = (function(){
       '</div></div>';
     document.body.appendChild(ov); document.body.classList.add('ov-on');
     requestAnimationFrame(() => ov.classList.add('in'));
-    $('#ov-close').focus();
+    $('#ov-close').focus({preventScroll: true}); const ob = ov.querySelector('.ov-body'); if (ob) ob.scrollTop = 0;
     DEEP.get(s).then(d => { if (sid === s.id && $('#ov-safe-in')) $('#ov-safe-in').innerHTML = DEEP.leadHTML(s, d); });
   }
   function close(now){

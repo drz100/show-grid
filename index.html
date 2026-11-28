@@ -476,6 +476,13 @@ body.ov-on{overflow:hidden}
 .howto ol{margin:0 0 12px;padding-left:20px;font-size:14px;line-height:1.5}
 .howto li{margin:4px 0}
 .howto a{color:var(--accent)}
+
+/* 2.9: pop-ups fit the visible screen (browser bars included), so they open with the picture at the top */
+#ep-sheet,#ov{height:var(--vvh,100dvh);bottom:auto}
+.sheet,.ov-box{overflow-anchor:none}
+@media (max-width:739px){ .sheet{max-height:calc(var(--vvh,100dvh) * .92)} }
+.ov-box{max-height:calc(var(--vvh,100dvh) * .92)}
+@media (min-width:740px){ .sheet{max-height:calc(var(--vvh,100dvh) - 32px)} .ov-box{max-height:calc(var(--vvh,100dvh) * .88)} }
 </style>
 </head><body>
 <div id="splash" aria-hidden="true"><div class="sp-bg"></div><div class="sp-c"><div class="sp-grid"><b style="--d:0"></b><b style="--d:7"></b><b style="--d:14"></b><b style="--d:1"></b><b style="--d:8"></b><b style="--d:15"></b><b style="--d:2"></b><b style="--d:9"></b><b style="--d:16"></b><b style="--d:3"></b><b style="--d:10"></b><b style="--d:17"></b><b style="--d:4"></b><b style="--d:11"></b><b style="--d:18"></b><b style="--d:5"></b><b style="--d:12"></b><b style="--d:19"></b><b style="--d:6"></b><b style="--d:13"></b></div><h1>Season Grid</h1><p>Every season, every episode, at a glance</p></div><span class="sp-tap">Tap to start</span></div>
@@ -741,8 +748,8 @@ body.ov-on{overflow:hidden}
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '31', APP_NOTE = 'step-by-step key instructions, and setup links to share your keys, Nov 28';
-const APP_LABEL = '2.8';
+const APP_VERSION = '32', APP_NOTE = 'episode cards and pop-outs open at the top with the whole picture, Nov 28';
+const APP_LABEL = '2.9';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1740,6 +1747,7 @@ function renderSheet(map, loading){
       '</div>'+
     '</div>';
   if (el.hidden){ el.hidden = false; document.body.classList.add('noscroll'); const x = el.querySelector('.sheet-x'); if (x) x.focus({preventScroll:true}); }
+  const shEl = el.querySelector('.sheet'); if (shEl) shEl.scrollTop = 0;
   if (!loading) fillCast(s, d);
 }
 function personBtn(pid, name, ch){ return '<button class="person" data-person="'+pid+'"><b>'+esc(name)+'</b>'+(ch?'<span>as '+esc(ch)+'</span>':'')+'</button>'; }
@@ -2275,6 +2283,10 @@ function wire(){
   });
   $('#home-btn').addEventListener('click', goHome);
   $('#theme-btn').addEventListener('click', THEME.next);
+  // The visible screen height. On iPhone the browser bars cover part of "100vh", which pushed the top of
+  // pop-up cards (and their pictures) off screen, so cards are sized to what is really visible.
+  const vv = () => document.documentElement.style.setProperty('--vvh', Math.round((window.visualViewport ? visualViewport.height : innerHeight)) + 'px');
+  vv(); window.addEventListener('resize', vv); if (window.visualViewport) visualViewport.addEventListener('resize', vv);
   $('#setup-send').addEventListener('click', SETUP.send);
   $('#setup-use').addEventListener('click', () => { const el = $('#setup-prog'), got = SETUP.apply($('#setup-code').value);
     if (got == null){ el.textContent = 'That doesn\'t look like a setup link. Copy the whole link and try again.'; return; }
@@ -2507,7 +2519,7 @@ const OVERVIEW = (function(){
       '</div></div>';
     document.body.appendChild(ov); document.body.classList.add('ov-on');
     requestAnimationFrame(() => ov.classList.add('in'));
-    $('#ov-close').focus();
+    $('#ov-close').focus({preventScroll: true}); const ob = ov.querySelector('.ov-body'); if (ob) ob.scrollTop = 0;
     DEEP.get(s).then(d => { if (sid === s.id && $('#ov-safe-in')) $('#ov-safe-in').innerHTML = DEEP.leadHTML(s, d); });
   }
   function close(now){
