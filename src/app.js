@@ -2,8 +2,8 @@
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '36', APP_NOTE = 'full-screen high-res intro pictures framed so faces stay in view, Nov 28';
-const APP_LABEL = '2.13';
+const APP_VERSION = '37', APP_NOTE = 'a tidier one-line menu: All Shows, Discover, Mine and Settings, Nov 28';
+const APP_LABEL = '2.14';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -11,7 +11,7 @@ const norm = s => String(s||'').toLowerCase().replace(/^the /,'').replace(/[^a-z
 const TVMAZE = 'https://api.tvmaze.com';
 
 /* ---------- storage ---------- */
-// Keys built into the app for everyone (empty = each person adds their own on the Data tab).
+// Keys built into the app for everyone (empty = each person adds their own in Data & Keys (⚙ menu)).
 // Anything put here is visible to anyone who looks at the app's code.
 const SHARED_KEYS = {tmdb: '', omdb: ''};
 const LS = {
@@ -276,7 +276,7 @@ function renderList(){
     return '<button class="card" role="option" data-id="'+s.id+'" aria-selected="'+(S.current===s.id)+'">'+badge(v)+
       '<div style="min-width:0"><div class="t">'+esc(s.n)+'</div><div class="m">'+esc([years(s), s.net, (s.g||[]).slice(0,3).join(', ')].filter(Boolean).join(' · '))+esc(mine+extra)+emTag+(BINGE.score(s) >= 70 ? '<span class="binge-tag">🍿</span>' : '')+'</div>'+strip(s)+'</div></button>';
   }).join('') + (list.length > S.limit ? '<button class="btn more" id="more">Show more ('+(list.length-S.limit)+' left)</button>' : '') +
-    (list.length ? '' : '<div class="empty">'+(norm(f.q) ? 'No show called “'+esc(f.q)+'” on this device yet. You can add it from the Data tab when online.' : 'No shows match these filters. Tap Reset to clear them.')+'</div>');
+    (list.length ? '' : '<div class="empty">'+(norm(f.q) ? 'No show called “'+esc(f.q)+'” on this device yet. You can add it from Data & Keys (⚙ menu) when online.' : 'No shows match these filters. Tap Reset to clear them.')+'</div>');
 }
 
 /* ---------- detail ---------- */
@@ -487,7 +487,7 @@ const BINGE = (function(){
 })();
 
 /* ---------- Where to watch (TMDB, data by JustWatch) ----------
-   Needs the user's free TMDB key (Data tab). Results are kept per show with their date, so the last list shows offline. */
+   Needs the user's free TMDB key (Data & Keys). Results are kept per show with their date, so the last list shows offline. */
 const WATCH = (function(){
   const IMG = 'https://image.tmdb.org/t/p/w92';
   const key = () => LS.get('tmdbKey', '') || SHARED_KEYS.tmdb, country = () => LS.get('tmdbCountry', 'US');
@@ -514,7 +514,7 @@ const WATCH = (function(){
   function row(label, list){ if (!list || !list.length) return '';
     return '<div class="wp-row"><span class="wp-k">'+label+'</span><span class="wp-l">'+list.map(([n, logo]) => '<span class="wp-p">'+(logo ? '<img src="'+IMG+logo+'" alt="" loading="lazy">' : '')+esc(n)+'</span>').join('')+'</span></div>'; }
   function html(v){
-    if (!key()) return '<p class="muted">Add your free TMDB key on the Data tab to see where this show is streaming.</p>';
+    if (!key()) return '<p class="muted">Add your free TMDB key in Data & Keys (⚙ menu) to see where this show is streaming.</p>';
     if (!v) return '<p class="muted">'+(navigator.onLine ? 'Loading…' : 'Connect to the internet once to see where this show is streaming.')+'</p>';
     const rows = row('Stream', v.sub) + row('Free', v.free) + row('Rent', v.rent) + row('Buy', v.buy);
     return (rows || '<p class="muted">Not streaming anywhere in '+esc(v.c)+' right now.</p>')+
@@ -600,7 +600,7 @@ const TAGS = (function(){
     try{ const r = await fetch('tags.json'); if (r.ok){ const d = await r.json(); AL = d.anilist || {}; } }catch(e){}
     KW = (await IDB.get('kw')) || {}; reset();
   }
-  // TMDB keywords for one show (when its page opens), or for every show (Data tab button).
+  // TMDB keywords for one show (when its page opens), or for every show (Data & Keys button).
   async function fetchOne(s){
     if (KW[s.id] || !WATCH.key() || !navigator.onLine) return false;
     const id = await WATCH.tmdbId(s); if (!id){ KW[s.id] = []; return true; }
@@ -812,7 +812,7 @@ const FILL = (function(){
     const n = missing(s); if (!n) return '';
     const a = n + ' aired episode' + (n === 1 ? ' has' : 's have') + ' no rating yet.';
     if (!s.imdb) return a + ' IMDb doesn\'t list this show, so they can\'t be filled.';
-    if (!key()) return a + ' Add your OMDb key on the Data tab to fill them from IMDb.';
+    if (!key()) return a + ' Add your OMDb key in Data & Keys (⚙ menu) to fill them from IMDb.';
     return a + (X.t[s.id] ? ' IMDb has no rating for them either.' : '');
   }
   // Fills one show. Returns the number of episodes filled, or throws Error('limit') when OMDb refuses.
@@ -1123,7 +1123,7 @@ const RESTORE = (function(){
   }
   function draw(nSnaps){
     const el = $('#restore-out');
-    if (!found.length){ el.innerHTML = '<p class="muted">' + (nSnaps ? 'No missing ratings found. Every rating in your saved copies' + (Sync.on() ? ' and sync history' : '') + ' is still here.' : 'No earlier copies found yet.' + (Sync.on() ? '' : ' Turn on sync on the Data tab so GitHub keeps every version.')) + '</p>'; return; }
+    if (!found.length){ el.innerHTML = '<p class="muted">' + (nSnaps ? 'No missing ratings found. Every rating in your saved copies' + (Sync.on() ? ' and sync history' : '') + ' is still here.' : 'No earlier copies found yet.' + (Sync.on() ? '' : ' Turn on sync in Data & Keys (⚙ menu) so GitHub keeps every version.')) + '</p>'; return; }
     el.innerHTML = '<p class="note">Found ' + found.length + ' rating' + (found.length === 1 ? '' : 's') + ' you had before that are missing now.</p>' +
       '<button class="btn primary" id="restore-all">Bring back all ' + found.length + '</button>' +
       '<div class="restore-list">' + found.map(f => '<div class="rs-row"><span><b>' + esc(S.byId[f.id].n) + '</b> <small>your ' + f.v + ', ' + new Date(f.t).toLocaleDateString([], {month: 'short', day: 'numeric'}) + '</small></span><button class="btn" data-restore="' + f.id + '">Bring back</button></div>').join('') + '</div>';
@@ -1349,7 +1349,7 @@ async function fetchShow(id, q){
 async function saveShows(){ await IDB.set('shows', S.shows.map(s => { const o = {}; for (const k in s) if (k[0] !== '_') o[k] = s[k]; return o; })); await IDB.set('meta', META); }
 function offlineMsg(el){ el.textContent = 'You\'re offline. Connect to the internet to use this.'; }
 function wire(){
-  $$('nav.tabs button').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
+  MENU.wire();
   const fl = () => { S.limit = 80; LS.set('filters', S.f); renderList(); };
   ['q','genre','sub','type','status','emmy','binge','min','sort'].forEach(k => $('#f-'+k).addEventListener(k==='q'?'input':'change', e => { S.f[k] = e.target.value; fl(); }));
   $('#f-reset').addEventListener('click', () => { S.f = {q:'',genre:'',sub:'',type:'',status:'',emmy:'',binge:'',min:'0',sort:'rating',tags:[]}; $('#f-tag').value = ''; buildFilterOptions(); fl(); });
@@ -1581,8 +1581,6 @@ function wire(){
   });
   $('#f-clear').addEventListener('click', () => { S.f.q = ''; $('#f-q').value = ''; LS.set('filters', S.f); S.limit = 80; renderList(); $('#f-q').focus(); });
   $('#f-reset').addEventListener('click', () => { if (S.current && window.innerWidth < 740) closeShow(); });
-  $('#ix-mode').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b){ S.ixMode = b.dataset.mode; LS.set('ixMode', S.ixMode); renderIndex(); window.scrollTo(0, 0); } });
-  $('#v-shows').addEventListener('click', e => { const a = e.target.closest('[data-jump]'); if (a){ e.preventDefault(); const t = document.getElementById(a.dataset.jump); if (t) window.scrollTo({top: t.getBoundingClientRect().top + window.scrollY - $('header.top').offsetHeight - 8}); } });
   S.ixMode = LS.get('ixMode', 'cat');
   S.likeSeeds = LS.get('likeSeeds', []);
   const saveSeeds = () => { LS.set('likeSeeds', S.likeSeeds); LIKE.renderTab(); };
@@ -1610,11 +1608,11 @@ function wire(){
   });
 }
 function setTab(t){
-  S.tab = t; window.scrollTo(0, 0); $$('nav.tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.tab===t));
-  ['browse','shows','top','like','binge','critics','mine','emmys','data'].forEach(v => { $('#v-'+v).hidden = v !== t; });
+  if (t === 'shows') t = 'browse';
+  S.tab = t; window.scrollTo(0, 0); MENU.mark(t);
+  ['browse','top','like','binge','critics','mine','emmys','data'].forEach(v => { $('#v-'+v).hidden = v !== t; });
   if (t==='browse' && S.current && S.byId[S.current]) WATCH.fill(S.byId[S.current]);
   if (t==='like') LIKE.renderTab(); if (t==='binge') BINGE.renderTab();
-  if (t==='shows') renderIndex();
   if (t==='emmys') EMMY.renderTab();
   if (t==='top') TOP.render(); if (t==='critics') renderCritics(); if (t==='mine'){ MINE_ORDER = null; MINE_OPEN = null; renderMine(); } if (t==='data') renderData(); if (t==='browse') renderList();
 }
@@ -1981,7 +1979,7 @@ const SETUP = (function(){
   async function send(){
     const u = link(), el = $('#setup-prog');
     if (!u){ el.textContent = 'Add your TMDB or OMDb key above first.'; return; }
-    const text = 'Season Grid setup link. Open it in the app (or paste it on the Data tab) to turn on Where to watch and critic scores.';
+    const text = 'Season Grid setup link. Open it in the app (or paste it in Data & Keys (⚙ menu)) to turn on Where to watch and critic scores.';
     if (navigator.share){ try{ await navigator.share({title: 'Season Grid setup', text, url: u}); el.textContent = 'Sent.'; return; }catch(e){ if (e.name === 'AbortError') return; } }
     try{ await navigator.clipboard.writeText(u); el.textContent = 'Link copied. Paste it into a message.'; }catch(e){ el.textContent = u; }
   }
@@ -2072,6 +2070,35 @@ const CLAMP = (function(){
 })();
 
 /* ---------- Light and dark mode: Auto follows the device; tap the header button to switch ---------- */
+/* ---------- Menu: All Shows, Discover, Mine and Settings, always on one line ---------- */
+const MENU = (function(){
+  const GROUP = {top: 'discover', binge: 'discover', like: 'discover', emmys: 'discover', mine: 'mine', critics: 'mine', data: 'more'};
+  let open = null;
+  function close(){ if (!open) return; $('#dd-' + open).hidden = true; $('[data-dd="' + open + '"]').setAttribute('aria-expanded', 'false'); open = null; }
+  function toggle(k){ const was = open; close(); if (was === k) return; open = k; $('#dd-' + k).hidden = false; $('[data-dd="' + k + '"]').setAttribute('aria-expanded', 'true'); }
+  function mark(t){
+    $$('nav.menu [data-tab]').forEach(b => b.setAttribute('aria-current', b.dataset.tab === t));
+    $$('nav.menu [data-dd]').forEach(b => b.setAttribute('aria-current', GROUP[t] === b.dataset.dd));
+  }
+  function quick(k){
+    if (k === 'surprise'){ QUICK.show('surprise'); return; }
+    if (S.current) closeShow(); setTab('browse');
+    const b = $('[data-quick="' + k + '"]'); if (b && b.getAttribute('aria-pressed') !== 'true') QUICK.show(k);
+    const out = $('#quick-out'); if (out) setTimeout(() => out.scrollIntoView({block: 'center', behavior: 'smooth'}), 30);
+  }
+  function wire(){
+    const nav = $('nav.menu');
+    nav.addEventListener('click', e => {
+      const d = e.target.closest('[data-dd]'); if (d){ toggle(d.dataset.dd); return; }
+      const t = e.target.closest('[data-tab]'); if (t){ close(); setTab(t.dataset.tab); return; }
+      const q = e.target.closest('[data-qk]'); if (q){ close(); quick(q.dataset.qk); return; }
+      if (e.target.closest('[data-share]')) close();
+    });
+    document.addEventListener('click', e => { if (open && !e.target.closest('nav.menu')) close(); }, true);
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && open){ close(); e.stopImmediatePropagation(); } }, true);
+  }
+  return {wire, mark, close};
+})();
 const THEME = (function(){
   const ORDER = ['dark', 'light'], LABEL = {auto: 'Dark', light: 'Light', dark: 'Dark'}, ICON = {auto: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor"/></svg>', light: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>', dark: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>'};
   const mq = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
@@ -2082,7 +2109,7 @@ const THEME = (function(){
     root.setAttribute('data-theme', m);
     const dark = m === 'dark';
     const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.setAttribute('content', dark ? '#171a21' : '#ffffff');
-    const b = $('#theme-btn'); if (b){ b.innerHTML = '<span aria-hidden="true">' + ICON[m] + '</span><em>' + LABEL[m] + '</em>'; b.setAttribute('aria-label', LABEL[m] + ' mode. Tap for ' + (m === 'dark' ? 'light' : 'dark') + ' mode.'); }
+    const b = $('#theme-btn'); if (b){ const n = dark ? 'light' : 'dark'; b.innerHTML = '<span aria-hidden="true">' + ICON[n] + '</span>' + (dark ? 'Light Mode' : 'Dark Mode'); b.setAttribute('aria-label', 'Switch to ' + n + ' mode'); }
   }
   function next(){ const n = mode() === 'dark' ? 'light' : 'dark'; LS.set('theme', n); apply(); }
   if (mq && mq.addEventListener) mq.addEventListener('change', apply);

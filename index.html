@@ -43,9 +43,18 @@ header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background
 .brand{font-weight:750;font-size:23px;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
 .brand i{display:inline-grid;grid-template-columns:repeat(3,9px);gap:2px}
 .brand i b{width:9px;height:9px;border-radius:2px}
-nav.tabs{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
-nav.tabs button{border:0;background:transparent;padding:8px 12px;border-radius:8px;color:var(--muted);font-weight:600}
-nav.tabs button[aria-current="true"]{background:var(--chip);color:var(--fg)}
+nav.menu{display:flex;gap:4px;margin-left:auto;flex-wrap:nowrap;align-items:center;position:relative}
+nav.menu > button,.dd-b{border:0;background:transparent;padding:8px 13px;border-radius:9px;color:var(--muted);font:inherit;font-size:15px;font-weight:650;white-space:nowrap;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.dd-b i{font-style:normal;font-size:11px;opacity:.75}
+nav.menu > button[aria-current="true"],.dd-b[aria-current="true"],.dd-b[aria-expanded="true"]{background:var(--chip);color:var(--fg)}
+.dd{position:relative}
+.dd-gear{padding:8px 10px}
+.dd-m{position:absolute;top:calc(100% + 6px);left:0;min-width:220px;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.35);padding:6px;z-index:30;display:flex;flex-direction:column;gap:2px}
+.dd-m[hidden]{display:none}
+.dd:not(:first-of-type) .dd-m{left:auto;right:0}
+.dd-m button{border:0;background:transparent;color:var(--fg);font:inherit;font-size:16px;font-weight:550;padding:11px 12px;border-radius:9px;display:flex;align-items:center;gap:10px;text-align:left;white-space:nowrap;cursor:pointer}
+.dd-m button span{display:inline-flex}
+.dd-m button:hover,.dd-m button[aria-current="true"]{background:var(--chip)}
 .net{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
 .net::before{content:"";width:8px;height:8px;border-radius:50%;background:#2ea043}
 .net.off::before{background:#d29922}
@@ -292,7 +301,8 @@ table.heat td button.imdb::after{content:"";position:absolute;top:3px;right:3px;
 .ix{border:0;background:transparent;color:var(--fg);font:inherit;font-size:14px;padding:5px 8px;border-radius:7px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;text-align:left}
 .ix:hover{background:var(--chip)}
 .ix i{width:9px;height:9px;border-radius:2px;flex:none}
-@media (max-width:739px){ nav.tabs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none} nav.tabs::-webkit-scrollbar{display:none} nav.tabs button{flex:none} }
+@media (max-width:739px){ nav.menu{order:3;flex:1 0 100%;margin-left:0;gap:2px} nav.menu > button,.dd{flex:1 1 auto} .dd-r{flex:0 0 auto} .dd-b{width:100%} nav.menu > button,.dd-b{padding:8px 6px} .dd-gear{padding:8px 10px} .dd{position:static} nav.menu .dd .dd-m{left:0;right:0;min-width:0} .dd-m button{font-size:17px;padding:13px 12px} }
+@media (max-width:359px){ nav.menu > button,.dd-b{font-size:14px;padding:8px 3px} }
 
 /* Like this + Binge-worthy */
 .likerow{margin-bottom:6px}
@@ -539,18 +549,28 @@ body.ov-on{overflow:hidden}
   <header class="top">
     <button class="brand" id="home-btn" aria-label="Season Grid home: show all shows"><i aria-hidden="true"><b style="background:#1a7f37"></b><b style="background:#7cc24a"></b><b style="background:#f2c94c"></b><b style="background:#f2994a"></b><b style="background:#1a7f37"></b><b style="background:#e05252"></b></i>Season Grid</button>
     <span class="net" id="net">Online</span>
-    <button class="sharebtn" data-share aria-label="Share Season Grid"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Share</button>
-    <button class="sharebtn themebtn" id="theme-btn" type="button" aria-label="Appearance">Auto</button>
-    <nav class="tabs" aria-label="Sections">
-      <button data-tab="browse" aria-current="true">Browse</button>
-      <button data-tab="shows">Shows</button>
-      <button data-tab="top">Top 25</button>
-      <button data-tab="like">Like this</button>
-      <button data-tab="binge">Binge-worthy</button>
-      <button data-tab="critics">Critics</button>
-      <button data-tab="mine">My ratings</button>
-      <button data-tab="emmys">Emmys</button>
-      <button data-tab="data">Data</button>
+    <nav class="menu" aria-label="Sections">
+      <button data-tab="browse" aria-current="true">All Shows</button>
+      <div class="dd"><button class="dd-b" data-dd="discover" aria-haspopup="true" aria-expanded="false">Discover<i aria-hidden="true">▾</i></button>
+        <div class="dd-m" id="dd-discover" hidden>
+          <button data-tab="top">🏆 Top 25</button>
+          <button data-tab="binge">🍿 Binge-Worthy</button>
+          <button data-tab="like">💡 Like This</button>
+          <button data-tab="emmys">🏅 Emmys</button>
+          <button data-qk="gems">💎 Hidden Gems</button>
+          <button data-qk="surprise">🎲 Surprise Me</button>
+        </div></div>
+      <div class="dd"><button class="dd-b" data-dd="mine" aria-haspopup="true" aria-expanded="false">Mine<i aria-hidden="true">▾</i></button>
+        <div class="dd-m" id="dd-mine" hidden>
+          <button data-tab="mine">⭐ My Ratings</button>
+          <button data-tab="critics">🎬 Critics</button>
+        </div></div>
+      <div class="dd dd-r"><button class="dd-b dd-gear" data-dd="more" aria-haspopup="true" aria-expanded="false" aria-label="Settings"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+        <div class="dd-m" id="dd-more" hidden>
+          <button data-tab="data">🔑 Data &amp; Keys</button>
+          <button data-share><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Share Season Grid</button>
+          <button id="theme-btn" type="button">Light Mode</button>
+        </div></div>
     </nav>
   </header>
 
@@ -566,18 +586,18 @@ body.ov-on{overflow:hidden}
             <button type="button" class="sw-btn" id="sw-more" aria-expanded="false" aria-controls="sw-ways"><span aria-hidden="true">✨</span><b>Other ways to start</b><small>Top 25, binge picks and more</small></button>
           </div>
           <div class="sw-ways" id="sw-ways" hidden>
-            <button type="button" data-go="top">🏆 Top 25 in any genre</button>
-            <button type="button" data-go="binge">🍿 Binge-worthy</button>
-            <button type="button" data-go="like">💡 Shows like one you love</button>
-            <button type="button" data-go="critics">🎬 Critics who match your taste</button>
-            <button type="button" data-go="emmys">🏅 Emmy winners</button>
-            <button type="button" data-go="tag">🏷️ Search by tag, like "twist ending"</button>
+            <button type="button" data-go="top">🏆 Top 25 in Any Genre</button>
+            <button type="button" data-go="binge">🍿 Binge-Worthy</button>
+            <button type="button" data-go="like">💡 Shows Like One You Love</button>
+            <button type="button" data-go="critics">🎬 Critics Who Match Your Taste</button>
+            <button type="button" data-go="emmys">🏅 Emmy Winners</button>
+            <button type="button" data-go="tag">🏷️ Search by Tag, Like "twist ending"</button>
           </div>
           <div class="quick"><span class="quick-h">Quick picks</span><div class="quick-row">
-            <button type="button" data-quick="dramas" aria-pressed="false">🎭 Best dramas</button>
-            <button type="button" data-quick="weekend" aria-pressed="false">🍿 Binge in a weekend</button>
-            <button type="button" data-quick="gems" aria-pressed="false">💎 Hidden gems</button>
-            <button type="button" data-quick="surprise">🎲 Surprise me</button></div>
+            <button type="button" data-quick="dramas" aria-pressed="false">🎭 Best Dramas</button>
+            <button type="button" data-quick="weekend" aria-pressed="false">🍿 Binge in a Weekend</button>
+            <button type="button" data-quick="gems" aria-pressed="false">💎 Hidden Gems</button>
+            <button type="button" data-quick="surprise">🎲 Surprise Me</button></div>
             <div id="quick-out"></div></div>
           <div id="fav"></div>
           <div id="home-m" class="home-m"></div>
@@ -612,17 +632,10 @@ body.ov-on{overflow:hidden}
       </div>
     </section>
 
-    <section class="view" id="v-shows" hidden>
-      <div class="panel">
-        <div class="sectionh" style="margin-top:0"><h3>All shows</h3>
-          <div class="seg" id="ix-mode" role="group" aria-label="List shows"><button data-mode="cat">By category</button><button data-mode="az">A to Z</button></div></div>
-        <div id="index-out"></div>
-      </div>
-    </section>
 
     <section class="view" id="v-like" hidden>
       <div class="panel">
-        <h3>If you like these, you might like…</h3>
+        <h3>If You Like These, You Might Like…</h3>
         <div class="row"><input type="search" id="like-q" placeholder="Add a show you love" autocomplete="off"><button class="btn" id="like-mine">Use my top rated</button><button class="btn" id="like-clear">Clear</button></div>
         <div class="chips" id="like-sugg" style="margin-top:6px"></div>
         <div class="chips" id="like-seeds" style="margin-top:8px"></div>
@@ -632,7 +645,7 @@ body.ov-on{overflow:hidden}
 
     <section class="view" id="v-binge" hidden>
       <div class="panel">
-        <div class="sectionh" style="margin-top:0"><h3>🍿 Binge-worthy</h3></div>
+        <div class="sectionh" style="margin-top:0"><h3>🍿 Binge-Worthy</h3></div>
         <p class="note">Serialized shows that end episodes on a hook and make you want one more, like 24.</p>
         <div class="row"><label>Genre <select id="binge-genre"><option value="">Any</option><option>Thriller</option><option>Crime</option><option>Drama</option><option>Mystery</option><option>Science-Fiction</option><option>Horror</option><option>Espionage</option><option>Fantasy</option><option>Action</option><option>Animation</option></select></label>
           <label class="row" style="font-size:14px;gap:6px"><input type="checkbox" id="binge-hide"> Hide shows I've rated</label></div>
@@ -643,12 +656,12 @@ body.ov-on{overflow:hidden}
     <section class="view" id="v-critics" hidden>
       <div class="cols">
         <div class="panel">
-          <h3>Critics who match your taste</h3>
+          <h3>Critics Who Match Your Taste</h3>
           <p class="note" id="critic-note"></p>
           <div id="critic-list"></div>
         </div>
         <div class="panel">
-          <h3>What they recommend</h3>
+          <h3>What They Recommend</h3>
           <p class="note">Shows you haven't rated, ranked by how the critics you picked scored them compared with their usual scores.</p>
           <div id="rec-list"></div>
         </div>
@@ -657,7 +670,7 @@ body.ov-on{overflow:hidden}
 
     <section class="view" id="v-mine" hidden>
       <div class="panel">
-        <h3>Your ratings</h3><div class="tip-slot" data-slot="mine"></div>
+        <h3>Your Ratings</h3><div class="tip-slot" data-slot="mine"></div>
         <p class="note">Rate any show right here, or from its page. These drive the critic matching. Rate at least 3 shows you loved and a couple you didn't.</p>
         <label class="full">Add a show<input type="search" id="mine-add" placeholder="Search any show to rate it" autocomplete="off"></label>
         <div id="mine-add-res"></div>
@@ -668,7 +681,7 @@ body.ov-on{overflow:hidden}
         <div id="mine-list"></div>
       </div>
       <div class="panel">
-        <h3>Missing ratings?</h3>
+        <h3>Missing Ratings?</h3>
         <p class="note">Checks the copies saved on this device and, with sync on, every earlier version on GitHub, then lets you bring back any rating that's gone.</p>
         <button class="btn" id="restore-scan">Find missing ratings</button>
         <div id="restore-out"></div>
@@ -704,7 +717,7 @@ body.ov-on{overflow:hidden}
     <section class="view" id="v-data" hidden>
       <div class="cols">
         <div class="panel">
-          <h3>On this device</h3>
+          <h3>On This Device</h3>
           <dl class="kv" id="data-stats"></dl>
           <p class="note" id="install-note"></p>
           <div class="row" style="margin-top:10px">
@@ -715,7 +728,7 @@ body.ov-on{overflow:hidden}
           <div class="progress" id="update-status"></div>
         </div>
         <div class="panel">
-          <h3>Sync ratings between devices</h3>
+          <h3>Sync Ratings Between Devices</h3>
           <div id="sync-setup">
             <p class="note">Your ratings are stored in a private file in your GitHub account, so your iPhone and iPad stay in step. Do this once on each device.</p>
             <ol class="note steps">
@@ -732,18 +745,18 @@ body.ov-on{overflow:hidden}
           <div class="progress" id="sync-status"></div>
         </div>
         <div class="panel">
-          <h3>Add a show <span class="tag">online</span></h3>
+          <h3>Add a Show <span class="tag">online</span></h3>
           <div class="row"><input type="search" id="add-q" placeholder="Show name"><button class="btn primary" id="add-go">Search</button></div>
           <div id="add-results"></div>
         </div>
         <div class="panel">
-          <h3>Refresh ratings <span class="tag">online</span></h3>
+          <h3>Refresh Ratings <span class="tag">online</span></h3>
           <p class="note">Pulls the latest episode ratings from TVmaze for every show on this device. Takes about a second per show.</p>
           <div class="row"><button class="btn" id="btn-refresh">Refresh all shows</button></div>
           <div class="progress" id="refresh-prog"></div>
         </div>
         <div class="panel">
-          <h3>Rotten Tomatoes and Metacritic scores <span class="tag">online</span></h3>
+          <h3>Rotten Tomatoes and Metacritic Scores <span class="tag">online</span></h3>
           <p class="note">These come from OMDb, which needs a free key. The free key allows 1,000 lookups a day.</p>
           <details class="howto"><summary>How to get a free OMDb key (2 minutes)</summary><ol>
             <li>Go to <a href="https://www.omdbapi.com/apikey.aspx" target="_blank" rel="noopener">omdbapi.com/apikey.aspx</a>.</li>
@@ -757,7 +770,7 @@ body.ov-on{overflow:hidden}
           <div class="progress" id="fill-all-prog"></div>
         </div>
         <div class="panel">
-          <h3>Where to watch <span class="tag">online</span></h3>
+          <h3>Where to Watch <span class="tag">online</span></h3>
           <p class="note">Streaming info comes from TMDB (data by JustWatch), which needs a free key. It stays on this device.</p>
           <details class="howto"><summary>How to get a free TMDB key (5 minutes)</summary><ol>
             <li>Make a free account at <a href="https://www.themoviedb.org/signup" target="_blank" rel="noopener">themoviedb.org/signup</a> and confirm it from the email they send.</li>
@@ -773,7 +786,7 @@ body.ov-on{overflow:hidden}
           <div class="progress" id="tmdb-tags-prog"></div>
         </div>
         <div class="panel">
-          <h3>Setup links <span class="tag">share keys</span></h3>
+          <h3>Setup Links <span class="tag">share keys</span></h3>
           <p class="note">Send a setup link to family or friends. When they open it in Season Grid, your TMDB and OMDb keys are added on their device, so Where to watch and critic scores work without signing up. Your keys are inside the link, not in the app's public code. Anyone you send it to can use your keys, so only send it to people you trust.</p>
           <div class="row"><button class="btn" id="setup-send">Send a setup link</button></div>
           <p class="note" style="margin-top:12px">Got a setup link? If it opened in Safari instead of the app, copy it and paste it here.</p>
@@ -781,26 +794,26 @@ body.ov-on{overflow:hidden}
           <div class="progress" id="setup-prog"></div>
         </div>
         <div class="panel">
-          <h3>Deep dives <span class="tag">online</span></h3>
+          <h3>Deep Dives <span class="tag">online</span></h3>
           <p class="note">Each show's deep dive (with spoilers) is saved the first time you open it. To have all of them offline, save them in one go. It takes a few minutes and about 20 MB.</p>
           <div class="row"><button class="btn" id="dd-all">Save all deep dives</button></div>
           <div class="progress" id="dd-all-prog"></div>
         </div>
         <div class="panel">
-          <h3>Import critic scores</h3>
+          <h3>Import Critic Scores</h3>
           <p class="note">Paste CSV lines of <code>critic, show name, score</code> with scores from 0 to 100. Imported critics join the matching.</p>
           <textarea id="csv-in" placeholder="Jane Doe, Severance, 90"></textarea>
           <div class="row" style="margin-top:8px"><button class="btn" id="btn-csv">Import</button><label class="row" style="font-size:13px"><input type="checkbox" id="use-sim" checked> Include simulated critics</label></div>
           <div class="progress" id="csv-prog"></div>
         </div>
         <div class="panel">
-          <h3>Episode pictures</h3>
+          <h3>Episode Pictures</h3>
           <p class="note">Pictures you've viewed are kept for offline use. To save a whole show ahead of a flight, open it and tap <b>Save pictures for offline</b>. Each show takes roughly 5 to 30 MB.</p>
           <div class="row"><button class="btn" id="btn-clear-pics">Remove saved pictures</button></div>
           <div class="progress" id="pics-prog"></div>
         </div>
         <div class="panel">
-          <h3>Back up your ratings</h3>
+          <h3>Back Up Your Ratings</h3>
           <p class="note">Copy this text somewhere safe, or paste a backup here and restore it.</p>
           <textarea id="backup"></textarea>
           <div class="row" style="margin-top:8px"><button class="btn" id="btn-export">Show backup</button><button class="btn" id="btn-copy">Copy</button><button class="btn" id="btn-import">Restore</button></div>
@@ -817,8 +830,8 @@ body.ov-on{overflow:hidden}
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '36', APP_NOTE = 'full-screen high-res intro pictures framed so faces stay in view, Nov 28';
-const APP_LABEL = '2.13';
+const APP_VERSION = '37', APP_NOTE = 'a tidier one-line menu: All Shows, Discover, Mine and Settings, Nov 28';
+const APP_LABEL = '2.14';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -826,7 +839,7 @@ const norm = s => String(s||'').toLowerCase().replace(/^the /,'').replace(/[^a-z
 const TVMAZE = 'https://api.tvmaze.com';
 
 /* ---------- storage ---------- */
-// Keys built into the app for everyone (empty = each person adds their own on the Data tab).
+// Keys built into the app for everyone (empty = each person adds their own in Data & Keys (⚙ menu)).
 // Anything put here is visible to anyone who looks at the app's code.
 const SHARED_KEYS = {tmdb: '', omdb: ''};
 const LS = {
@@ -1091,7 +1104,7 @@ function renderList(){
     return '<button class="card" role="option" data-id="'+s.id+'" aria-selected="'+(S.current===s.id)+'">'+badge(v)+
       '<div style="min-width:0"><div class="t">'+esc(s.n)+'</div><div class="m">'+esc([years(s), s.net, (s.g||[]).slice(0,3).join(', ')].filter(Boolean).join(' · '))+esc(mine+extra)+emTag+(BINGE.score(s) >= 70 ? '<span class="binge-tag">🍿</span>' : '')+'</div>'+strip(s)+'</div></button>';
   }).join('') + (list.length > S.limit ? '<button class="btn more" id="more">Show more ('+(list.length-S.limit)+' left)</button>' : '') +
-    (list.length ? '' : '<div class="empty">'+(norm(f.q) ? 'No show called “'+esc(f.q)+'” on this device yet. You can add it from the Data tab when online.' : 'No shows match these filters. Tap Reset to clear them.')+'</div>');
+    (list.length ? '' : '<div class="empty">'+(norm(f.q) ? 'No show called “'+esc(f.q)+'” on this device yet. You can add it from Data & Keys (⚙ menu) when online.' : 'No shows match these filters. Tap Reset to clear them.')+'</div>');
 }
 
 /* ---------- detail ---------- */
@@ -1302,7 +1315,7 @@ const BINGE = (function(){
 })();
 
 /* ---------- Where to watch (TMDB, data by JustWatch) ----------
-   Needs the user's free TMDB key (Data tab). Results are kept per show with their date, so the last list shows offline. */
+   Needs the user's free TMDB key (Data & Keys). Results are kept per show with their date, so the last list shows offline. */
 const WATCH = (function(){
   const IMG = 'https://image.tmdb.org/t/p/w92';
   const key = () => LS.get('tmdbKey', '') || SHARED_KEYS.tmdb, country = () => LS.get('tmdbCountry', 'US');
@@ -1329,7 +1342,7 @@ const WATCH = (function(){
   function row(label, list){ if (!list || !list.length) return '';
     return '<div class="wp-row"><span class="wp-k">'+label+'</span><span class="wp-l">'+list.map(([n, logo]) => '<span class="wp-p">'+(logo ? '<img src="'+IMG+logo+'" alt="" loading="lazy">' : '')+esc(n)+'</span>').join('')+'</span></div>'; }
   function html(v){
-    if (!key()) return '<p class="muted">Add your free TMDB key on the Data tab to see where this show is streaming.</p>';
+    if (!key()) return '<p class="muted">Add your free TMDB key in Data & Keys (⚙ menu) to see where this show is streaming.</p>';
     if (!v) return '<p class="muted">'+(navigator.onLine ? 'Loading…' : 'Connect to the internet once to see where this show is streaming.')+'</p>';
     const rows = row('Stream', v.sub) + row('Free', v.free) + row('Rent', v.rent) + row('Buy', v.buy);
     return (rows || '<p class="muted">Not streaming anywhere in '+esc(v.c)+' right now.</p>')+
@@ -1415,7 +1428,7 @@ const TAGS = (function(){
     try{ const r = await fetch('tags.json'); if (r.ok){ const d = await r.json(); AL = d.anilist || {}; } }catch(e){}
     KW = (await IDB.get('kw')) || {}; reset();
   }
-  // TMDB keywords for one show (when its page opens), or for every show (Data tab button).
+  // TMDB keywords for one show (when its page opens), or for every show (Data & Keys button).
   async function fetchOne(s){
     if (KW[s.id] || !WATCH.key() || !navigator.onLine) return false;
     const id = await WATCH.tmdbId(s); if (!id){ KW[s.id] = []; return true; }
@@ -1627,7 +1640,7 @@ const FILL = (function(){
     const n = missing(s); if (!n) return '';
     const a = n + ' aired episode' + (n === 1 ? ' has' : 's have') + ' no rating yet.';
     if (!s.imdb) return a + ' IMDb doesn\'t list this show, so they can\'t be filled.';
-    if (!key()) return a + ' Add your OMDb key on the Data tab to fill them from IMDb.';
+    if (!key()) return a + ' Add your OMDb key in Data & Keys (⚙ menu) to fill them from IMDb.';
     return a + (X.t[s.id] ? ' IMDb has no rating for them either.' : '');
   }
   // Fills one show. Returns the number of episodes filled, or throws Error('limit') when OMDb refuses.
@@ -1938,7 +1951,7 @@ const RESTORE = (function(){
   }
   function draw(nSnaps){
     const el = $('#restore-out');
-    if (!found.length){ el.innerHTML = '<p class="muted">' + (nSnaps ? 'No missing ratings found. Every rating in your saved copies' + (Sync.on() ? ' and sync history' : '') + ' is still here.' : 'No earlier copies found yet.' + (Sync.on() ? '' : ' Turn on sync on the Data tab so GitHub keeps every version.')) + '</p>'; return; }
+    if (!found.length){ el.innerHTML = '<p class="muted">' + (nSnaps ? 'No missing ratings found. Every rating in your saved copies' + (Sync.on() ? ' and sync history' : '') + ' is still here.' : 'No earlier copies found yet.' + (Sync.on() ? '' : ' Turn on sync in Data & Keys (⚙ menu) so GitHub keeps every version.')) + '</p>'; return; }
     el.innerHTML = '<p class="note">Found ' + found.length + ' rating' + (found.length === 1 ? '' : 's') + ' you had before that are missing now.</p>' +
       '<button class="btn primary" id="restore-all">Bring back all ' + found.length + '</button>' +
       '<div class="restore-list">' + found.map(f => '<div class="rs-row"><span><b>' + esc(S.byId[f.id].n) + '</b> <small>your ' + f.v + ', ' + new Date(f.t).toLocaleDateString([], {month: 'short', day: 'numeric'}) + '</small></span><button class="btn" data-restore="' + f.id + '">Bring back</button></div>').join('') + '</div>';
@@ -2164,7 +2177,7 @@ async function fetchShow(id, q){
 async function saveShows(){ await IDB.set('shows', S.shows.map(s => { const o = {}; for (const k in s) if (k[0] !== '_') o[k] = s[k]; return o; })); await IDB.set('meta', META); }
 function offlineMsg(el){ el.textContent = 'You\'re offline. Connect to the internet to use this.'; }
 function wire(){
-  $$('nav.tabs button').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
+  MENU.wire();
   const fl = () => { S.limit = 80; LS.set('filters', S.f); renderList(); };
   ['q','genre','sub','type','status','emmy','binge','min','sort'].forEach(k => $('#f-'+k).addEventListener(k==='q'?'input':'change', e => { S.f[k] = e.target.value; fl(); }));
   $('#f-reset').addEventListener('click', () => { S.f = {q:'',genre:'',sub:'',type:'',status:'',emmy:'',binge:'',min:'0',sort:'rating',tags:[]}; $('#f-tag').value = ''; buildFilterOptions(); fl(); });
@@ -2396,8 +2409,6 @@ function wire(){
   });
   $('#f-clear').addEventListener('click', () => { S.f.q = ''; $('#f-q').value = ''; LS.set('filters', S.f); S.limit = 80; renderList(); $('#f-q').focus(); });
   $('#f-reset').addEventListener('click', () => { if (S.current && window.innerWidth < 740) closeShow(); });
-  $('#ix-mode').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b){ S.ixMode = b.dataset.mode; LS.set('ixMode', S.ixMode); renderIndex(); window.scrollTo(0, 0); } });
-  $('#v-shows').addEventListener('click', e => { const a = e.target.closest('[data-jump]'); if (a){ e.preventDefault(); const t = document.getElementById(a.dataset.jump); if (t) window.scrollTo({top: t.getBoundingClientRect().top + window.scrollY - $('header.top').offsetHeight - 8}); } });
   S.ixMode = LS.get('ixMode', 'cat');
   S.likeSeeds = LS.get('likeSeeds', []);
   const saveSeeds = () => { LS.set('likeSeeds', S.likeSeeds); LIKE.renderTab(); };
@@ -2425,11 +2436,11 @@ function wire(){
   });
 }
 function setTab(t){
-  S.tab = t; window.scrollTo(0, 0); $$('nav.tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.tab===t));
-  ['browse','shows','top','like','binge','critics','mine','emmys','data'].forEach(v => { $('#v-'+v).hidden = v !== t; });
+  if (t === 'shows') t = 'browse';
+  S.tab = t; window.scrollTo(0, 0); MENU.mark(t);
+  ['browse','top','like','binge','critics','mine','emmys','data'].forEach(v => { $('#v-'+v).hidden = v !== t; });
   if (t==='browse' && S.current && S.byId[S.current]) WATCH.fill(S.byId[S.current]);
   if (t==='like') LIKE.renderTab(); if (t==='binge') BINGE.renderTab();
-  if (t==='shows') renderIndex();
   if (t==='emmys') EMMY.renderTab();
   if (t==='top') TOP.render(); if (t==='critics') renderCritics(); if (t==='mine'){ MINE_ORDER = null; MINE_OPEN = null; renderMine(); } if (t==='data') renderData(); if (t==='browse') renderList();
 }
@@ -2796,7 +2807,7 @@ const SETUP = (function(){
   async function send(){
     const u = link(), el = $('#setup-prog');
     if (!u){ el.textContent = 'Add your TMDB or OMDb key above first.'; return; }
-    const text = 'Season Grid setup link. Open it in the app (or paste it on the Data tab) to turn on Where to watch and critic scores.';
+    const text = 'Season Grid setup link. Open it in the app (or paste it in Data & Keys (⚙ menu)) to turn on Where to watch and critic scores.';
     if (navigator.share){ try{ await navigator.share({title: 'Season Grid setup', text, url: u}); el.textContent = 'Sent.'; return; }catch(e){ if (e.name === 'AbortError') return; } }
     try{ await navigator.clipboard.writeText(u); el.textContent = 'Link copied. Paste it into a message.'; }catch(e){ el.textContent = u; }
   }
@@ -2887,6 +2898,35 @@ const CLAMP = (function(){
 })();
 
 /* ---------- Light and dark mode: Auto follows the device; tap the header button to switch ---------- */
+/* ---------- Menu: All Shows, Discover, Mine and Settings, always on one line ---------- */
+const MENU = (function(){
+  const GROUP = {top: 'discover', binge: 'discover', like: 'discover', emmys: 'discover', mine: 'mine', critics: 'mine', data: 'more'};
+  let open = null;
+  function close(){ if (!open) return; $('#dd-' + open).hidden = true; $('[data-dd="' + open + '"]').setAttribute('aria-expanded', 'false'); open = null; }
+  function toggle(k){ const was = open; close(); if (was === k) return; open = k; $('#dd-' + k).hidden = false; $('[data-dd="' + k + '"]').setAttribute('aria-expanded', 'true'); }
+  function mark(t){
+    $$('nav.menu [data-tab]').forEach(b => b.setAttribute('aria-current', b.dataset.tab === t));
+    $$('nav.menu [data-dd]').forEach(b => b.setAttribute('aria-current', GROUP[t] === b.dataset.dd));
+  }
+  function quick(k){
+    if (k === 'surprise'){ QUICK.show('surprise'); return; }
+    if (S.current) closeShow(); setTab('browse');
+    const b = $('[data-quick="' + k + '"]'); if (b && b.getAttribute('aria-pressed') !== 'true') QUICK.show(k);
+    const out = $('#quick-out'); if (out) setTimeout(() => out.scrollIntoView({block: 'center', behavior: 'smooth'}), 30);
+  }
+  function wire(){
+    const nav = $('nav.menu');
+    nav.addEventListener('click', e => {
+      const d = e.target.closest('[data-dd]'); if (d){ toggle(d.dataset.dd); return; }
+      const t = e.target.closest('[data-tab]'); if (t){ close(); setTab(t.dataset.tab); return; }
+      const q = e.target.closest('[data-qk]'); if (q){ close(); quick(q.dataset.qk); return; }
+      if (e.target.closest('[data-share]')) close();
+    });
+    document.addEventListener('click', e => { if (open && !e.target.closest('nav.menu')) close(); }, true);
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && open){ close(); e.stopImmediatePropagation(); } }, true);
+  }
+  return {wire, mark, close};
+})();
 const THEME = (function(){
   const ORDER = ['dark', 'light'], LABEL = {auto: 'Dark', light: 'Light', dark: 'Dark'}, ICON = {auto: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor"/></svg>', light: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>', dark: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>'};
   const mq = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
@@ -2897,7 +2937,7 @@ const THEME = (function(){
     root.setAttribute('data-theme', m);
     const dark = m === 'dark';
     const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.setAttribute('content', dark ? '#171a21' : '#ffffff');
-    const b = $('#theme-btn'); if (b){ b.innerHTML = '<span aria-hidden="true">' + ICON[m] + '</span><em>' + LABEL[m] + '</em>'; b.setAttribute('aria-label', LABEL[m] + ' mode. Tap for ' + (m === 'dark' ? 'light' : 'dark') + ' mode.'); }
+    const b = $('#theme-btn'); if (b){ const n = dark ? 'light' : 'dark'; b.innerHTML = '<span aria-hidden="true">' + ICON[n] + '</span>' + (dark ? 'Light Mode' : 'Dark Mode'); b.setAttribute('aria-label', 'Switch to ' + n + ' mode'); }
   }
   function next(){ const n = mode() === 'dark' ? 'light' : 'dark'; LS.set('theme', n); apply(); }
   if (mq && mq.addEventListener) mq.addEventListener('change', apply);
