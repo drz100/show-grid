@@ -2,8 +2,8 @@
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '69', APP_NOTE = 'Small fixes and polish';
-const APP_LABEL = '3.16.3';
+const APP_VERSION = '70', APP_NOTE = 'An easy-to-spot How It Works button on iPhone';
+const APP_LABEL = '3.16.4';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
