@@ -455,3 +455,10 @@ body.ov-on{overflow:hidden}
 @media (max-width:739px){ .themebtn{padding:5px 9px} .themebtn em{display:none} }
 @media (max-width:479px){ header.top > .sharebtn[data-share]{font-size:0;gap:0;padding:6px 9px} header.top{gap:10px} }
 @media (max-width:389px){ header.top > .net{font-size:0;gap:0} .brand{font-size:21px} }
+
+/* 2.8: key instructions */
+.howto{margin:8px 0 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);padding:0 12px}
+.howto summary{cursor:pointer;padding:10px 0;font-weight:650;font-size:14px;color:var(--accent)}
+.howto ol{margin:0 0 12px;padding-left:20px;font-size:14px;line-height:1.5}
+.howto li{margin:4px 0}
+.howto a{color:var(--accent)}
