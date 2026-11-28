@@ -699,13 +699,6 @@ table.heat tr:not(.avg) td.avg-c,table.heat tr:not(.avg) th.avg-c{padding-left:1
 #fe-q{width:100%;font-size:17px;padding:12px 14px}
 .fe-ex{margin:8px 0 4px;align-items:center}
 .fe-ex .chip{cursor:pointer;font:inherit;font-size:13px;border:1px solid var(--line);background:var(--panel2);color:var(--fg)}
-.fe-list{display:flex;flex-direction:column}
-.fe-row{display:flex;flex-direction:column;gap:3px;text-align:left;border:0;border-top:1px solid var(--line);background:transparent;color:inherit;font:inherit;padding:12px 2px;cursor:pointer;width:100%}
-.fe-row:hover{background:var(--panel2)}
-.fe-h small{color:var(--muted);font-size:13px}
-.fe-t{font-weight:650;font-size:15px}
-.fe-s{font-size:14px;color:var(--muted);line-height:1.45}
-.fe-s mark{background:rgba(255,214,10,.35);color:var(--fg);border-radius:3px;padding:0 2px}
 .fe-also{display:block;margin-top:3px;font-size:13px}
 /* 3.6: every picture in a 16:9 frame */
 .titlecard .tc-pic,.titlecard.has-img .tc-pic{aspect-ratio:16/9;max-height:none;width:100%!important}
@@ -762,3 +755,41 @@ button.sp-cap{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:1
 .sp-cap span{grid-column:1;font-size:.62em;margin-top:2px}
 .sp-cap i{grid-column:2;grid-row:1 / span 2;font-size:1.3em}
 @media (max-width:739px){ .home-m .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px} .home-m .tile{padding:8px} }
+
+/* 3.7: Find an Episode with show, season and several details; results with pictures */
+.fe-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 12px;margin:10px 0 6px}
+.fe-l{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:650;color:var(--muted);min-width:0}
+.fe-l small{font-weight:500}
+.fe-full,.fe-btns{grid-column:1 / -1}
+.fe-sw{position:relative;display:block}
+.fe-sw input{width:100%}
+.fe-sw b{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:#2e9e48;font-size:18px;pointer-events:none}
+#fe-show,#fe-sn{font-size:16px;padding:10px 12px}
+.fe-btns{display:flex;gap:8px;flex-wrap:wrap}
+.fe-btns .btn{min-height:44px;font-size:15px}
+#fe-clear{border-color:var(--fg)}
+.fe-g{margin:16px 0 6px;font-size:14px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.fe-list{display:flex;flex-direction:column;gap:10px}
+.fe-row{border:1px solid var(--line);border-radius:12px;background:var(--panel2);overflow:hidden}
+.fe-open{display:grid;grid-template-columns:160px minmax(0,1fr);gap:12px;align-items:start;width:100%;text-align:left;border:0;background:transparent;color:inherit;font:inherit;padding:10px;cursor:pointer}
+.fe-open:hover{background:var(--panel)}
+.fe-pic{position:relative;display:block;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:#000}
+.fe-ph{position:absolute;inset:8px;display:block;opacity:.7}
+.fe-ph .mini{background:transparent}
+.fe-pic.has-pic .fe-ph{display:none}
+.fe-txt{display:flex;flex-direction:column;gap:2px;min-width:0}
+.fe-se{color:var(--muted);font-size:13px}
+.fe-showcard{margin:0 10px 10px;min-height:36px}
+@media (max-width:519px){ .fe-open{grid-template-columns:minmax(0,1fr)} .fe-form{grid-template-columns:minmax(0,1fr)} }
+.how-go{padding-top:0!important}
+.fe-t{font-weight:650;font-size:15px}
+.fe-s{font-size:14px;color:var(--muted);line-height:1.45}
+.fe-s mark{background:rgba(255,214,10,.35);color:var(--fg);border-radius:3px;padding:0 2px}
+.fe-sw input{padding-right:64px}
+.fe-sw b{right:38px}
+.fe-l small{display:inline}
+/* 3.7: the top menu always stays crisp. Its own layer above everything that scrolls, and blurred
+   picture backgrounds are clipped inside their frames so they can never paint over it (a WebKit quirk on iPhone). */
+header.top{z-index:40;isolation:isolate;-webkit-transform:translateZ(0);transform:translateZ(0);-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--panel)}
+.cover,.tpic,.fe-pic,.tc-pic,.titlecard{overflow:hidden;isolation:isolate}
+.pic-blur,.tc-fill{will-change:auto}

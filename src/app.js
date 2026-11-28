@@ -2,8 +2,8 @@
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '48', APP_NOTE = 'A Home view with How It Works, Find an Episode, tappable show names on the intro, and a rating range slider, Nov 28';
-const APP_LABEL = '3.6';
+const APP_VERSION = '49', APP_NOTE = 'Find an Episode now takes a show and several details and shows episode pictures, plus direct links in How It Works, Nov 28';
+const APP_LABEL = '3.7';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -755,8 +755,18 @@ const HOW = [
   ['🔎', 'Find an Episode', 'Remember a moment but not the episode? Go to <b>Discover › Find an Episode</b> and describe it, like \u201cPicard playing a flute\u201d. It searches the episode write-ups on Wikipedia, so it needs a connection and works best for well-known shows. Searches you have done before also work offline.'],
   ['📺', 'TV shows only', 'Season Grid is just for TV: series, miniseries, animation and documentaries. There are no movies. Ratings come from TVmaze, and everything except Find an Episode and streaming info works offline.']
 ];
+const HOW_GO = [['example', 'See an Example Grid ›'], ['mine', 'Open My Ratings ›'], ['wl', 'Go to My Watchlist ›'], ['critics', 'Open Critics ›'], ['find', 'Open Find an Episode ›'], ['search', 'Search TV Shows ›']];
 function howHTML(open){
-  return '<div class="how" id="how"><h3>Season Grid: How It Works</h3>' + HOW.map(([i, h, p], k) => '<details' + (open === k ? ' open' : '') + '><summary><span aria-hidden="true">' + i + '</span>' + h + '</summary><p>' + p + '</p></details>').join('') + '</div>';
+  return '<div class="how" id="how"><h3>Season Grid: How It Works</h3>' + HOW.map(([i, h, p], k) => '<details' + (open === k ? ' open' : '') + '><summary><span aria-hidden="true">' + i + '</span>' + h + '</summary><p>' + p + '</p>' +
+    '<p class="how-go"><button type="button" class="btn small primary" data-howgo="' + HOW_GO[k][0] + '">' + HOW_GO[k][1] + '</button></p></details>').join('') + '</div>';
+}
+// Each How It Works topic links straight to the feature it describes.
+function howGo(k){
+  const w = $('#how-sheet'); if (w) w.remove();
+  if (k === 'example'){ const id = (S.byId[169] && 169) || (TRY && TRY[0]); setTab('browse'); if (id) openShow(id); return; }
+  if (k === 'search'){ goHome(); setTimeout(() => { const q = $('#f-q'); if (q){ q.scrollIntoView({block: 'center'}); q.focus(); } }, 60); return; }
+  if (k === 'find'){ FIND.open(); return; }
+  setTab(k); window.scrollTo(0, 0);
 }
 function openHow(){
   let w = $('#how-sheet'); if (w) w.remove();
@@ -1700,7 +1710,7 @@ function wire(){
   const hdr = $('header.top'); const setHdr = () => document.documentElement.style.setProperty('--hdr', hdr.offsetHeight + 'px');
   setHdr(); if (window.ResizeObserver) new ResizeObserver(setHdr).observe(hdr); window.addEventListener('resize', setHdr);
   $('#start-here').addEventListener('click', goHome);
-  document.addEventListener('click', e => { if (e.target.closest('[data-how]')){ $$('.dd-m').forEach(m => { m.hidden = true; }); $$('.dd-b').forEach(b => b.setAttribute('aria-expanded', 'false')); openHow(); } });
+  document.addEventListener('click', e => { const g = e.target.closest('[data-howgo]'); if (g){ e.preventDefault(); howGo(g.dataset.howgo); return; } if (e.target.closest('[data-how]')){ $$('.dd-m').forEach(m => { m.hidden = true; }); $$('.dd-b').forEach(b => b.setAttribute('aria-expanded', 'false')); openHow(); } });
   document.addEventListener('click', e => {
     const tp = e.target.closest('[data-tip]'); if (tp){ TIPS.done(tp.dataset.tip); return; }
     if (e.target.closest('[data-gk]')){ LS.set('gridKey', true); const g = $('#gk'); if (g) g.remove(); return; }
@@ -2365,19 +2375,28 @@ const FIND = (function(){
   }
   const stem = w => w.replace(/'s$/, '').slice(0, 5);
   async function getJ(u){ const r = await fetch(u); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }
-  async function search(q){
-    const key = 'fe:' + q.toLowerCase().replace(/\s+/g, ' ').trim();
+  // opt.sid limits results to one show (and opt.sn to one season of it).
+  async function search(q, opt){
+    opt = opt || {};
+    const key = 'fe:' + (opt.sid ? opt.sid + ':' + (opt.sn || '') + ':' : '') + q.toLowerCase().replace(/\s+/g, ' ').trim();
     const saved = async () => { const v = await IDB.get(key); if (v) return v.map(x => Object.assign(x, {s: S.byId[x.sid]})).filter(x => x.s); throw new Error('offline'); };
     if (!navigator.onLine) return saved();
-    try{ return await live(q, key); }catch(e){ return saved(); }
+    try{ return await live(q, key, opt); }catch(e){ return saved(); }
   }
-  async function live(q, key){
-    // Every word first, then any of the telling words, so a memory with one wrong or missing word still finds the episode.
+  async function live(q, key, opt){
+    // Every detail together first (Wikipedia matches all the words anywhere in the episode's article), then any of the
+    // telling words, so a memory with one wrong or missing word still turns up as a close match.
     const kw = [...new Set(q.toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/).filter(w => w.length > 2 && !QSTOP.has(w)))];
-    const ask = s => getJ(API + 'action=query&list=search&srlimit=20&srprop=snippet&srsearch=' + encodeURIComponent(s + TPL)).then(j => (j.query && j.query.search) || []);
-    const [all, any] = await Promise.all([ask(q), kw.length > 1 ? ask(kw.join(' OR ')) : Promise.resolve([])]);
-    const hits = [], had = new Set(); all.concat(any).forEach(h => { if (!had.has(h.title) && hits.length < 25){ had.add(h.title); hits.push(h); } });
-    if (!hits.length) return [];
+    const words = q.replace(/[,+&]/g, ' ').replace(/\s+and\s+/gi, ' ').trim();
+    const sh = opt.sid && S.byId[opt.sid];
+    const ask = s => getJ(API + 'action=query&list=search&srlimit=20&srprop=snippet&srsearch=' + encodeURIComponent(s + TPL)).then(j => (j.query && j.query.search) || []).catch(() => []);
+    const [a1, a2, any] = await Promise.all([
+      ask(words + (sh ? ' "' + sh.n.replace(/"/g, '') + '"' : '')),
+      sh ? ask(words) : Promise.resolve([]),
+      kw.length > 1 ? ask(kw.join(' OR ')) : Promise.resolve([])]);
+    const all = new Set(a1.concat(a2).map(h => h.title));
+    const hits = [], had = new Set(); a1.concat(a2, any).forEach(h => { if (!had.has(h.title) && hits.length < 45){ had.add(h.title); hits.push(h); } });
+    if (!hits.length){ IDB.set(key, []); return []; }
     const info = {}, red = {};
     const r = await getJ(API + 'action=query&prop=revisions&rvprop=content&rvslots=main&rvsection=0&redirects=1&titles=' + encodeURIComponent(hits.map(h => h.title).join('|')));
     ((r.query && r.query.redirects) || []).forEach(x => { red[x.from] = x.to; });
@@ -2385,14 +2404,15 @@ const FIND = (function(){
     // Rank by how many of the telling words the article's opening and the matched lines share, with Wikipedia's own order as the tie-break.
     const ks = kw.map(stem), scored = [];
     hits.forEach((h, i) => { const tt = red[h.title] || h.title, txt = info[tt]; const p = txt && place(tt, txt); if (!p) return;
+      if (opt.sid && p.s.id !== opt.sid) return; if (opt.sn && p.sn !== opt.sn) return;
       const body = (tt + ' ' + clean(txt.replace(/\{\{Infobox[\s\S]*?\n\}\}/, '')) + ' ' + (h.snippet || '').replace(/<[^>]+>/g, '')).toLowerCase().replace(/[^a-z0-9]+/g, ' ');
-      const ws = new Set(body.split(' ').map(stem));
-      scored.push({p, h, sc: ks.filter(k => ws.has(k)).length / (ks.length || 1) + (i < all.length ? 0.35 : 0) - i * 0.01}); });
+      const ws = new Set(body.split(' ').map(stem)), every = all.has(h.title);
+      scored.push({p, h, every, sc: ks.filter(k => ws.has(k)).length / (ks.length || 1) + (every ? 1 : 0) - i * 0.005}); });
     scored.sort((a, b) => b.sc - a.sc);
     const out = [], seen = new Set();
-    scored.forEach(({p, h}) => { const k = p.s.id + '-' + p.sn + '-' + p.en; if (seen.has(k)) return; seen.add(k);
-      out.push({sid: p.s.id, s: p.s, sn: p.sn, en: p.en, t: p.t, snip: h.snippet || ''}); });
-    IDB.set(key, out.map(x => ({sid: x.sid, sn: x.sn, en: x.en, t: x.t, snip: x.snip})));
+    scored.forEach(({p, h, every}) => { const k = p.s.id + '-' + p.sn + '-' + p.en; if (seen.has(k)) return; seen.add(k);
+      out.push({sid: p.s.id, s: p.s, sn: p.sn, en: p.en, t: p.t, snip: h.snippet || '', all: every}); });
+    IDB.set(key, out.map(x => ({sid: x.sid, sn: x.sn, en: x.en, t: x.t, snip: x.snip, all: x.all})));
     return out;
   }
   // Wikipedia's matching words come marked; keep those marks and nothing else from its markup.
@@ -2401,31 +2421,82 @@ const FIND = (function(){
     d.childNodes.forEach(n => { const t = n.textContent; out += n.nodeType === 1 && n.classList.contains('searchmatch') ? '<mark>' + esc(t) + '</mark>' : esc(t); });
     return out ? '…' + out.trim() + '…' : '';
   }
+  // The show box: an exact name, or the best-known show that starts with what was typed.
+  const nm = t => (t || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  function showFor(v){ const k = nm(v); if (!k || !S.shows) return null;
+    const by = f => S.shows.filter(f).sort((a, b) => (b.w || 0) - (a.w || 0))[0];
+    return by(s => nm(s.n) === k) || by(s => nm(s.n).startsWith(k + ' ')) || null; }
+  function seasons(){
+    const sh = showFor($('#fe-show').value), sel = $('#fe-sn'), lab = $('#fe-sn-l'), was = sel.value;
+    lab.hidden = !sh; $('#fe-show-ok').hidden = !sh; if (!sh){ sel.innerHTML = '<option value="">Any season</option>'; return; }
+    sel.innerHTML = '<option value="">Any season</option>' + sh.s.map(se => '<option value="' + se.n + '">Season ' + se.n + '</option>').join('');
+    if ([...sel.options].some(o => o.value === was)) sel.value = was;
+  }
+  function fillShows(){ const dl = $('#fe-shows'); if (!dl || dl.childElementCount || !S.shows) return;
+    dl.innerHTML = S.shows.slice().sort((a, b) => (b.w || 0) - (a.w || 0)).map(s => '<option value="' + esc(s.n) + '"></option>').join(''); }
+  const row = x => { const k = x.s.id + '-' + x.sn + '-' + x.en;
+    return '<div class="fe-row"><button type="button" class="fe-open" data-fe="' + k + '" aria-label="Open ' + esc(x.s.n) + ' season ' + x.sn + ' episode ' + x.en + '">' +
+      '<span class="fe-pic" data-fep="' + k + '"><span class="fe-ph">' + miniGrid(x.s) + '</span></span>' +
+      '<span class="fe-txt"><span class="fe-h"><b>' + WL.tag(x.s.id) + esc(x.s.n) + '</b></span><small class="fe-se">Season ' + x.sn + ', Episode ' + x.en + '</small>' +
+      '<span class="fe-t">' + esc(x.t) + '</span><span class="fe-s">' + snippet(x.snip) + '</span></span></button>' +
+      '<button type="button" class="btn small fe-showcard" data-feshow="' + x.s.id + '">Open the show card ›</button></div>'; };
+  // Episode pictures: the episode's own still from TVmaze, else the show's main picture, in the same 16:9 frame.
+  async function pics(out){
+    const els = [...out.querySelectorAll('[data-fep]')], bySid = {};
+    els.forEach(el => { const sid = +el.dataset.fep.split('-')[0]; (bySid[sid] = bySid[sid] || []).push(el); });
+    for (const sid of Object.keys(bySid)){
+      let map = null; try{ map = await EP.get(+sid); }catch(e){}
+      for (const el of bySid[sid]){ if (!el.isConnected) return;
+        const [, sn, en] = el.dataset.fep.split('-'), e = map && map[sn + '-' + en];
+        const p = e && e.img ? {u: e.img, t: 'background'} : await TITLE.get(+sid).catch(() => null);
+        if (p && p.u && el.isConnected) TITLE.frame(el, p, 'tp-img'); }
+    }
+  }
   let runN = 0;
   async function run(){
-    const q = $('#fe-q').value.trim(), out = $('#fe-out'); if (!out) return;
-    if (q.length < 3){ out.innerHTML = ''; return; }
+    const qi = $('#fe-q'), out = $('#fe-out'); if (!out || !qi) return;
+    const q = qi.value.trim(), sh = showFor($('#fe-show').value), sn = +$('#fe-sn').value || 0;
+    $('#fe-clear').hidden = !(q || $('#fe-show').value);
+    if (q.length < 3){ out.innerHTML = sh ? '<p class="muted">Now describe what happened in ' + esc(sh.n) + '.</p>' : ''; return; }
     const my = ++runN; out.innerHTML = '<p class="muted">Looking…</p>';
     let res;
-    try{ res = await search(q); }
+    try{ res = await search(q, {sid: sh ? sh.id : 0, sn}); }
     catch(e){ if (my === runN) out.innerHTML = '<p class="muted">Finding an episode needs an internet connection. Searches you have already done work offline.</p>'; return; }
     if (my !== runN) return;
-    out.innerHTML = res.length ? '<p class="note">Best match first. Tap one to open the episode.</p><div class="fe-list">' + res.map(x =>
-      '<button class="fe-row" data-fe="' + x.s.id + '-' + x.sn + '-' + x.en + '"><span class="fe-h"><b>' + WL.tag(x.s.id) + esc(x.s.n) + '</b> <small>Season ' + x.sn + ', Episode ' + x.en + '</small></span>' +
-        '<span class="fe-t">' + esc(x.t) + '</span><span class="fe-s">' + snippet(x.snip) + '</span></button>').join('') + '</div>' +
-        '<p class="muted fe-src">Searches the full episode write-ups on Wikipedia, so the best-known shows have the most detail.</p>'
-      : '<p class="muted">Nothing matched. Try other words for the moment, a character\'s name, or the show\'s name.</p>';
+    const where = sh ? ' in ' + esc(sh.n) + (sn ? ', Season ' + sn : '') : '';
+    const every = res.filter(x => x.all), close = res.filter(x => !x.all);
+    out.innerHTML = res.length ?
+      (every.length ? '<h4 class="fe-g">Matches every detail' + where + '</h4><div class="fe-list">' + every.map(row).join('') + '</div>' : '<p class="muted">No episode matched every detail' + where + '. Here are the closest.</p>') +
+      (close.length ? '<h4 class="fe-g">Close matches</h4><div class="fe-list">' + close.slice(0, every.length ? 8 : 20).map(row).join('') + '</div>' : '') +
+      '<p class="muted fe-src">Searches the full episode write-ups on Wikipedia, so the best-known shows have the most detail.</p>'
+      : '<p class="muted">Nothing matched' + where + '. Try other words for the moment, a character\'s name, or ' + (sh ? 'clear the show.' : 'pick the show.') + '</p>';
+    pics(out);
+  }
+  function clear(){
+    $('#fe-q').value = ''; $('#fe-show').value = ''; seasons(); runN++; $('#fe-out').innerHTML = ''; $('#fe-clear').hidden = true; $('#fe-q').focus();
   }
   let timer = 0;
   function wire(){
-    const q = $('#fe-q'); if (!q) return;
-    q.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 500); });
-    q.addEventListener('keydown', e => { if (e.key === 'Enter'){ clearTimeout(timer); run(); q.blur(); } });
-    $$('[data-fex]').forEach(b => b.addEventListener('click', () => { q.value = b.dataset.fex; run(); }));
-    $('#fe-out').addEventListener('click', e => { const r = e.target.closest('[data-fe]'); if (!r) return; e.stopPropagation(); const [sid, sn, en] = r.dataset.fe.split('-').map(Number);
+    const q = $('#fe-q'), shw = $('#fe-show'); if (!q) return;
+    const soon = () => { clearTimeout(timer); timer = setTimeout(run, 600); }, now = () => { clearTimeout(timer); run(); };
+    q.addEventListener('input', soon);
+    q.addEventListener('keydown', e => { if (e.key === 'Enter'){ now(); q.blur(); } });
+    shw.addEventListener('focus', fillShows);
+    shw.addEventListener('input', () => { seasons(); if (q.value.trim()) soon(); else run(); });
+    // Settle on the proper show name once one is chosen.
+    shw.addEventListener('change', () => { const sh = showFor(shw.value); if (sh && shw.value !== sh.n){ shw.value = sh.n; seasons(); } });
+    shw.addEventListener('keydown', e => { if (e.key === 'Enter'){ const sh = showFor(shw.value); if (sh) shw.value = sh.n; seasons(); q.focus(); } });
+    $('#fe-sn').addEventListener('change', now);
+    $('#fe-go').addEventListener('click', now);
+    $('#fe-clear').addEventListener('click', clear);
+    $$('[data-fex]').forEach(b => b.addEventListener('click', () => { const [s, t] = b.dataset.fex.split('|'); shw.value = t ? s : ''; seasons(); q.value = t || s; now(); }));
+    $('#fe-out').addEventListener('click', e => {
+      const c = e.target.closest('[data-feshow]'); if (c){ e.stopPropagation(); setTab('browse'); openShow(+c.dataset.feshow); return; }
+      const r = e.target.closest('[data-fe]'); if (!r) return; e.stopPropagation(); const [sid, sn, en] = r.dataset.fe.split('-').map(Number);
       setTab('browse'); openShow(sid); setTimeout(() => epDetail(sn, en), 50); });
   }
-  return {wire, search, run, place};
+  function open(){ setTab('find'); setTimeout(() => { const q = $('#fe-q'); if (q && !q.value) q.focus(); }, 60); }
+  return {wire, search, run, place, clear, open};
 })();
 
 /* ---------- Watchlist: Not Yet and Watched ----------
