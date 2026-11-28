@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const APP_VERSION = '15', APP_NOTE = 'title cards never crop, Nov 28';
+const APP_VERSION = '17', APP_NOTE = 'big update with 769 more shows, Nov 28';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -197,14 +197,14 @@ function buildFilterOptions(){
   fillSelect($('#f-genre'), 'Any genre', Array.from(b).sort());
   fillSelect($('#f-sub'), 'Any sub-genre', Array.from(sub).sort());
   fillSelect($('#f-type'), 'Any category', Array.from(t).sort());
-  ['q','genre','sub','type','status','emmy','min','sort'].forEach(k => { const el = $('#f-'+k); if (el) el.value = S.f[k] || (k==='min'?'0':k==='sort'?'rating':''); });
+  ['q','genre','sub','type','status','emmy','binge','min','sort'].forEach(k => { const el = $('#f-'+k); if (el) el.value = S.f[k] || (k==='min'?'0':k==='sort'?'rating':''); });
 }
 let PRED = null;
 // Filters other than the name search, as readable labels (for the "filters on" note).
 function activeFilters(){
   const f = S.f, out = [];
   if (f.genre) out.push(f.genre); if (f.sub) out.push(f.sub); if (f.type) out.push(f.type);
-  if (f.status) out.push(f.status); if (f.emmy) out.push(f.emmy === 'won' ? 'Emmy winners' : 'Emmy nominated'); if (+f.min) out.push(f.min + '+');
+  if (f.status) out.push(f.status); if (f.emmy) out.push(f.emmy === 'won' ? 'Emmy winners' : 'Emmy nominated'); if (f.binge) out.push('Binge-worthy'); if (+f.min) out.push(f.min + '+');
   return out;
 }
 function filtered(){
@@ -217,6 +217,7 @@ function filtered(){
     (!f.sub || s._sub.includes(f.sub)) &&
     (!f.type || s.t === f.type) &&
     (!f.status || s.st === f.status) &&
+    (!f.binge || BINGE.score(s) >= 70) &&
     (!f.emmy || (f.emmy === 'won' ? EMMY.sum(s.id).w > 0 : EMMY.sum(s.id).n > 0)) &&
     (!min || (s._score||0) >= min));
   return sortList(list, f);
@@ -228,6 +229,7 @@ function sortList(list, f){
     critics: s => PRED && PRED[s.id] && !S.my[s.id] ? PRED[s.id].v : null,
     rt: s => S.extra[s.id] && S.extra[s.id].rt, mc: s => S.extra[s.id] && S.extra[s.id].mc,
     new: s => +(s.y||0), name: null,
+    binge: s => BINGE.score(s),
     emmy: s => { const e = EMMY.sum(s.id); return e.n ? e.w * 1000 + e.n : null; } };
   const key = by[f.sort];
   if (!key) list.sort((a,b) => a.n.localeCompare(b.n));
@@ -261,7 +263,7 @@ function renderList(){
     const mine = S.my[s.id] ? ' · you: '+S.my[s.id] : '';
     const em = EMMY.sum(s.id), emTag = em.w ? '<span class="emtag">🏆 '+em.w+'</span>' : em.n ? '<span class="emtag nom">'+em.n+' Emmy nom'+(em.n>1?'s':'')+'</span>' : '';
     return '<button class="card" role="option" data-id="'+s.id+'" aria-selected="'+(S.current===s.id)+'">'+badge(v)+
-      '<div style="min-width:0"><div class="t">'+esc(s.n)+'</div><div class="m">'+esc([years(s), s.net, (s.g||[]).slice(0,3).join(', ')].filter(Boolean).join(' · '))+esc(mine+extra)+emTag+'</div>'+strip(s)+'</div></button>';
+      '<div style="min-width:0"><div class="t">'+esc(s.n)+'</div><div class="m">'+esc([years(s), s.net, (s.g||[]).slice(0,3).join(', ')].filter(Boolean).join(' · '))+esc(mine+extra)+emTag+(BINGE.score(s) >= 70 ? '<span class="binge-tag">🍿</span>' : '')+'</div>'+strip(s)+'</div></button>';
   }).join('') + (list.length > S.limit ? '<button class="btn more" id="more">Show more ('+(list.length-S.limit)+' left)</button>' : '') +
     (list.length ? '' : '<div class="empty">'+(norm(f.q) ? 'No show called “'+esc(f.q)+'” on this device yet. You can add it from the Data tab when online.' : 'No shows match these filters. Tap Reset to clear them.')+'</div>');
 }
@@ -343,6 +345,173 @@ const TITLE = (function(){
   }
   return {html, fill};
 })();
+/* ---------- Like this: offline recommendations ----------
+   Similarity blends genres, summary keywords, shared cast, network, country, era, tone and rating level.
+   Every match carries the reasons it scored, so the app can say why. */
+const LIKE = (function(){
+  const STOP = new Set('a an the and or but of to in on at for with by from as is are was were be been his her their its this that these those who whom which what when where while after before into over under about up out new one two three him she he they them it series show season seasons episode episodes life lives world story follows set must find takes tv first last also only own more most years year time can will has have had not no all each other s'.split(' '));
+  let IDF = null, VEC = {}, CASTSET = {};
+  function words(s){ return (s.sum || '').toLowerCase().replace(/[^a-z\s-]/g, ' ').split(/\s+/).filter(w => w.length > 3 && !STOP.has(w)); }
+  function prep(){
+    if (IDF && Object.keys(VEC).length === S.shows.length) return;
+    const df = {}; IDF = {}; VEC = {}; CASTSET = {};
+    S.shows.forEach(s => { new Set(words(s)).forEach(w => df[w] = (df[w] || 0) + 1); });
+    const N = S.shows.length; Object.keys(df).forEach(w => IDF[w] = Math.log(N / df[w]));
+    S.shows.forEach(s => { const v = {}; let n = 0; words(s).forEach(w => { if (df[w] > 1 && df[w] < N * 0.08){ v[w] = (v[w] || 0) + IDF[w]; } });
+      Object.values(v).forEach(x => n += x * x); n = Math.sqrt(n) || 1; Object.keys(v).forEach(w => v[w] /= n); VEC[s.id] = v;
+      CASTSET[s.id] = new Set(CAST.show(s.id).slice(0, 15).map(c => c[0])); });
+  }
+  function tags(s){ return new Set((s.g || []).concat(s._sub || [], s.t && s.t !== 'Scripted' ? [s.t] : [])); }
+  // Similarity of b to a, with reasons.
+  function sim(a, b){
+    const ta = tags(a), tb = tags(b); let inter = []; ta.forEach(x => { if (tb.has(x)) inter.push(x); });
+    const uni = new Set([...ta, ...tb]).size || 1, gj = inter.length / uni;
+    let cos = 0, kw = []; const va = VEC[a.id] || {}, vb = VEC[b.id] || {};
+    for (const w in va) if (vb[w]){ cos += va[w] * vb[w]; kw.push([w, va[w] * vb[w]]); }
+    kw.sort((x, y) => y[1] - x[1]);
+    const shared = []; (CASTSET[a.id] || new Set()).forEach(p => { if ((CASTSET[b.id] || new Set()).has(p)) shared.push(p); });
+    const sameNet = a.net && a.net === b.net, sameC = a.c && a.c === b.c;
+    const ya = +a.y || 2000, yb = +b.y || 2000, era = Math.max(0, 1 - Math.abs(ya - yb) / 25);
+    const anim = (a.t === 'Animation') === (b.t === 'Animation') ? 1 : 0;
+    const comedyA = (a.g||[]).includes('Comedy'), comedyB = (b.g||[]).includes('Comedy');
+    const ra = a._score || 7, rb = b._score || 7;
+    let score = 3.2 * gj + 2.2 * Math.min(cos, 0.6) / 0.6 + 1.6 * Math.min(shared.length, 3) / 3 + 0.6 * (sameNet ? 1 : 0) + 0.5 * (sameC ? 1 : 0) + 0.6 * era + 0.7 * anim + (comedyA === comedyB ? 0.5 : -0.8) + 0.4 * (rb - 7);
+    if (BINGE.score(a) >= 70 && BINGE.score(b) >= 70) score += 0.4;
+    const why = [];
+    if (inter.length) why.push(inter.slice(0, 3).join(', '));
+    if (shared.length){ const names = shared.slice(0, 2).map(pid => { const p = CAST.person(pid); return p ? p.name : ''; }).filter(Boolean); if (names.length) why.push('shares cast: ' + names.join(', ')); }
+    if (kw.length && cos > 0.08) why.push('themes: ' + kw.slice(0, 3).map(k => k[0]).join(', '));
+    if (sameNet) why.push('also on ' + b.net); else if (sameC && b.c !== 'US') why.push(b.c === 'GB' ? 'also British' : 'same country');
+    return {score, why};
+  }
+  // Recommend for a set of seed shows. Own ratings and critic predictions nudge the ranking.
+  function recommend(seedIds, n){
+    prep(); const seeds = seedIds.map(id => S.byId[id]).filter(Boolean); if (!seeds.length) return [];
+    const pred = (() => { try{ return predictions().pred; }catch(e){ return {}; } })();
+    const disliked = Object.entries(S.my).filter(([id, v]) => v <= 4 && S.byId[id]).map(([id]) => S.byId[id]);
+    const seen = new Set(seedIds.map(Number));
+    const out = [];
+    S.shows.forEach(b => { if (seen.has(b.id)) return;
+      let best = null, total = 0; seeds.forEach(a => { const r = sim(a, b); total += r.score; if (!best || r.score > best.score) best = Object.assign({from: a}, r); });
+      let sc = total / seeds.length * 0.6 + best.score * 0.4;
+      if (pred[b.id] && !S.my[b.id]) sc += (pred[b.id].v - 7) * 0.25;
+      disliked.forEach(d => { const r = sim(d, b); if (r.score > 4.5) sc -= 0.6; });
+      if (S.my[b.id]) sc -= 0.8; // already rated: show lower
+      out.push({s: b, sc, why: best.why, from: best.from});
+    });
+    return out.sort((x, y) => y.sc - x.sc).slice(0, n || 40);
+  }
+  function tile(r){ const s = r.s;
+    return '<button class="tile" data-open="'+s.id+'">'+miniGrid(s)+'<b>'+esc(s.n)+'</b><span>'+esc(years(s))+' · '+fmt(s._score)+'</span></button>'; }
+  function moreHTML(s){
+    const recs = recommend([s.id], 6);
+    return '<div class="sectionh"><h3>More like this</h3><button class="btn small" data-likefrom="'+s.id+'">See more</button></div>'+
+      '<div class="tiles likerow">'+recs.map(r => tile(r).replace('</span></button>', '</span><small class="why">'+esc(r.why.slice(0, 2).join(' · '))+'</small></button>')).join('')+'</div>';
+  }
+  function renderTab(){
+    const out = $('#like-out'), chips = $('#like-seeds'); if (!out) return;
+    S.likeSeeds = (S.likeSeeds || []).filter(id => S.byId[id]);
+    chips.innerHTML = S.likeSeeds.map(id => '<button class="chip seed" data-unseed="'+id+'">'+esc(S.byId[id].n)+' ✕</button>').join('') ||
+      '<span class="muted">Add shows you love, or tap “Use my top rated”.</span>';
+    if (!S.likeSeeds.length){ out.innerHTML = ''; return; }
+    const recs = recommend(S.likeSeeds, 40);
+    out.innerHTML = '<p class="note">Because you like '+esc(S.likeSeeds.map(id => S.byId[id].n).join(', '))+':</p><div class="like-list">'+recs.map((r, i) =>
+      '<button class="like-row" data-open="'+r.s.id+'"><span class="lr-n">'+(i+1)+'</span>'+badge(r.s._score)+'<span class="lr-t"><b>'+esc(r.s.n)+'</b> <small>'+esc([years(r.s), r.s.net].filter(Boolean).join(' · '))+'</small>'+
+      (BINGE.score(r.s) >= 70 ? ' <span class="binge-tag">🍿 Binge</span>' : '')+
+      '<span class="lr-why">'+(S.likeSeeds.length > 1 ? 'Like '+esc(r.from.n)+': ' : '')+esc(r.why.join(' · ') || 'similar overall')+'</span></span></button>').join('')+'</div>';
+  }
+  function suggest(q){
+    const box = $('#like-sugg'); q = norm(q); if (!q){ box.innerHTML = ''; return; }
+    const hits = S.shows.filter(s => s._key.includes(q)).sort((a, b) => (b.w||0) - (a.w||0)).slice(0, 8);
+    box.innerHTML = hits.map(s => '<button class="chip" data-seed="'+s.id+'">+ '+esc(s.n)+' <small>'+esc(s.y||'')+'</small></button>').join('');
+  }
+  return {recommend, moreHTML, renderTab, suggest};
+})();
+
+/* ---------- Binge-worthy: serialized shows that keep you clicking "next episode" ----------
+   Score 0-100 from: a curated seed list, genre, summary words about cliffhangers, conspiracies and races
+   against time, how well ratings hold up across the run, season length and serialized vs. procedural hints. */
+const BINGE = (function(){
+  const SEED = /^(24|breaking bad|lost|prison break|homeland|stranger things|line of duty|the wire|game of thrones|dark|ozark|succession|better call saul|the sopranos|mr\. robot|westworld|the americans|money heist|la casa de papel|squid game|alice in borderland|severance|bodyguard|the night manager|the fall|happy valley|broadchurch|the killing|sherlock|peaky blinders|narcos|mindhunter|true detective|fargo|the leftovers|orphan black|battlestar galactica|fringe|the expanse|from|yellowjackets|the bear|killing eve|the boys|the last of us|house of cards|scandal|how to get away with murder|dexter|sons of anarchy|vikings|the walking dead|attack on titan|death note|the 100|banshee|the shield|spartacus|black sails|12 monkeys|jack ryan|tom clancy's jack ryan|reacher|slow horses|shogun|shōgun|the night of|sharp objects|big little lies|mare of easttown|unforgotten|the missing|utopia|misfits|chernobyl|band of brothers|the terror|the haunting of hill house|from|silo|andor|the queen's gambit|mindhunter|daredevil|marvel's daredevil|bates motel|the blacklist|person of interest|alias|heroes|prison break|24: legacy|the bridge|bron.broen|the tourist|the capture|vigil|the responder|giri.haji|the serpent|mr inbetween|dead to me|you|the handmaid's tale|the stranger|safe|the night agent|jujutsu kaisen|demon slayer|steins;gate|code geass|erased|kaiji|liar game|as the gods will)$/i;
+  const HOOK = /\b(cliffhang|conspirac|race against|countdown|ticking|twist|betray|secret|missing|disappear|kidnap|hunt|on the run|escape|survive|surviv|deadly|murder|serial killer|assassin|terror|bomb|cartel|heist|cover-up|cover up|investigat|mystery|mysterious|sinister|dark|dangerous|deadly game|death game|revenge|war|empire|power struggle|double life|undercover|spy|agent)\w*/g;
+  const PROC = /\b(each week|case of the week|every week|weekly|cases|patients|anthology|sketch|talk show|panel|quiz|competition|contestants|hosted by)\b/;
+  const GOOD = {Thriller: 14, Mystery: 10, Crime: 8, Espionage: 10, 'Science-Fiction': 6, Horror: 6, Drama: 6, Supernatural: 4, War: 4, Action: 4, Fantasy: 3, Adventure: 2};
+  const BAD = {Comedy: -14, Family: -8, Children: -15, Reality: -25, 'Talk Show': -30, 'Game Show': -30, Documentary: -18, Variety: -25, Food: -20, Travel: -20, Nature: -20, Music: -8, Sports: -10};
+  const cache = {};
+  function calc(s){
+    let sc = 30; const why = [];
+    if (SEED.test(s.n)){ sc += 25; why.push('a classic binge'); }
+    (s.g || []).concat([s.t]).forEach(g => { if (GOOD[g]) sc += GOOD[g]; if (BAD[g]) sc += BAD[g]; });
+    const sum = (s.sum || '').toLowerCase(); const hooks = new Set(sum.match(HOOK) || []);
+    if (hooks.size){ sc += Math.min(hooks.size, 4) * 4; why.push('story hooks: ' + Array.from(hooks).slice(0, 3).join(', ')); }
+    if (PROC.test(sum)){ sc -= 12; }
+    if (s._epavg != null){ sc += (s._epavg - 7.5) * 8; if (s._epavg >= 8.2) why.push('episodes rated ' + fmt(s._epavg) + ' on average'); }
+    if (s._sd != null && s._nr >= 8){ sc += (0.45 - s._sd) * 20; if (s._sd < 0.35) why.push('ratings hold steady'); }
+    const seasons = s.s.length, eps = s._neps / Math.max(1, seasons);
+    if (eps >= 6 && eps <= 13){ sc += 6; why.push('tight ' + Math.round(eps) + '-episode seasons'); } else if (eps >= 20) sc -= 5;
+    if (s.rt && s.rt >= 40) sc += 4;
+    if (SEED.test(s.n)) sc = Math.max(sc, 82);
+    const v = Math.round(100 / (1 + Math.exp(-(sc - 62) / 14)));
+    return {v, raw: sc, why};
+  }
+  function get(s){ if (!s) return {v: 0, why: []}; const k = s.id + ':' + (s._epavg || 0); return cache[k] || (cache[k] = calc(s)); }
+  function score(s){ return get(s).v; }
+  function renderTab(){
+    const el = $('#binge-out'); if (!el) return;
+    const g = $('#binge-genre').value, hide = $('#binge-hide').checked;
+    let list = S.shows.filter(s => score(s) >= 60 && (!g || (s.g || []).includes(g) || s.t === g) && !(hide && S.my[s.id]));
+    list.sort((a, b) => get(b).raw - get(a).raw || (b._score || 0) - (a._score || 0));
+    const lim = S.bingeLim || 60;
+    el.innerHTML = '<p class="note">'+list.length+' binge-worthy shows. The score weighs cliffhanger-style story hooks, serialized genres, how well episode ratings hold up and season length.</p><div class="like-list">'+
+      list.slice(0, lim).map((s, i) => { const b = get(s);
+        return '<button class="like-row" data-open="'+s.id+'"><span class="lr-n">'+(i+1)+'</span><span class="bscore" title="Binge score">'+b.v+'</span><span class="lr-t"><b>'+esc(s.n)+'</b> <small>'+esc([years(s), s.net, fmt(s._score)].filter(Boolean).join(' · '))+'</small><span class="lr-why">'+esc(b.why.join(' · '))+'</span></span></button>'; }).join('')+'</div>'+
+      (list.length > lim ? '<button class="btn more" id="binge-more">Show more ('+(list.length - lim)+' left)</button>' : '');
+  }
+  return {score, get, renderTab};
+})();
+
+/* ---------- Where to watch (TMDB, data by JustWatch) ----------
+   Needs the user's free TMDB key (Data tab). Results are kept per show with their date, so the last list shows offline. */
+const WATCH = (function(){
+  const IMG = 'https://image.tmdb.org/t/p/w92';
+  const key = () => LS.get('tmdbKey', ''), country = () => LS.get('tmdbCountry', 'US');
+  async function tmdb(path){ const sep = path.includes('?') ? '&' : '?'; return getJSON('https://api.themoviedb.org/3' + path + sep + 'api_key=' + encodeURIComponent(key())); }
+  async function tmdbId(s){
+    const k = 'tm:' + s.id; const v = await IDB.get(k); if (v) return v;
+    let id = null;
+    if (s.imdb){ const f = await tmdb('/find/' + s.imdb + '?external_source=imdb_id'); if (f.tv_results && f.tv_results[0]) id = f.tv_results[0].id; }
+    if (!id){ const q = await tmdb('/search/tv?query=' + encodeURIComponent(s.n) + (s.y ? '&first_air_date_year=' + s.y : '')); if (q.results && q.results[0]) id = q.results[0].id; }
+    if (id) await IDB.set(k, id); return id;
+  }
+  async function load(s, force){
+    const k = 'wp:' + s.id; let v = await IDB.get(k);
+    const fresh = v && v.c === country() && Date.now() - v.t < 3 * 864e5;
+    if ((fresh && !force) || !navigator.onLine || !key()) return v;
+    try{
+      const id = await tmdbId(s); if (!id) return v || {t: Date.now(), c: country(), none: true};
+      const d = await tmdb('/tv/' + id + '/watch/providers'); const r = (d.results || {})[country()] || {};
+      const pick = a => (a || []).map(p => [p.provider_name, p.logo_path]);
+      v = {t: Date.now(), c: country(), link: r.link || '', sub: pick(r.flatrate), free: pick((r.free || []).concat(r.ads || [])), rent: pick(r.rent), buy: pick(r.buy)};
+      await IDB.set(k, v); return v;
+    }catch(e){ return v; }
+  }
+  function row(label, list){ if (!list || !list.length) return '';
+    return '<div class="wp-row"><span class="wp-k">'+label+'</span><span class="wp-l">'+list.map(([n, logo]) => '<span class="wp-p">'+(logo ? '<img src="'+IMG+logo+'" alt="" loading="lazy">' : '')+esc(n)+'</span>').join('')+'</span></div>'; }
+  function html(v){
+    if (!key()) return '<p class="muted">Add your free TMDB key on the Data tab to see where this show is streaming.</p>';
+    if (!v) return '<p class="muted">'+(navigator.onLine ? 'Loading…' : 'Connect to the internet once to see where this show is streaming.')+'</p>';
+    const rows = row('Stream', v.sub) + row('Free', v.free) + row('Rent', v.rent) + row('Buy', v.buy);
+    return (rows || '<p class="muted">Not streaming anywhere in '+esc(v.c)+' right now.</p>')+
+      '<p class="wp-src">'+(v.link ? '<a href="'+esc(v.link)+'" target="_blank" rel="noopener">See all options</a> · ' : '')+'Checked '+new Date(v.t).toLocaleDateString()+' for '+esc(v.c)+'. Data by JustWatch via TMDB.</p>';
+  }
+  async function fill(s){
+    const el = $('#watch'); if (!el) return;
+    el.innerHTML = html(await IDB.get('wp:' + s.id));
+    const v = await load(s); if (S.current === s.id && $('#watch')) $('#watch').innerHTML = html(v);
+  }
+  return {fill, key};
+})();
+
 /* ---------- Shows tab: every show by category, or A to Z ---------- */
 function sortKey(n){ return n.replace(/^(the|a|an) /i, '').toLowerCase(); }
 function idxLink(s){ const c = color(s._score); return '<button class="ix" data-open="'+s.id+'"><i style="background:'+c[0]+'"></i>'+esc(s.n)+'</button>'; }
@@ -417,6 +586,7 @@ function renderDetail(){
       (ex.imdb!=null?'<div class="score"><small>IMDb</small><b>'+fmt(ex.imdb)+'</b></div>':'')+
       (ex.rt!=null?'<div class="score"><small>Rotten Tomatoes</small><b>'+ex.rt+'%</b></div>':'')+
       (ex.mc!=null?'<div class="score"><small>Metacritic</small><b>'+ex.mc+'</b></div>':'')+
+      (BINGE.score(s) >= 70 ? '<div class="score"><small>Binge score</small><b>🍿 '+BINGE.score(s)+'</b></div>' : '')+
       (EMMY.sum(s.id).n?'<button class="score emscore" id="go-emmys"><small>Emmys</small><b>'+EMMY.sum(s.id).w+' won</b><small>'+EMMY.sum(s.id).n+' nominations</small></button>':'')+
       (p && !mine?'<div class="score"><small>Critics predict</small><b>'+fmt(p.v)+'</b></div>':'')+
     '</div>'+
@@ -430,11 +600,14 @@ function renderDetail(){
     '<div class="epinfo" id="epinfo">Tap any block for the episode\'s details.</div>'+
     '<div class="progress" id="fill-prog">'+FILL.note(s)+'</div>'+
     EMMY.showHTML(s)+
+    '<div id="more-like">'+LIKE.moreHTML(s)+'</div>'+
+    '<div class="sectionh"><h3>Where to watch</h3></div><div id="watch" class="watch"></div>'+
     '<div class="row" style="margin-top:10px"><button class="btn small" id="save-show">Save pictures for offline</button><span class="progress" id="save-prog" style="margin:0"></span></div>'+
   '</div>';
   EP.prefetchText(s.id);
   FILL.auto(s);
   TITLE.fill(s);
+  WATCH.fill(s);
 }
 /* Primetime Emmy nominations and wins, bundled in emmy.json (from Wikipedia's ceremony pages, CC BY-SA). */
 const EMMY = (function(){
@@ -953,8 +1126,8 @@ function offlineMsg(el){ el.textContent = 'You\'re offline. Connect to the inter
 function wire(){
   $$('nav.tabs button').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
   const fl = () => { S.limit = 80; LS.set('filters', S.f); renderList(); };
-  ['q','genre','sub','type','status','emmy','min','sort'].forEach(k => $('#f-'+k).addEventListener(k==='q'?'input':'change', e => { S.f[k] = e.target.value; fl(); }));
-  $('#f-reset').addEventListener('click', () => { S.f = {q:'',genre:'',sub:'',type:'',status:'',emmy:'',min:'0',sort:'rating'}; buildFilterOptions(); fl(); });
+  ['q','genre','sub','type','status','emmy','binge','min','sort'].forEach(k => $('#f-'+k).addEventListener(k==='q'?'input':'change', e => { S.f[k] = e.target.value; fl(); }));
+  $('#f-reset').addEventListener('click', () => { S.f = {q:'',genre:'',sub:'',type:'',status:'',emmy:'',binge:'',min:'0',sort:'rating'}; buildFilterOptions(); fl(); });
   document.addEventListener('click', async e => {
     const card = e.target.closest('.card'); if (card){ if (+card.dataset.id === S.current) closeShow(); else openShow(+card.dataset.id); return; }
     const tile = e.target.closest('[data-tile]'); if (tile){ openShow(+tile.dataset.tile); renderList(); return; }
@@ -1095,9 +1268,32 @@ function wire(){
   $('#sync-now').addEventListener('click', () => Sync.run(true));
   $('#sync-off').addEventListener('click', () => Sync.disconnect());
   window.addEventListener('online', net); window.addEventListener('offline', net); net();
+  $('#tmdb-key').value = LS.get('tmdbKey', ''); $('#tmdb-country').value = LS.get('tmdbCountry', 'US');
+  $('#tmdb-save').addEventListener('click', async () => {
+    const k = $('#tmdb-key').value.trim(), c = $('#tmdb-country').value.trim().toUpperCase() || 'US', el = $('#tmdb-prog');
+    LS.set('tmdbKey', k); LS.set('tmdbCountry', c);
+    if (!k){ el.textContent = 'Key removed from this device.'; return; }
+    if (!navigator.onLine) return offlineMsg(el);
+    try{ const d = await getJSON('https://api.themoviedb.org/3/configuration?api_key=' + encodeURIComponent(k)); el.textContent = d && d.images ? 'Saved. Shows will list where to watch in ' + c + '.' : 'TMDB didn\'t accept that key.'; }
+    catch(e){ el.textContent = 'TMDB didn\'t accept that key. Use the "API Key" (v3), not the long read access token.'; }
+  });
   $('#ix-mode').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b){ S.ixMode = b.dataset.mode; LS.set('ixMode', S.ixMode); renderIndex(); window.scrollTo(0, 0); } });
   $('#v-shows').addEventListener('click', e => { const a = e.target.closest('[data-jump]'); if (a){ e.preventDefault(); const t = document.getElementById(a.dataset.jump); if (t) window.scrollTo({top: t.getBoundingClientRect().top + window.scrollY - $('header.top').offsetHeight - 8}); } });
   S.ixMode = LS.get('ixMode', 'cat');
+  S.likeSeeds = LS.get('likeSeeds', []);
+  const saveSeeds = () => { LS.set('likeSeeds', S.likeSeeds); LIKE.renderTab(); };
+  $('#like-q').addEventListener('input', e => LIKE.suggest(e.target.value));
+  $('#v-like').addEventListener('click', e => {
+    const a = e.target.closest('[data-seed]'); if (a){ const id = +a.dataset.seed; if (!S.likeSeeds.includes(id)) S.likeSeeds.push(id); $('#like-q').value = ''; LIKE.suggest(''); saveSeeds(); return; }
+    const r = e.target.closest('[data-unseed]'); if (r){ S.likeSeeds = S.likeSeeds.filter(x => x !== +r.dataset.unseed); saveSeeds(); return; }
+    if (e.target.closest('#like-mine')){ S.likeSeeds = Object.entries(S.my).filter(([id, v]) => v >= 8 && S.byId[id]).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([id]) => +id);
+      if (!S.likeSeeds.length) $('#like-out').innerHTML = '<p class="note">Rate a few shows 8 or higher first, then try this again.</p>'; else saveSeeds(); return; }
+    if (e.target.closest('#like-clear')){ S.likeSeeds = []; saveSeeds(); }
+  });
+  $('#binge-genre').addEventListener('change', () => { S.bingeLim = 0; BINGE.renderTab(); });
+  $('#binge-hide').addEventListener('change', () => { S.bingeLim = 0; BINGE.renderTab(); });
+  $('#v-binge').addEventListener('click', e => { if (e.target.closest('#binge-more')){ S.bingeLim = (S.bingeLim || 60) + 60; BINGE.renderTab(); } });
+  $('#detailcol').addEventListener('click', e => { const b = e.target.closest('[data-likefrom]'); if (b){ S.likeSeeds = [+b.dataset.likefrom]; LS.set('likeSeeds', S.likeSeeds); setTab('like'); } });
   ['em-year','em-group','em-won'].forEach(id => $('#'+id).addEventListener('change', () => { S.emLimit = 0; EMMY.renderTab(); }));
   $('#em-q').addEventListener('input', () => { S.emLimit = 0; EMMY.renderTab(); });
   $('#v-emmys').addEventListener('click', e => {
@@ -1111,7 +1307,9 @@ function wire(){
 }
 function setTab(t){
   S.tab = t; window.scrollTo(0, 0); $$('nav.tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.tab===t));
-  ['browse','shows','critics','mine','emmys','data'].forEach(v => { $('#v-'+v).hidden = v !== t; });
+  ['browse','shows','like','binge','critics','mine','emmys','data'].forEach(v => { $('#v-'+v).hidden = v !== t; });
+  if (t==='browse' && S.current && S.byId[S.current]) WATCH.fill(S.byId[S.current]);
+  if (t==='like') LIKE.renderTab(); if (t==='binge') BINGE.renderTab();
   if (t==='shows') renderIndex();
   if (t==='emmys') EMMY.renderTab();
   if (t==='critics') renderCritics(); if (t==='mine') renderMine(); if (t==='data') renderData(); if (t==='browse') renderList();
@@ -1146,7 +1344,7 @@ async function boot(){
   S.extra = (await IDB.get('extra')) || {};
   S.imported = (await IDB.get('imported')) || [];
   if (base) saveShows();
-  buildFilterOptions(); renderList(); renderDetail(); renderSyncPanel(); Sync.run(); CAST.load(); checkForUpdate();
+  buildFilterOptions(); renderList(); renderDetail(); renderSyncPanel(); Sync.run(); CAST.load().then(() => { if (S.current) renderDetail(); }); checkForUpdate();
   EMMY.load().then(() => { buildFilterOptions(); renderList(); renderDetail(); if (S.tab === 'emmys') EMMY.renderTab(); });
 }
 /* ---------- updates ----------
