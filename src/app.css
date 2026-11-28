@@ -263,3 +263,18 @@ table.heat td button.imdb::after{content:"";position:absolute;top:3px;right:3px;
 @keyframes tcin{from{opacity:0}to{opacity:1}}
 .detail > .close-x{z-index:2;background:rgba(20,22,28,.55);color:#fff;border-color:rgba(255,255,255,.35);top:18px;right:18px}
 @media (max-width:739px){ .titlecard{aspect-ratio:16/8} .tc-txt h2{font-size:22px} .detail > .close-x{top:auto} .detail > .close-x{position:absolute;top:10px;right:10px;background:var(--panel2);color:var(--fg);border-color:var(--line)} }
+
+/* Shows tab */
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.seg button{border:0;background:transparent;color:var(--fg);font:inherit;font-size:13px;font-weight:650;padding:6px 12px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg)}
+.ix-jump{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0 6px}
+.ix-jump a{font-size:13px;font-weight:650;color:var(--fg);text-decoration:none;background:var(--chip);border-radius:7px;padding:4px 8px;min-width:30px;text-align:center}
+.ix-jump a small{color:var(--muted);font-weight:500}
+.ix-g h3{margin:16px 0 6px;font-size:17px;border-bottom:1px solid var(--line);padding-bottom:4px}
+.ix-g h3 small{font-size:12px;color:var(--muted);font-weight:500}
+.ix-list{display:flex;flex-wrap:wrap;gap:4px 6px}
+.ix{border:0;background:transparent;color:var(--fg);font:inherit;font-size:14px;padding:5px 8px;border-radius:7px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;text-align:left}
+.ix:hover{background:var(--chip)}
+.ix i{width:9px;height:9px;border-radius:2px;flex:none}
+@media (max-width:739px){ nav.tabs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none} nav.tabs::-webkit-scrollbar{display:none} nav.tabs button{flex:none} }
