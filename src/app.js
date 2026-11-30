@@ -2,8 +2,8 @@
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '71', APP_NOTE = 'A new intro picture every time you open the app, and just one tip per visit';
-const APP_LABEL = '3.17';
+const APP_VERSION = '72', APP_NOTE = 'How to read the grid is now tucked away: tap it when you want the explanation';
+const APP_LABEL = '3.17.1';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2640,11 +2640,11 @@ const POP = (function(){
   function wire(){ label(); const b = $('#tips-btn'); if (b) b.addEventListener('click', () => setOff(!LS.get('tipsOff', false))); }
   return {check, wire};
 })();
+// How to read the grid: a closed accordion under the legend. Tapping the header opens the explanation.
 function gridKeyHTML(){
-  if (LS.get('gridKey', false)) return '';
-  return '<div class="gk" id="gk"><b>How to read the grid</b><p>Each block is one episode and its rating, colored from best to worst:</p><div class="gk-row">' +
+  return '<details class="gk" id="gk"><summary><span class="gk-h"><span aria-hidden="true">📖</span> How to read the grid</span><span class="gk-tap">Tap to explain</span><i class="gk-chev" aria-hidden="true">▾</i></summary><p>Each block is one episode and its rating, colored from best to worst:</p><div class="gk-row">' +
     BINS.map(b => '<span><i class="gk-c" style="background:' + b[1] + '"></i>' + esc(b[3]) + '</span>').join('') +
-    '</div><p>A gold <b>BEST</b> tag marks the highest rated episode, a purple <b>LOW</b> tag the lowest, and <b>?</b> means no rating yet. Tap any block for the episode\'s details.</p>' + exampleGridHTML() + '<button class="btn small" data-gk="1">Got it</button></div>';
+    '</div><p>A gold <b>BEST</b> tag marks the highest rated episode, a purple <b>LOW</b> tag the lowest, and <b>?</b> means no rating yet. Tap any block for the episode\'s details.</p>' + exampleGridHTML() + '</details>';
 }
 const QUICK = (function(){
   const ok = s => s._nr >= 8 && s._score;
