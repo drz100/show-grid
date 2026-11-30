@@ -1029,3 +1029,18 @@ details.gk[open] .gk-chev{transform:rotate(180deg)}
 details.gk[open] .gk-tap{display:none}
 details.gk > :not(summary){margin-left:12px;margin-right:12px}
 details.gk > :last-child{margin-bottom:12px}
+
+/* 3.18: the whole intro picture is always shown. On tall or squarish screens it sits in the middle, over a blurred copy of itself. */
+#splash.has-pics .sp-bg > div{position:absolute;inset:0;overflow:hidden;opacity:0;z-index:0}
+#splash.has-pics .sp-bg > div.top{opacity:1;z-index:2;transition:opacity 1.2s ease-in-out}
+#splash.has-pics .sp-bg > div.under{opacity:1;z-index:1}
+#splash.has-pics .sp-bg > div img{position:absolute;inset:0;width:100%;height:100%;opacity:1;animation:none;transition:none;transform:none}
+#splash.has-pics .sp-bg > div img.sp-main{object-fit:cover}
+#splash.has-pics .sp-bg > div img.sp-blur{display:none}
+#splash.has-pics .sp-bg > div.top img.sp-main,#splash.has-pics .sp-bg > div.under img.sp-main{animation:spzoom 7s ease-out forwards}
+@media (max-aspect-ratio: 8/5){
+  #splash.has-pics .sp-bg > div img.sp-main{object-fit:contain;object-position:50% 30% !important}
+  #splash.has-pics .sp-bg > div img.sp-blur{display:block;object-fit:cover;filter:blur(28px) brightness(.55) saturate(1.2);transform:scale(1.15)}
+  #splash.has-pics .sp-bg > div.top img.sp-main,#splash.has-pics .sp-bg > div.under img.sp-main{animation:none}
+}
+@media (prefers-reduced-motion: reduce){#splash.has-pics .sp-bg > div img.sp-main{animation:none !important}}
