@@ -1017,3 +1017,15 @@ body.at-home .start-btn#start-here{background:transparent;color:var(--muted);box
   .how-cta small{flex-basis:100%;text-align:center;font-size:13px;font-weight:500;color:var(--muted)}
   .how-cta:active{background:color-mix(in srgb,var(--accent) 24%,var(--panel))}
 }
+
+/* 3.17.1: How to read the grid as an accordion, closed by default */
+details.gk{padding:0}
+details.gk > summary{list-style:none;display:flex;align-items:center;gap:8px;padding:12px;cursor:pointer;font-weight:700;font-size:15px;min-height:44px;box-sizing:border-box}
+details.gk > summary::-webkit-details-marker{display:none}
+details.gk .gk-h{flex:1}
+details.gk .gk-tap{font-size:13px;font-weight:600;color:var(--accent)}
+details.gk .gk-chev{font-style:normal;color:var(--accent);transition:transform .2s}
+details.gk[open] .gk-chev{transform:rotate(180deg)}
+details.gk[open] .gk-tap{display:none}
+details.gk > :not(summary){margin-left:12px;margin-right:12px}
+details.gk > :last-child{margin-bottom:12px}
