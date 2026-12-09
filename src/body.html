@@ -3,30 +3,13 @@
   <header class="top">
     <button class="brand" id="home-btn" aria-label="Season Grid home: show all shows"><i aria-hidden="true"><b style="background:#1a7f37"></b><b style="background:#7cc24a"></b><b style="background:#f2c94c"></b><b style="background:#f2994a"></b><b style="background:#1a7f37"></b><b style="background:#e05252"></b></i><span class="brand-t">Season Grid<small>TV Show Ratings &amp; Discovery</small></span></button>
     <span class="net" id="net">Online</span>
-    <nav class="menu" aria-label="Sections">
-      <button data-tab="browse" data-home aria-current="true"><span aria-hidden="true">⌂</span> Home</button>
-      <button data-tab="wl" class="wl-tab"><span class="wl-ic" aria-hidden="true">🔖</span><span class="wl-lbl">Watchlist</span><em id="wl-n" aria-label="shows to watch"></em></button>
-      <div class="dd"><button class="dd-b" data-dd="discover" aria-haspopup="true" aria-expanded="false">Discover<i aria-hidden="true">▾</i></button>
-        <div class="dd-m" id="dd-discover" hidden>
-          <button data-tab="top">🏆 Top 25</button>
-          <button data-tab="binge">🍿 Binge-Worthy</button>
-          <button data-tab="look">🧭 I'm Looking For…</button>
-          <button data-tab="like">💡 Like This</button>
-          <button data-tab="tune">🎯 Tune My Picks</button>
-          <button data-tab="find">🔎 Find an Episode</button>
-          <button data-tab="emmys">🏅 Emmys</button>
-          <button data-qk="gems">💎 Hidden Gems</button>
-          <button data-qk="surprise">🎲 Surprise Me</button>
-        </div></div>
-      <div class="dd"><button class="dd-b" data-dd="mine" aria-haspopup="true" aria-expanded="false">Mine<i aria-hidden="true">▾</i></button>
-        <div class="dd-m" id="dd-mine" hidden>
-          <button data-tab="wl">🔖 My Watchlist</button>
-          <button data-tab="mine">⭐ My Ratings</button>
-          <button data-tab="critics">🎬 Critics</button>
-        </div></div>
+    <nav class="menu tabs3" aria-label="Sections">
+      <button data-tab="disc" aria-current="true"><span class="nv-i" aria-hidden="true">✨</span> Discover</button>
+      <button data-tab="wl" class="wl-tab"><span class="nv-i" aria-hidden="true">🔖</span> My Shows<em id="wl-n" aria-label="shows to watch"></em></button>
+      <button data-tab="browse"><span class="nv-i" aria-hidden="true">🔍</span> Search</button>
       <div class="dd dd-r"><button class="dd-b dd-gear" data-dd="more" aria-haspopup="true" aria-expanded="false" aria-label="Settings"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
         <div class="dd-m" id="dd-more" hidden>
-          <button data-tab="data">🔑 Data &amp; Keys</button>
+          <button data-tab="data">🔑 Data, Sync &amp; Keys</button>
           <button data-share><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Share Season Grid</button>
           <button id="theme-btn" type="button">Light Mode</button>
           <button type="button" data-how>❓ How It Works</button>
@@ -37,9 +20,14 @@
 
   <div class="update-banner" id="update-banner" role="status" hidden></div>
   <main>
-    <section class="view" id="v-browse">
+    <section class="view" id="v-disc">
+      <div id="disc"></div>
+    </section>
+
+    <section class="view" id="v-browse" hidden>
       <div class="split" id="split">
         <div class="listcol">
+          <div class="seg" role="tablist" aria-label="Search"><button data-tab="browse">📺 TV Shows</button><button data-tab="find">🎬 Find an Episode</button></div>
           <p class="start"><button type="button" class="start-btn" id="start-here" aria-label="Home: back to the start"><span aria-hidden="true">⌂</span> Home</button><span class="start-hint">Find a TV show and see how every episode rated, season by season. Pick a way to begin:</span></p>
           <div class="start-ways">
             <button type="button" class="sw-btn" id="sw-search"><span aria-hidden="true">🔍</span><b>Search for a show</b><small>Type a name you know</small></button>
@@ -65,6 +53,7 @@
           <div id="home-m" class="home-m"></div>
           <div class="filters">
             <label class="full">Search by name<span class="qwrap"><input type="search" id="f-q" placeholder="Search TV shows…" autocomplete="off"><button type="button" class="qclear" id="f-clear" aria-label="Clear search" hidden>✕</button></span></label>
+            <button type="button" class="f-tog" id="f-tog" aria-expanded="false">Filters: genre, tags, rating and more <i aria-hidden="true">▾</i></button>
             <label>Genre<select id="f-genre"></select></label>
             <label>Sub-genre<select id="f-sub"></select></label>
             <label>Category<select id="f-type"></select></label>
@@ -99,6 +88,7 @@
 
 
     <section class="view" id="v-find" hidden>
+      <div class="seg" role="tablist" aria-label="Search"><button data-tab="browse">📺 TV Shows</button><button data-tab="find">🎬 Find an Episode</button></div>
       <div class="panel">
         <h3>🔎 Find an Episode</h3>
         <p class="note">Remember a moment but not the episode? Describe it like you would to a friend. Add more than one detail and pick the show if you know it: episodes that match every detail come first.</p>
@@ -121,10 +111,12 @@
     </section>
 
     <section class="view" id="v-tune" hidden>
+      <button type="button" class="back-disc" data-tab="disc">‹ Discover</button>
       <div class="panel"><div id="tune"></div></div>
     </section>
 
     <section class="view" id="v-look" hidden>
+      <button type="button" class="back-disc" data-tab="disc">‹ Discover</button>
       <div class="panel">
         <h3>🧭 I'm Looking For…</h3>
         <p class="note">Describe the kind of show you're in the mood for, in your own words. Season Grid matches it against every show's story, genres, tags and tone, then puts the ones you're likely to enjoy first.</p>
@@ -135,6 +127,7 @@
       </div>
     </section>
     <section class="view" id="v-like" hidden>
+      <button type="button" class="back-disc" data-tab="disc">‹ Discover</button>
       <div class="panel">
         <h3>If You Like These, You Might Like…</h3>
         <div class="row"><input type="search" id="like-q" placeholder="Add a TV show you love" autocomplete="off"><button class="btn" id="like-mine">Use my top rated</button><button class="btn" id="like-clear">Clear</button></div>
@@ -145,6 +138,7 @@
     </section>
 
     <section class="view" id="v-binge" hidden>
+      <button type="button" class="back-disc" data-tab="disc">‹ Discover</button>
       <div class="panel">
         <div class="sectionh" style="margin-top:0"><h3>🍿 Binge-Worthy</h3></div>
         <p class="note">Serialized shows that end episodes on a hook and make you want one more, like 24.</p>
@@ -155,6 +149,7 @@
     </section>
 
     <section class="view" id="v-critics" hidden>
+      <div class="seg" role="tablist" aria-label="My Shows"><button data-tab="wl">🔖 Watchlist</button><button data-tab="mine">⭐ Ratings</button><button data-tab="critics">🎬 Critics</button></div>
       <div class="panel cr-explain">
         <h3>🎬 Critics Who Agree With You</h3>
         <p>A score like 7 out of 10 means something different to everyone, so the number on its own doesn't tell you much. What does: a critic who <b>liked the shows you liked and didn't like the ones you didn't</b>. When a critic agrees with you that often, the shows they love that you haven't seen are good bets for you.</p>
@@ -179,6 +174,7 @@
     </section>
 
     <section class="view" id="v-wl" hidden>
+      <div class="seg" role="tablist" aria-label="My Shows"><button data-tab="wl">🔖 Watchlist</button><button data-tab="mine">⭐ Ratings</button><button data-tab="critics">🎬 Critics</button></div>
       <div class="panel">
         <div class="sectionh" style="margin-top:0"><h3 id="wl-title">🔖 Your Watchlist</h3><button class="btn small" id="wl-share">Share My Watchlist</button></div>
         <p class="note" id="wl-intro">Tap <b>＋ Watchlist</b> on any show to save it. Tap <b>✓ Watched</b> once you have seen it and say how you liked it.</p>
@@ -194,6 +190,7 @@
     </section>
 
     <section class="view" id="v-mine" hidden>
+      <div class="seg" role="tablist" aria-label="My Shows"><button data-tab="wl">🔖 Watchlist</button><button data-tab="mine">⭐ Ratings</button><button data-tab="critics">🎬 Critics</button></div>
       <div class="panel">
         <h3>Your Ratings</h3><div class="tip-slot" data-slot="mine"></div>
         <p class="note">Tap ❤️ 👍 or 👎 for a quick read on your taste, or rate 1 to 10 for more detail.</p>
@@ -216,6 +213,7 @@
     </section>
 
     <section class="view" id="v-top" hidden>
+      <button type="button" class="back-disc" data-tab="disc">‹ Discover</button>
       <div class="panel">
         <h3 id="top-title">Top 25</h3><div class="tip-slot" data-slot="top"></div>
         <p class="note">The 25 highest rated shows in any genre. Pick a sub-genre to narrow it down. Shows need at least 8 rated episodes to qualify.</p>
@@ -228,6 +226,7 @@
     </section>
 
     <section class="view" id="v-emmys" hidden>
+      <button type="button" class="back-disc" data-tab="disc">‹ Discover</button>
       <div class="panel">
         <h3>Primetime Emmy Awards</h3>
         <div class="filters em-filters">

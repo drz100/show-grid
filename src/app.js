@@ -2,8 +2,8 @@
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '76', APP_NOTE = 'Episode synopses start short, with a caret to open the full synopsis';
-const APP_LABEL = '3.19.1';
+const APP_VERSION = '77', APP_NOTE = 'A simpler app built around finding your next show';
+const APP_LABEL = '4.0';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -49,7 +49,7 @@ const S = {
   myQ: LS.get('myQ', {}),           // showId -> love / like / nope when the rating came from a quick reaction
   myT: LS.get('myT', {}),           // showId -> last change time (ms), kept after clearing so deletes sync
   picked: LS.get('picked', null),   // array of critic ids, or null = auto
-  tab: 'browse', current: null, limit: 80, sel: null,
+  tab: 'disc', current: null, backTab: null, tabY: {}, limit: 80, sel: null,
   f: Object.assign({q:'',genre:'',sub:'',type:'',status:'',min:'0',sort:'rating'}, LS.get('filters', {})),
   gridMode: LS.get('gridMode', 'cols'),
 };
@@ -969,10 +969,10 @@ function tilesHTML(){
 }
 const HOW = [
   ['🟩', 'The color grid', 'Each row is a season and each block is one episode, colored from dark green (great) to red (rough), so you can see where a show peaks or falls off. The number at the end of a row is that season\'s average. A gold <b>BEST</b> tag marks the top episode and a purple <b>LOW</b> tag the lowest. Tap any block for the episode\'s story, picture and cast.'],
-  ['❤️', 'Ratings and quick reactions', 'On a show, tap <b>Loved It</b>, <b>Liked It</b> or <b>Didn\'t Like It</b> for a quick reaction, or give it a score from 1 to 10 on <b>Mine › My Ratings</b>. Every rating tunes your recommendations, and a score always replaces a quick reaction.'],
+  ['❤️', 'Ratings and quick reactions', 'On a show, tap <b>Loved It</b>, <b>Liked It</b> or <b>Didn\'t Like It</b> for a quick reaction, or give it a score from 1 to 10 on <b>My Shows › Ratings</b>. Every rating tunes your recommendations, and a score always replaces a quick reaction.'],
   ['🔖', 'Your Watchlist', 'Tap <b>＋ Add to Watchlist</b> on any show. It goes under <b>Not Yet</b>, and you move it to <b>Watched</b> when you finish. Your top Not Yet show appears on the intro as Next to Watch, with where it streams. Turn on sync to keep your phone and iPad in step.'],
-  ['🎬', 'Critics who agree with you', 'Once you rate a few shows, <b>Mine › Critics</b> ranks critics by how often they agree with you (\u201cAgrees with you on 7 of 9\u201d) and suggests shows they loved. For now these are simulated example critics, each with a different taste, not real people.'],
-  ['🔎', 'Find an Episode', 'Remember a moment but not the episode? Go to <b>Discover › Find an Episode</b> and describe it, like \u201cPicard playing a flute\u201d. It searches the episode write-ups on Wikipedia, so it needs a connection and works best for well-known shows. Searches you have done before also work offline.'],
+  ['🎬', 'Critics who agree with you', 'Once you rate a few shows, <b>My Shows › Critics</b> ranks critics by how often they agree with you (\u201cAgrees with you on 7 of 9\u201d) and suggests shows they loved. For now these are simulated example critics, each with a different taste, not real people.'],
+  ['🔎', 'Find an Episode', 'Remember a moment but not the episode? Go to <b>Search › Find an Episode</b> and describe it, like \u201cPicard playing a flute\u201d. It searches the episode write-ups on Wikipedia, so it needs a connection and works best for well-known shows. Searches you have done before also work offline.'],
   ['📺', 'TV shows only', 'Season Grid is just for TV: series, miniseries, animation and documentaries. There are no movies. Ratings come from TVmaze, and everything except Find an Episode and streaming info works offline.']
 ];
 const HOW_GO = [['example', 'See an Example Grid ›'], ['mine', 'Open My Ratings ›'], ['wl', 'Go to My Watchlist ›'], ['critics', 'Open Critics ›'], ['find', 'Open Find an Episode ›'], ['search', 'Search TV Shows ›']];
@@ -1020,18 +1020,9 @@ function openHow(){
 let UPD = null;
 function updHTML(){ return UPD ? '<button type="button" class="upd-cta" data-update="1"><b>Update available</b><small>Tap to update to '+esc(UPD.label || UPD.version)+'</small></button>' : ''; }
 function homeHTML(){
-  const next = WL.list ? WL.list('next').slice(0, 4) : [];
-  return '<div class="detail home">'+
-    updHTML()+'<h2>Season Grid</h2><p class="tagline">TV Show Ratings &amp; Discovery</p>'+
-    '<p class="summary">Look up a TV series and see every episode\'s rating at a glance. Season Grid is just for TV shows, not movies. It all works offline.</p>'+
-    (next.length ? '<div class="sectionh"><h3>Watch This Next</h3></div><div class="tiles">'+next.map(tileHTML).join('')+'</div>' : '')+
-    '<div class="sectionh"><h3>Popular Picks</h3><button class="btn small" id="shuffle">Shuffle</button></div>'+
-    tilesHTML()+
-    '<p class="home-tip">Search or scroll the list, then tap any TV show to open its card. Tap <b>Done</b> on a show, or <b>⌂ Home</b>, to come back here.</p>'+
-    howHTML()+
-    '<p style="margin:14px 0 0"><button class="btn" data-share>Share Season Grid</button></p>'+
-    legend()+
-  '</div>';
+  return '<div class="detail home">' + updHTML() + '<h2>Search</h2>' +
+    '<p class="summary">Type a show\'s name, or narrow the list by genre, tags and more. Tap any show to see every episode\'s rating, season by season.</p>' +
+    '<p class="home-tip">Looking for what to watch next? <button type="button" class="linkish" data-tab-go="disc">Go to Discover ›</button></p>' + legend() + '</div>';
 }
 // Back to the start: all shows, no search or filters, no show open, Browse tab.
 // Home from anywhere: close every pop-out, sheet, menu and open show, reset the list, and show the Home panel.
@@ -1043,7 +1034,7 @@ function goHome(){
   if ($('#f-q')) $('#f-q').value = '';
   S.f = {q:'',genre:'',sub:'',type:'',status:'',emmy:'',binge:'',hidew:'',min:'0',sort:S.f.sort || 'rating',tags:[]}; LS.set('filters', S.f); if ($('#f-tag')) $('#f-tag').value = '';
   S.current = null; S.limit = 80; if (typeof closeSheet === 'function' && SHEET) closeSheet();
-  buildFilterOptions(); setTab('browse'); renderDetail(); renderList(); window.scrollTo(0, 0);
+  buildFilterOptions(); setTab('disc'); renderDetail(); renderList(); window.scrollTo(0, 0);
   const dc = $('#detailcol'); if (dc) dc.scrollTop = 0;
 }
 /* Home buttons light up only when pressing them would change something:
@@ -1061,7 +1052,9 @@ const ATHOME = (function(){
   window.addEventListener('scroll', soon, {passive: true}); window.addEventListener('popstate', soon);
   return {check, soon};
 })();
-function closeShow(){ OVERVIEW.close(true); S.current = null; renderDetail(); renderList(); if (window.innerWidth < 740) window.scrollTo(0, S.scrollY||0); }
+function closeShow(){ OVERVIEW.close(true); S.current = null; renderDetail(); renderList();
+  const back = S.backTab; if (back && back !== 'browse' && S.tab === 'browse'){ const y = S.tabY[back] || 0; setTab(back); window.scrollTo(0, y); return; }
+  if (window.innerWidth < 740) window.scrollTo(0, S.scrollY||0); }
 // Show card sections: closed by default, and kept open across redraws once you open one (until you leave the show).
 const ACC = {sid: null, open: new Set(), spoilOk: new Set()};
 function acc(k, icon, title, sub, inner, spoil){
@@ -1092,7 +1085,7 @@ function criticsLovedHTML(s){
       return '<li class="cl-real"><div class="cl-top"><a href="' + esc(c.url) + '" target="_blank" rel="noopener"><b>' + esc(c.name) + '</b></a><span class="cl-sc">' + fmt(c.scores[s.id] / 10) + '</span></div>' +
         '<small>' + Math.round(c.yes.length / c.overlap * 100) + '% agreement with you on ' + c.overlap + ' shows' + (b.length ? '. You both loved ' + b.join(' and ') : '') + '.</small>' +
         (rv ? '<p class="cl-rv">“' + esc(rv) + (rv.length >= 320 ? '…' : '') + '”</p>' : '') + '</li>'; }).join('') + '</ul>' : '') +
-    (sims.length ? '<ul class="cl-list">' + sims.map(c => '<li><b>' + esc(c.name) + '</b> <span class="tag">simulated</span><span class="cl-sc">' + fmt(c.scores[s.id] / 10) + '</span></li>').join('') + '</ul><p class="muted cl-note">These are simulated example critics until real ones are found on Mine › Critics.</p>' : '') +
+    (sims.length ? '<ul class="cl-list">' + sims.map(c => '<li><b>' + esc(c.name) + '</b> <span class="tag">simulated</span><span class="cl-sc">' + fmt(c.scores[s.id] / 10) + '</span></li>').join('') + '</ul><p class="muted cl-note">These are simulated example critics until real ones are found on My Shows › Critics.</p>' : '') +
     '<div id="tmdb-rev"><p class="muted">Loading reviews…</p></div>' +
     '<button class="btn small" data-howgo="critics">Open Critics ›</button>';
 }
@@ -1775,7 +1768,7 @@ function backupRatings(){
   if (list[0] && JSON.stringify(list[0].my) === snap) return;
   list.unshift({t: Date.now(), my: Object.assign({}, S.my)}); LS.set('myBackups', list.slice(0, 30));
 }
-function refreshRatings(id){ POP.check(); renderList(); if (S.current === id || S.current) renderDetail(); if (S.tab === 'mine'){ renderMineAdd(); renderMine(); } if (S.tab === 'critics') renderCritics(); }
+function refreshRatings(id){ POP.check(); renderList(); DISC.refresh(); if (S.current === id || S.current) renderDetail(); if (S.tab === 'mine'){ renderMineAdd(); renderMine(); } if (S.tab === 'critics') renderCritics(); }
 let toastTimer = null;
 function toast(msg, undo){
   let el = $('#toast'); if (!el){ el = document.createElement('div'); el.id = 'toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
@@ -1871,7 +1864,7 @@ const Sync = (function(){
       if (res.needPush) await write(id);
       LS.set('ghLast', Date.now());
       status('Synced ' + new Date().toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}) + ' · ' + Object.keys(S.my).length + ' ratings');
-      if (res.changedLocal){ renderList(); if (S.current) renderDetail(); if (S.tab==='mine') renderMine(); if (S.tab==='critics') renderCritics(); if (S.tab==='wl') WL.render(); WL.count(); }
+      if (res.changedLocal){ renderList(); if (S.current) renderDetail(); if (S.tab==='mine') renderMine(); if (S.tab==='critics') renderCritics(); if (S.tab==='wl') WL.render(); WL.count(); DISC.refresh(); }
     }catch(e){ status(e.message === 'not-found' ? 'Could not find your sync file on GitHub.' : e.message === 'Failed to fetch' ? 'Could not reach GitHub. Will try again later.' : e.message); }
     busy = false; renderSyncPanel();
   }
@@ -1941,7 +1934,13 @@ async function fetchShow(id, q){
 async function saveShows(){ await IDB.set('shows', S.shows.map(s => { const o = {}; for (const k in s) if (k[0] !== '_') o[k] = s[k]; return o; })); await IDB.set('meta', META); }
 function offlineMsg(el){ el.textContent = 'You\'re offline. Connect to the internet to use this.'; }
 function wire(){
-  MENU.wire(); WL.wire(); FIND.wire();
+  MENU.wire(); WL.wire(); FIND.wire(); DISC.wire();
+  // Search keeps its filters folded away until you ask for them (or one is in use).
+  const ftog = $('#f-tog'), fbox = $('.filters'), fOpen = o => { fbox.classList.toggle('f-open', o); ftog.setAttribute('aria-expanded', o); };
+  ftog.addEventListener('click', () => fOpen(!fbox.classList.contains('f-open')));
+  { const f = S.f || {}; if (f.genre || f.sub || f.type || f.status || f.emmy || f.binge || f.hidew || (f.min && f.min !== '0') || (f.max && f.max !== '10') || (f.tags && f.tags.length)) fOpen(true); }
+  // Page switchers inside pages: Search (TV Shows / Find an Episode), My Shows (Watchlist / Ratings / Critics) and ‹ Discover.
+  document.addEventListener('click', e => { const b = e.target.closest('.seg [data-tab], .back-disc, [data-tab-go]'); if (!b) return; e.stopPropagation(); setTab(b.dataset.tab || b.dataset.tabGo, true); });
   const fl = () => { S.limit = 80; LS.set('filters', S.f); renderList(); };
   ['q','genre','sub','type','status','emmy','binge','hidew','sort'].forEach(k => $('#f-'+k).addEventListener(k==='q'?'input':'change', e => { S.f[k] = e.target.value; fl(); }));
   // Rating range: two handles on one track. The handles can't pass each other.
@@ -2220,11 +2219,16 @@ function wire(){
 document.addEventListener('focusin', e => { const t = e.target; if (t && t.matches && t.matches('input[type="search"]:not([enterkeyhint])')) t.setAttribute('enterkeyhint', 'search'); });
 document.addEventListener('keydown', e => { const t = e.target; if (e.key !== 'Enter' || e.isComposing || !t || !t.matches || !t.matches('input:not([type="checkbox"]):not([type="radio"])')) return;
   setTimeout(() => { if (document.activeElement === t) t.blur(); }, 0); });
-function setTab(t){
+function setTab(t, fresh){
   if (t === 'shows') t = 'browse';
+  if (t === 'home') t = 'disc';
+  S.tabY[S.tab] = window.scrollY;
+  // A show opened from Discover or My Shows goes back there when you close it.
+  if (t === 'browse' && S.tab !== 'browse' && !fresh) S.backTab = S.tab; else if (t !== 'browse' || fresh) S.backTab = null;
   S.tab = t; window.scrollTo(0, 0); MENU.mark(t); ATHOME.soon();
   setTimeout(() => { if (typeof TIPS !== 'undefined') TIPS.fill(); }, 0);
-  ['browse','wl','top','look','tune','like','find','binge','critics','mine','emmys','data'].forEach(v => { $('#v-'+v).hidden = v !== t; });
+  ['disc','browse','wl','top','look','tune','like','find','binge','critics','mine','emmys','data'].forEach(v => { $('#v-'+v).hidden = v !== t; });
+  if (t==='disc') DISC.render();
   if (t==='look') LOOK.renderTab();
   if (t==='tune') FAV.renderTab();
   if (t==='find'){ const q = $('#fe-q'); if (q && !q.value && window.innerWidth >= 740) q.focus(); }
@@ -2605,9 +2609,9 @@ const SPLASH = (function(){
     if (!LS.get('welcomed', false)) welcome();
   }
   const CARDS = [
+    ['Find your next show', 'Tell Season Grid a few shows you loved and Discover picks what to watch next, with the reason for each pick.'],
     ['Every season at a glance', 'Each show gets a color grid of every episode\'s rating. Green is great, red is rough, so you can see when a show peaks or falls off.'],
-    ['Find your next show', 'Search by name, filter by genre or tags like "twist ending", or try Like this and Binge-worthy for picks that fit your taste.'],
-    ['Make it yours', 'Rate shows on My ratings to tune the recommendations. Everything works offline, and sync keeps your phone and iPad in step.'],
+    ['Three tabs, that\'s it', 'Discover for what to watch next, My Shows for your watchlist and ratings, and Search for any show or episode. Settings and sync are behind the ⚙.'],
   ];
   function welcome(){
     const w = document.createElement('div'); w.id = 'welcome'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', 'Welcome to Season Grid');
@@ -2721,8 +2725,8 @@ const POP = (function(){
   const T = {
     critics: {h: '🎬 Critics Who Agree With You', p: 'Find critics who liked and disliked the same shows you did. The shows they love that you haven\'t seen are strong picks for you.', when: () => n() >= 3 && S.tab !== 'critics', go: () => setTab('critics')},
     react: {h: '❤️ 👍 👎 No number needed', p: 'Just tap Loved It, Liked It or Didn\'t Like It on any show you have seen. Every tap makes your picks smarter.', when: () => S.current && n() < 3 && $('.detail .react'), go: () => { const r = $('.detail .react'); if (r) r.scrollIntoView({block: 'center', behavior: 'smooth'}); }},
-    wl: {h: '🔖 Save shows for later', p: 'Tap ＋ Watchlist on any show. When you have seen it, mark it Watched and say how you liked it.', when: () => S.tab === 'browse' && !S.current && WL.empty(), go: () => setTab('wl')},
-    like: {h: '🧭 Like This', p: 'Pick a show you love and see others like it, under Discover in the menu.', when: () => S.tab === 'browse' && n() >= 1, go: () => setTab('like')}};
+    wl: {h: '🔖 Save shows for later', p: 'Tap ＋ Watchlist on any show. When you have seen it, mark it Watched and say how you liked it.', when: () => S.tab === 'disc' && !S.current && WL.empty() && Object.keys(S.my).length >= 3, go: () => setTab('wl')},
+    like: {h: '🧭 Like This', p: 'Pick a show you love and see others like it, under Discover › Like a Show I Love.', when: () => S.tab === 'disc' && n() >= 6, go: () => setTab('like')}};
   const off = () => /nosplash/.test(location.search) && !/tips/.test(location.search);
   let shown = false, timer = 0;
   function check(){ clearTimeout(timer); if (shown || off()) return; timer = setTimeout(run, 1200); }
@@ -2796,7 +2800,7 @@ const QUICK = (function(){
   function reset(){ open = null; sortBy = ''; const el = $('#quick-out'); if (el) el.innerHTML = ''; $$('[data-quick]').forEach(b => b.setAttribute('aria-pressed', 'false')); }
   return {show, reset};
 })();
-/* Favorites: Discover › Tune My Picks lets anyone pick 3 or more shows they love, any time.
+/* Favorites: Discover › Add shows you've seen lets anyone pick 3 or more shows they love, any time.
    Home just shows a small, dismissible nudge until there are 3 ratings. */
 const FAV = (function(){
   const picks = () => LS.get('favPicks', []).filter(id => S.byId[id]);
@@ -3353,7 +3357,7 @@ const WL = (function(){
   function save(){ LS.set('wl', D); count(); Sync.soon(); }
   function refresh(id){
     renderList(); if (S.current === id){ const c = $('#wl-ctl'); if (c) c.innerHTML = control(id); }
-    if (S.tab === 'wl') render(); if (S.tab === 'top') TOP.render(); if (S.tab === 'like') LIKE.renderTab();
+    if (S.tab === 'wl') render(); if (S.tab === 'top') TOP.render(); if (S.tab === 'like') LIKE.renderTab(); DISC.refresh();
   }
   function set(id, st, opts){
     opts = opts || {}; id = +id; const prev = Object.assign({}, D[id] || {}), s = S.byId[id];
@@ -3459,7 +3463,7 @@ const WL = (function(){
       const a = t.closest('[data-wl]'); if (a){ e.preventDefault(); e.stopPropagation(); const id = +a.dataset.wl; if (get(id)) menu(id); else set(id, 'next'); return; }
       const st = t.closest('[data-wlset]'); if (st){ e.preventDefault(); e.stopPropagation(); const id = +st.dataset.id, k = st.dataset.wlset; close(); if (k && get(id) === k && k !== 'watched') return; set(id, k); return; }
       const r = t.closest('[data-wlrate]'); if (r){ e.preventDefault(); e.stopPropagation(); const id = +r.dataset.id; close(); setRating(id, +r.dataset.wlrate); refreshRatings(id); if (S.tab === 'wl') render(); return; }
-      const rx = t.closest('[data-react]'); if (rx){ e.preventDefault(); e.stopPropagation(); const id = +rx.dataset.id; close(); MINE_OPEN = null; setReaction(id, rx.dataset.react); if (S.tab === 'wl') render(); if (S.current === id) renderDetail(); return; }
+      const rx = t.closest('[data-react]'); if (rx){ e.preventDefault(); e.stopPropagation(); const id = +rx.dataset.id; close(); MINE_OPEN = null; setReaction(id, rx.dataset.react); if (S.tab === 'wl') render(); DISC.refresh(); if (S.current === id) renderDetail(); return; }
       const ro = t.closest('[data-wlrateopen]'); if (ro){ e.stopPropagation(); rate(+ro.dataset.wlrateopen); return; }
       const mn = t.closest('[data-wlmenu]'); if (mn){ e.stopPropagation(); menu(+mn.dataset.wlmenu); return; }
       const tp = t.closest('[data-wltop]'); if (tp){ e.stopPropagation(); const id = +tp.dataset.wltop; D[id].p = topP(); D[id].t = Date.now(); save(); render(); return; }
@@ -3475,15 +3479,136 @@ const WL = (function(){
   return {get, tag, plus, control, render, count, top, list, data, merge, fromLink, wire, set, empty};
 })();
 
-/* ---------- Menu: All Shows, Discover, Mine and Settings, always on one line ---------- */
+/* ---------- Discover: what should I watch next? (the home page) ----------
+   Picks come from the shows you liked (rated 7 or more, or Loved It / Liked It), matched on genre, tags, themes,
+   cast and tone (LIKE.recommend), nudged by critics who agree with you and by how well each show rated.
+   Shows you rated, saved to your list or said "Not for me" to never come back. New here: pick a few shows you loved first. */
+const DISC = (function(){
+  let lim = 12, mood = LS.get('discMood', ''), setup = false, cache = null, cacheKey = '';
+  const MOODS = [['', 'Anything'], ['comedy', '😂 Comedy'], ['drama', '🎭 Drama'], ['crime', '🔪 Crime & Thrillers'], ['scifi', '🚀 Sci-Fi & Fantasy'], ['anim', '🎨 Animation'], ['short', '⏱️ Quick Binge'], ['gems', '💎 Hidden Gems']];
+  const G = (s, g) => (s._broad || s.g || []).includes(g) || (s.g || []).includes(g);
+  const hours = s => (s._neps || 0) * (s.rt || 30) / 60;
+  const FIT = {comedy: s => G(s, 'Comedy'), drama: s => G(s, 'Drama'), crime: s => ['Crime', 'Thriller', 'Mystery', 'Espionage'].some(g => G(s, g)),
+    scifi: s => ['Science-Fiction', 'Fantasy', 'Supernatural'].some(g => G(s, g)), anim: s => s.t === 'Animation' || G(s, 'Anime'),
+    short: s => hours(s) > 0 && hours(s) <= 20, gems: s => (s.w || 100) < 93 && (s._score || 0) >= 7.8};
+  const ok = s => s._nr >= 6 && s._score;
+  const liked = () => Object.entries(S.my).filter(([id, v]) => v >= 7 && S.byId[id]).sort((a, b) => b[1] - a[1] || (S.myT[b[0]] || 0) - (S.myT[a[0]] || 0)).map(([id]) => +id);
+  const nope = () => LS.get('discNo', []);
+  const picks = () => LS.get('dsPicks', []).filter(id => S.byId[id]);
+  function starting(){ return setup || (liked().length < 3 && !LS.get('discSkip', false)); }
+  // The matches for your taste, worked out once per set of liked shows.
+  function recs(){
+    const seeds = liked().slice(0, 30), key = seeds.join('.') + '|' + Object.keys(S.my).length;
+    if (key === cacheKey && cache) return cache;
+    cacheKey = key;
+    cache = seeds.length ? LIKE.recommend(seeds, 400).map(r => ({s: r.s, sc: r.sc + ((r.s._score || 7) - 7.5) * 0.3 + (BINGE.score(r.s) >= 70 ? 0.1 : 0), why: r.why, from: r.from})) : [];
+    return cache;
+  }
+  function list(){
+    const no = new Set(nope()), fit = FIT[mood] || (() => true);
+    const free = s => !S.my[s.id] && !WL.get(s.id) && !no.has(s.id) && fit(s);
+    let out = recs().filter(r => free(r.s) && ok(r.s)).sort((a, b) => b.sc - a.sc);
+    // Not enough matches for this mood (or nothing liked yet): fill with the best rated shows that fit.
+    if (out.length < lim + 12){
+      const have = new Set(out.map(r => r.s.id));
+      const more = S.shows.filter(s => !have.has(s.id) && free(s) && s._nr >= 8 && s._score >= 7.6)
+        .sort((a, b) => (b._score + (b.w || 80) / 60) - (a._score + (a.w || 80) / 60)).map(s => ({s, sc: -1, why: [], from: null}));
+      out = out.concat(more);
+    }
+    return out;
+  }
+  function whyHTML(r){
+    if (!r.from) return '<p class="dc-why">' + (mood === 'gems' ? 'Highly rated, and fewer people know it' : 'One of the best rated shows' + (mood ? ' of its kind' : '')) + '</p>';
+    const q = S.myQ[r.from.id], v = S.my[r.from.id] || 0;
+    return '<p class="dc-why">Because you ' + (q === 'love' || v >= 9 ? 'loved' : 'liked') + ' <b>' + esc(r.from.n) + '</b>' + (r.why && r.why[0] ? '<small>' + esc(r.why.slice(0, 2).join(' · ')) + '</small>' : '') + '</p>';
+  }
+  function card(r){ const s = r.s;
+    return '<div class="dc" data-dc="' + s.id + '"><button class="tile dc-tile" data-open="' + s.id + '">' + tileBody(s) + '</button>' +
+      '<div class="dc-info"><small class="dc-meta">' + esc([s.net, (s._broad || s.g || []).slice(0, 2).join(', '), s._neps ? s._neps + ' episodes' : ''].filter(Boolean).join(' · ')) + (BINGE.score(s) >= 70 ? ' · 🍿 Binge-worthy' : '') + '</small>' + whyHTML(r) +
+      '<div class="dc-acts"><button class="btn small primary" data-wlset="next" data-id="' + s.id + '">＋ Watchlist</button><button class="btn small" data-dseen="' + s.id + '">✓ Seen It</button><button class="btn small dc-no" data-dno="' + s.id + '" aria-label="Not for me: hide ' + esc(s.n) + '">✕ Not for Me</button></div></div></div>';
+  }
+  function startHTML(){
+    const p = picks(), q = norm(($('#ds-q') || {}).value || ''), adding = liked().length >= 3;
+    const pool = q ? S.shows.filter(s => s._key.includes(q)).sort((a, b) => (b._key.startsWith(q) - a._key.startsWith(q)) || (b.w || 0) - (a.w || 0)).slice(0, 16)
+      : S.shows.filter(s => s._nr >= 8 && (s.w || 0) >= 95 && s._score >= 7.5).sort((a, b) => (b.w || 0) - (a.w || 0) || b._score - a._score).slice(0, 36);
+    const shown = p.map(id => S.byId[id]).concat(pool.filter(s => !p.includes(s.id)));
+    return '<div class="ds-chips" id="ds-list">' + (shown.length ? shown.map(s => { const on = p.includes(s.id);
+        return '<button type="button" class="fav-chip" data-dspick="' + s.id + '" aria-pressed="' + on + '">' + (on ? '✓ ' : '') + esc(s.n) + (S.my[s.id] ? ' <small>(you: ' + S.my[s.id] + ')</small>' : s.y ? ' <small>' + esc(String(s.y).slice(0, 4)) + '</small>' : '') + '</button>'; }).join('') : '<p class="note">No show by that name in Season Grid yet.</p>') + '</div>' +
+      '<div class="ds-bar"><span>' + (p.length ? p.length + ' picked' : 'None picked yet') + (p.length < 3 && !adding ? ' · pick at least ' + (3 - p.length) + ' more' : '') + '</span>' +
+      '<button type="button" class="btn primary" data-dsgo="1"' + (p.length >= 3 || (adding && p.length) ? '' : ' disabled') + '>' + (adding ? 'Update My Picks' : 'Find My Next Show') + '</button></div>';
+  }
+  function render(){
+    const el = $('#disc'); if (!el || !S.shows.length) return;
+    if (starting()){
+      const adding = liked().length >= 3;
+      if (!$('#ds-q')){
+        el.innerHTML = updHTML() + '<div class="ds"><h2>' + (adding ? 'Add shows you\'ve seen' : 'What should I watch next?') + '</h2>' +
+          '<p class="ds-p">' + (adding ? 'Tap the shows you liked. They count as Loved It and sharpen your picks.' : 'Tell Season Grid a few shows you loved, and it will find your next one. Pick 5 or more for the best picks.') + '</p>' +
+          '<input type="search" id="ds-q" placeholder="Search for a show you\'ve seen" autocomplete="off" aria-label="Search for a show you loved"><div id="ds-body"></div>' +
+          '<p class="ds-skip"><button type="button" class="linkish" data-dsskip="1">' + (adding ? 'Cancel' : 'Skip for now and show popular picks') + '</button></p></div>';
+      }
+      $('#ds-body').innerHTML = startHTML();
+      return;
+    }
+    const all = list(), shown = all.slice(0, lim), n = liked().length, next = WL.list('next');
+    el.innerHTML = updHTML() + '<div class="dn-head"><h2>What should I watch next?</h2>' +
+      '<p class="dn-sub">' + (n ? 'Picked for you from the ' + n + ' show' + (n === 1 ? '' : 's') + ' you liked.' : 'Popular, highly rated shows. Tell us what you\'ve seen to make these yours.') +
+      ' <button type="button" class="linkish" data-dsadd="1">' + (n ? 'Add shows you\'ve seen' : 'Pick shows you loved') + '</button></p></div>' +
+      (next.length ? '<div class="dn-up"><span class="dn-up-h">🔖 On your watchlist</span>' + next.slice(0, 3).map(s => '<button type="button" class="chip" data-open="' + s.id + '">' + esc(s.n) + '</button>').join('') +
+        '<button type="button" class="chip dn-all" data-dgo="wl">' + (next.length > 3 ? 'All ' + next.length + ' ›' : 'Open ›') + '</button></div>' : '') +
+      '<div class="dn-moods" role="group" aria-label="In the mood for">' + MOODS.map(([k, l]) => '<button type="button" class="chip" data-dmood="' + k + '" aria-pressed="' + (mood === k) + '">' + l + '</button>').join('') + '</div>' +
+      (shown.length ? '<div class="dc-list">' + shown.map(card).join('') + '</div>' : '<p class="note">Nothing left for this mood. Try another one.</p>') +
+      (all.length > lim ? '<p class="dn-more"><button type="button" class="btn" data-dmore="1">Show More Picks</button></p>' : '') +
+      '<div class="dn-ways"><h3>More ways to find a show</h3><div class="dn-ways-g">' +
+        [['look', '🧭', 'I\'m Looking For…', 'Describe it in your own words'], ['like', '💡', 'Like a Show I Love', 'Pick one, see similar shows'], ['top', '🏆', 'Top 25', 'Best in any genre'],
+         ['binge', '🍿', 'Binge-Worthy', 'Hard to stop watching'], ['critics', '🎬', 'Critics Who Agree', 'People with your taste'], ['emmys', '🏅', 'Emmy Winners', 'Every award since 1949'],
+         ['surprise', '🎲', 'Surprise Me', 'A random great show']].map(([k, i, h, p]) => '<button type="button" class="dn-way" data-dgo="' + k + '"><span aria-hidden="true">' + i + '</span><b>' + h + '</b><small>' + p + '</small></button>').join('') +
+      '</div></div>';
+    LIKE.pics();
+  }
+  function refresh(){ if (S.tab === 'disc') render(); }
+  function finish(){
+    const p = picks(); if (!p.length) return;
+    let added = 0; p.forEach(id => { if (!S.my[id]){ setRating(id, 9, true); S.myQ[id] = 'love'; added++; } });
+    LS.set('my', S.my); LS.set('myT', S.myT); LS.set('myQ', S.myQ); Sync.soon();
+    LS.set('dsPicks', []); setup = false; lim = 12; render(); window.scrollTo(0, 0);
+    toast(added ? 'Saved ' + added + ' show' + (added === 1 ? '' : 's') + ' as Loved It. Here are your picks.' : 'Here are your picks.');
+  }
+  function wire(){
+    const v = $('#v-disc');
+    v.addEventListener('input', e => { if (e.target.id === 'ds-q') $('#ds-body').innerHTML = startHTML(); });
+    v.addEventListener('click', e => {
+      const t = e.target, hit = sel => t.closest(sel);
+      let b;
+      if ((b = hit('[data-dspick]'))){ e.stopPropagation(); const id = +b.dataset.dspick; let p = picks(); p = p.includes(id) ? p.filter(x => x !== id) : p.concat(id); LS.set('dsPicks', p); $('#ds-body').innerHTML = startHTML(); return; }
+      if (hit('[data-dsgo]')){ e.stopPropagation(); finish(); return; }
+      if (hit('[data-dsskip]')){ e.stopPropagation(); if (!setup) LS.set('discSkip', true); setup = false; LS.set('dsPicks', []); render(); window.scrollTo(0, 0); return; }
+      if (hit('[data-dsadd]')){ e.stopPropagation(); setup = true; render(); window.scrollTo(0, 0); return; }
+      if ((b = hit('[data-dmood]'))){ e.stopPropagation(); mood = b.dataset.dmood; LS.set('discMood', mood); lim = 12; render(); return; }
+      if (hit('[data-dmore]')){ e.stopPropagation(); lim += 12; render(); return; }
+      if ((b = hit('[data-dseen]'))){ e.stopPropagation(); WL.set(+b.dataset.dseen, 'watched', {quiet: true}); return; }
+      if ((b = hit('[data-dno]'))){ e.stopPropagation(); const id = +b.dataset.dno, s = S.byId[id]; LS.set('discNo', nope().concat(id)); render();
+        toast('Hidden ' + (s ? s.n : 'show') + ' from your picks', () => { LS.set('discNo', nope().filter(x => x !== id)); refresh(); }); return; }
+      if ((b = hit('[data-dgo]'))){ e.stopPropagation(); const k = b.dataset.dgo;
+        if (k === 'surprise'){ const pool = S.shows.filter(s => s._nr >= 8 && s._score >= 8 && !S.my[s.id]); const s = pool[Math.floor(Math.random() * pool.length)]; if (s){ setTab('browse'); openShow(s.id); } return; }
+        setTab(k); return; }
+    });
+  }
+  return {render, refresh, wire};
+})();
+
+/* ---------- Menu: Discover, My Shows, Search and Settings, always on one line ---------- */
 const MENU = (function(){
-  const GROUP = {look: 'discover', tune: 'discover', top: 'discover', binge: 'discover', like: 'discover', find: 'discover', emmys: 'discover', mine: 'mine', critics: 'mine', data: 'more'};
+  const GROUP = {look: 'disc', tune: 'disc', top: 'disc', binge: 'disc', like: 'disc', emmys: 'disc', find: 'browse', mine: 'wl', critics: 'wl', data: 'more'};
   let open = null;
   function close(){ if (!open) return; $('#dd-' + open).hidden = true; $('[data-dd="' + open + '"]').setAttribute('aria-expanded', 'false'); open = null; }
   function toggle(k){ const was = open; close(); if (was === k) return; open = k; $('#dd-' + k).hidden = false; $('[data-dd="' + k + '"]').setAttribute('aria-expanded', 'true'); }
   function mark(t){
-    $$('nav.menu [data-tab]').forEach(b => b.setAttribute('aria-current', b.dataset.tab === t));
+    const top = t === 'browse' && S.backTab ? (GROUP[S.backTab] || S.backTab) : (GROUP[t] || t);
+    $$('nav.menu > [data-tab]').forEach(b => b.setAttribute('aria-current', b.dataset.tab === top));
+    $$('nav.menu .dd-m [data-tab]').forEach(b => b.setAttribute('aria-current', b.dataset.tab === t));
     $$('nav.menu [data-dd]').forEach(b => b.setAttribute('aria-current', GROUP[t] === b.dataset.dd));
+    $$('.seg [data-tab]').forEach(b => b.setAttribute('aria-current', b.dataset.tab === t));
   }
   function quick(k){
     if (k === 'surprise'){ QUICK.show('surprise'); return; }
@@ -3496,7 +3621,10 @@ const MENU = (function(){
     nav.addEventListener('click', e => {
       const d = e.target.closest('[data-dd]'); if (d){ toggle(d.dataset.dd); return; }
       if (e.target.closest('[data-home]')){ close(); goHome(); return; }
-      const t = e.target.closest('[data-tab]'); if (t){ close(); setTab(t.dataset.tab); return; }
+      const t = e.target.closest('[data-tab]'); if (t){ close();
+        // The three main tabs start clean: no show left open from before.
+        if (t.parentNode === nav && S.current){ OVERVIEW.close(true); S.current = null; renderDetail(); renderList(); }
+        setTab(t.dataset.tab, t.parentNode === nav); return; }
       const q = e.target.closest('[data-qk]'); if (q){ close(); quick(q.dataset.qk); return; }
       if (e.target.closest('[data-share]')) close();
     });
@@ -3545,7 +3673,7 @@ async function boot(){
   S.extra = (await IDB.get('extra')) || {};
   S.imported = (await IDB.get('imported')) || [];
   if (base) saveShows();
-  buildFilterOptions(); renderList(); renderDetail(); renderSyncPanel(); ATHOME.check(); Sync.run(); FAV.render(); WL.count(); SPLASH.upNext(); SPLASH.relabel(); WL.fromLink(); FRIENDS.fromLink(); setTimeout(SPLASH.warm, 5000); CAST.load().then(() => { if (S.current) renderDetail(); }); checkForUpdate();
+  buildFilterOptions(); renderList(); renderDetail(); renderSyncPanel(); ATHOME.check(); Sync.run(); FAV.render(); DISC.render(); WL.count(); SPLASH.upNext(); SPLASH.relabel(); WL.fromLink(); FRIENDS.fromLink(); setTimeout(SPLASH.warm, 5000); CAST.load().then(() => { if (S.current) renderDetail(); }); checkForUpdate();
   EMMY.load().then(() => TAGS.load()).then(() => { buildFilterOptions(); renderList(); renderDetail(); if (S.tab === 'emmys') EMMY.renderTab(); });
 }
 /* ---------- updates ----------
@@ -3584,6 +3712,6 @@ if ('serviceWorker' in navigator){
   try{ navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).then(reg => { SW_OK = true; SW_REG = reg; }, () => {}); }catch(e){}
 }
 // Test runs (?nosplash) can reach the search directly.
-if (/nosplash/.test(location.search)) window.SG = {FIND, S, SYNO, IDB, epDetail, openShow, setTab, closeSheet};
+if (/nosplash/.test(location.search)) window.SG = {FIND, S, SYNO, IDB, epDetail, openShow, setTab, closeSheet, DISC, WL, closeShow};
 boot();
 })();
