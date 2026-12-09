@@ -1039,3 +1039,9 @@ details.gk > :last-child{margin-bottom:12px}
 #splash.has-pics .sp-bg > div img.sp-blur{display:none}
 #splash.has-pics .sp-bg > div.top img.sp-main,#splash.has-pics .sp-bg > div.under img.sp-main{animation:spzoom 7s ease-out forwards}
 @media (prefers-reduced-motion: reduce){#splash.has-pics .sp-bg > div img.sp-main{animation:none !important}}
+.ep-syn{max-width:68ch;line-height:1.55}
+.ep-syn p{margin:0 0 .7em}
+.syn-h{margin:4px 0 6px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.ep-syn .syn-src{font-size:12px;color:var(--muted);margin-top:-2px}
+.ep-syn .syn-src a{color:inherit}
+.ep-syn mark{background:rgba(255,214,10,.35);color:inherit;border-radius:3px;padding:0 1px}

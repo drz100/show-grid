@@ -2,8 +2,8 @@
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '74', APP_NOTE = 'Intro pictures fill the whole screen again, framed on the people in them';
-const APP_LABEL = '3.18.1';
+const APP_VERSION = '75', APP_NOTE = 'Full episode synopses on every episode card, from Wikipedia, TMDB and IMDb';
+const APP_LABEL = '3.19';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1145,12 +1145,13 @@ function renderDetail(){
     (EMMY.sum(s.id).n ? acc('emmys', '🏅', 'Emmys', EMMY.sum(s.id).w+' won of '+EMMY.sum(s.id).n+' nominations', EMMY.showHTML(s)) : '')+
     acc('spoil', '⚠️', 'Spoilers', 'The whole story and how it ends', '<div id="sp-in"><p class="muted">Loading…</p></div>', true)+
     '<div class="sp-confirm" id="sp-confirm" hidden><p><b>Are you sure?</b> This reveals major plot points, including how the show ends.</p><div class="row"><button class="btn" id="sp-no">Not now</button><button class="btn primary" id="sp-yes">Show spoilers</button></div></div>'+
-    acc('offline', '💾', 'Save for Offline', 'Keep this show\'s pictures on your device', '<div class="row"><button class="btn small" id="save-show">Save pictures for offline</button><span class="progress" id="save-prog" style="margin:0"></span></div>')+
+    acc('offline', '💾', 'Save for Offline', 'Keep this show\'s pictures and synopses on your device', '<div class="row"><button class="btn small" id="save-show">Save pictures for offline</button><span class="progress" id="save-prog" style="margin:0"></span></div>')+
     '</div>'+
     '<button class="btn done-show" id="done-show">✓ Done With This Show</button>'+
   '</div>';
   wireAcc(s);
   EP.prefetchText(s.id);
+  if (!SYNO.started[s.id]){ SYNO.started[s.id] = 1; setTimeout(() => SYNO.prefetch(s).catch(() => {}), 2500); }
   FILL.auto(s);
   SCORES.auto(s);
   TITLE.fill(s); LIKE.pics();
@@ -1330,6 +1331,92 @@ const EP = (function(){
   }
   return {get, load, prefetchText, savePictures, guests, saveGuests};
 })();
+/* ---------- Full episode synopses ----------
+   The episode card shows the most detailed write-up it can find: the plot section of the episode's Wikipedia article
+   (kept when Find an Episode turns it up), TMDB's episode overview (one call per season, needs the TMDB key),
+   or IMDb's full plot via OMDb when the others are short. TVmaze's own summary is the last resort.
+   Everything is kept in IndexedDB, so a synopsis seen once (or saved with the show) shows in airplane mode. */
+const SYNO = (function(){
+  const pending = {}, nm = t => (t || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+  const ok = t => t && t.replace(/\s+/g, ' ').trim().length > 20;
+  // One TMDB call gets every episode overview in a season. Matched by title first, then by number.
+  async function season(s, sn, allowFetch){
+    const k = 'syt:' + s.id + ':' + sn; let v = await IDB.get(k);
+    if (v || !allowFetch || !navigator.onLine || !WATCH.key() || EGG.is(s.id)) return v;
+    if (pending[k]) return pending[k];
+    pending[k] = (async () => {
+      try{
+        const id = await WATCH.tmdbId(s); if (!id){ v = {t: Date.now(), e: {}}; await IDB.set(k, v); return v; }
+        let d; try{ d = await WATCH.tmdb('/tv/' + id + '/season/' + sn); }catch(e){ d = {episodes: []}; }
+        const byName = {}, byNum = {}; (d.episodes || []).forEach(x => { if (!x.overview) return; byNum[x.episode_number] = x.overview; byName[nm(x.name)] = x.overview; });
+        const se = s.s.find(x => x.n == sn), e = {};
+        (se ? se.e : []).forEach(ep => { const t = byName[nm(ep[2])] || byNum[ep[0]]; if (t) e[ep[0]] = t; });
+        v = {t: Date.now(), e}; await IDB.set(k, v); return v;
+      }catch(err){ return null; }
+    })();
+    try{ return await pending[k]; } finally { delete pending[k]; }
+  }
+  // IMDb's full plot for one episode, by way of OMDb's season list (only asked for when the others are thin).
+  const okey = () => LS.get('omdbKey', '') || SHARED_KEYS.omdb;
+  async function omdb(s, sn, en, allowFetch){
+    const k = 'syo:' + s.id + '-' + sn + '-' + en; let v = await IDB.get(k);
+    if (v != null || !allowFetch || !navigator.onLine || !s.imdb || !okey()) return v;
+    try{
+      const base = 'https://www.omdbapi.com/?apikey=' + encodeURIComponent(okey());
+      const lk = 'syol:' + s.id + ':' + sn; let list = await IDB.get(lk);
+      if (!list){ const j = await getJSON(base + '&i=' + s.imdb + '&Season=' + sn); list = (j.Episodes || []).map(x => [+x.Episode, x.imdbID, x.Title]); await IDB.set(lk, list); }
+      const se = s.s.find(x => x.n == sn), ep = se && se.e.find(x => x[0] == en);
+      const hit = list.find(x => ep && nm(x[2]) === nm(ep[2])) || list.find(x => x[0] == en);
+      v = '';
+      if (hit && hit[1]){ const j = await getJSON(base + '&i=' + hit[1] + '&plot=full'); if (j.Plot && j.Plot !== 'N/A') v = j.Plot; }
+      await IDB.set(k, v); return v;
+    }catch(e){ return null; }
+  }
+  // Wikipedia plot sections come from Find an Episode, which already reads the whole article.
+  function keepWiki(sid, sn, en, text, title){ if (ok(text)) IDB.set('syw:' + sid + '-' + sn + '-' + en, {x: text, a: title || ''}); }
+  // The best write-up: the longest of the ones found (they are all about the same episode; longer means more detail).
+  async function best(s, sn, en, tvmaze, allowFetch){
+    const wk = 'syw:' + s.id + '-' + sn + '-' + en;
+    const wiki = (async () => {
+      let w = await IDB.get(wk), list = await IDB.get('sywl:' + s.id + ':' + sn);
+      if (allowFetch && navigator.onLine && !EGG.is(s.id) && (w == null || list == null)){
+        try{ const r = await FIND.plotFor(s, sn, en, w == null); if (r){ if (w == null){ w = r.art || {x: '', a: ''}; await IDB.set(wk, w); } list = r.list; } }catch(e){}
+      }
+      return [w, list];
+    })();
+    const [[w, list], t] = await Promise.all([wiki, season(s, sn, allowFetch)]);
+    const c = [];
+    if (list && ok(list.e[en])) c.push({x: list.e[en], src: 'Wikipedia', link: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(list.a.replace(/ /g, '_'))});
+    if (w && ok(w.x)) c.push({x: w.x, src: 'Wikipedia', link: w.a ? 'https://en.wikipedia.org/wiki/' + encodeURIComponent(w.a.replace(/ /g, '_')) : ''});
+    if (t && ok(t.e[en])) c.push({x: t.e[en], src: 'TMDB'});
+    const top = () => c.reduce((a, b) => !a || b.x.length > a.x.length ? b : a, null);
+    if (!top() || top().x.length < 350){ const o = await omdb(s, sn, en, allowFetch); if (ok(o)) c.push({x: o, src: 'IMDb (via OMDb)'}); }
+    if (ok(tvmaze)) c.push({x: tvmaze, src: 'TVmaze'});
+    return top();
+  }
+  // Words from a Find an Episode search are marked in the synopsis, so it is easy to see why it matched.
+  let HL = null;
+  function setHL(q){ const w = (q || '').toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/).map(x => x.replace(/'s$/, '').replace(/'/g, '')).filter(x => x.length > 3 && !/^(with|that|this|from|they|them|have|what|when|where|there|then|about|into|episode|season|show|scene|after|before|their)$/.test(x));
+    HL = w.length ? new RegExp('\\b(' + w.map(x => x.slice(0, Math.max(4, Math.min(x.length - 1, 6))).replace(/[^a-z0-9]/g, '')).join('|') + ')[a-z]*', 'gi') : null; }
+  const mark = t => HL ? t.replace(HL, m => '<mark>' + m + '</mark>') : t;
+  function html(b, loading){
+    if (!b) return loading ? '<p class="muted">Loading the synopsis…</p>' : '<p class="muted">' + (navigator.onLine ? 'No synopsis has been written for this episode yet.' : 'Connect to the internet once to load this episode\'s synopsis.') + '</p>';
+    const paras = b.x.split(/\n{2,}|\n(?=[A-Z])/).map(p => p.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    return '<h4 class="syn-h">Synopsis</h4>' + paras.map(p => '<p>' + mark(esc(p)) + '</p>').join('') +
+      '<p class="syn-src">From ' + (b.link ? '<a href="' + esc(b.link) + '" target="_blank" rel="noopener">' + b.src + '</a>' : b.src) + (b.src === 'Wikipedia' ? ' (CC BY-SA)' : '') + '</p>';
+  }
+  // Fill the card's synopsis box once the sources answer (the card may have moved on by then).
+  async function fill(el, s, sn, en, tvmaze){
+    const want = s.id + '-' + sn + '-' + en; el.dataset.syn = want;
+    const b = await best(s, sn, en, tvmaze, true).catch(() => null);
+    if (el.isConnected && el.dataset.syn === want) el.innerHTML = html(b || (ok(tvmaze) ? {x: tvmaze, src: 'TVmaze'} : null), false);
+  }
+  // Fetch every season's overviews for a show (when it opens online, and when saved for offline).
+  async function prefetch(s, onProgress){ if (!navigator.onLine || EGG.is(s.id)) return 0; let n = 0, k = 0;
+    for (const se of s.s){ const [v, w] = await Promise.all([season(s, se.n, true), FIND.seasonPage(s, se.n).catch(() => null)]);
+      n += Math.max(v ? Object.keys(v.e).length : 0, w ? Object.keys(w.e).length : 0); k++; if (onProgress) onProgress(k, s.s.length); await sleep(150); } return n; }
+  return {fill, html, best, keepWiki, prefetch, setHL, started: {}};
+})();
 const PHOTO = (function(){
   const mem = {};
   function pick(img){ return img ? (img.medium || img.original || '') : ''; }
@@ -1421,7 +1508,7 @@ function renderSheet(map, loading){
           (vsAvg ? '<div><dt>Compared</dt><dd>'+vsAvg+'</dd></div>' : '')+
           '<div><dt>Rating from</dt><dd>'+(e[1] ? (e[4] ? 'IMDb (via OMDb)' : 'TVmaze') : (!e[3] || e[3] > new Date().toISOString().slice(0,10)) ? 'Not aired yet' : 'Not rated yet')+'</dd></div>'+'</dl>'+
         '</div>'+
-        '<p class="sheet-sum">'+(d && d.sum ? esc(d.sum) : loading ? '' : '<span class="muted">'+(map ? 'TVmaze has no summary for this episode.' : esc(noPicText))+'</span>')+'</p>'+
+        '<div class="ep-syn" id="ep-syn">'+SYNO.html(d && d.sum ? {x: d.sum, src: 'TVmaze'} : null, true)+(d && d.sum ? '<p class="muted syn-more">Looking for a fuller synopsis…</p>' : '')+'</div>'+
         '<div id="sheet-cast">'+castHTML(s, d, null, true)+'</div>'+
         '<div class="sheet-nav"><button class="btn" data-step="-1" '+(SHEET.idx===0?'disabled':'')+'>‹ Previous</button>'+
         '<span class="muted">'+(SHEET.idx+1)+' of '+SHEET.list.length+'</span>'+
@@ -1431,6 +1518,7 @@ function renderSheet(map, loading){
   if (el.hidden){ el.hidden = false; document.body.classList.add('noscroll'); const x = el.querySelector('.sheet-x'); if (x) x.focus({preventScroll:true}); }
   const shEl = el.querySelector('.sheet'); if (shEl) shEl.scrollTop = 0;
   if (!loading) fillCast(s, d);
+  if (!loading){ const sy = el.querySelector('#ep-syn'); if (sy) SYNO.fill(sy, s, sn, e[0], d && d.sum); }
   if (!pic && !loading){ const cv = el.querySelector('.cover'); if (cv && !el.querySelector('.sheet.person-mode')) showPicFallback(cv); }
   const epImg = el.querySelector('.cover > img');
   if (epImg){ const drop = () => { const c = epImg.parentNode; if (!c) return; c.classList.add('noimg'); epImg.remove(); showPicFallback(c); };
@@ -1487,7 +1575,7 @@ function photoHTML(name, url){
   if (!url) return ph + '<span class="actor-note">'+(url === '' ? 'No photo on TVmaze' : navigator.onLine ? '' : 'Photo loads when online')+'</span>';
   return ph + '<img src="'+esc(url)+'" alt="Photo of '+esc(name)+'" onerror="this.remove()">';
 }
-function closeSheet(){ CAST.load(); const el = $('#ep-sheet'); el.hidden = true; el.innerHTML = ''; SHEET = null; document.body.classList.remove('noscroll'); }
+function closeSheet(){ CAST.load(); SYNO.setHL(''); const el = $('#ep-sheet'); el.hidden = true; el.innerHTML = ''; SHEET = null; document.body.classList.remove('noscroll'); }
 async function stepSheet(d){
   if (!SHEET) return; const i = SHEET.idx + d; if (i < 0 || i >= SHEET.list.length) return;
   SHEET.idx = i; const [sn, e] = SHEET.list[i];
@@ -1899,7 +1987,8 @@ function wire(){
       try{ const r = await EP.savePictures(id, (d, n) => { if (S.current === id) prog.textContent = 'Saving pictures '+d+' of '+n+'…'; });
         await PHOTO.saveShow(id, (d, n) => { if (S.current === id) prog.textContent = 'Saving cast photos '+d+' of '+n+'…'; });
         await EP.saveGuests(id, (d, n) => { if (S.current === id) prog.textContent = 'Saving guest stars '+d+' of '+n+'…'; });
-        if (S.current === id) prog.textContent = r.n ? 'Saved '+(r.n - r.fail)+' episode pictures, summaries, guest stars and cast photos for offline.' : 'Saved the summaries. TVmaze has no pictures for this show.'; }
+        await SYNO.prefetch(S.byId[id], (d, n) => { if (S.current === id) prog.textContent = 'Saving synopses, season '+d+' of '+n+'…'; });
+        if (S.current === id) prog.textContent = r.n ? 'Saved '+(r.n - r.fail)+' episode pictures, synopses, guest stars and cast photos for offline.' : 'Saved the synopses. TVmaze has no pictures for this show.'; }
       catch(err){ prog.textContent = err.message === 'offline' ? 'You\'re offline.' : err.message; }
       btn.disabled = false; return;
     }
@@ -3051,6 +3140,8 @@ const FIND = (function(){
       if (!x.strong && x.cos >= 0.55 && x.cov >= 0.4 && x.names) x.strong = true;
       if (x.strong && x.cos < 0.12) x.strong = false; });
     const out = finish(ranked);
+    // Keep each found episode's whole plot section for its episode card (works offline afterwards).
+    out.forEach(x => SYNO.keepWiki(x.sid, x.sn, x.en, x.plot, x.art));
     IDB.set(key, out.map(x => ({sid: x.sid, sn: x.sn, en: x.en, t: x.t, snip: x.snip, all: x.all})));
     return out;
   }
@@ -3067,7 +3158,7 @@ const FIND = (function(){
       // A director or writer must be named in the episode's own credits, not just mentioned somewhere.
       if (opt.dir && !hasName(field(txt, 'director'), opt.dir)) return;
       if (opt.wri && !hasName(['writer', 'teleplay', 'story'].map(k => field(txt, k)).join(' '), opt.wri)) return;
-      const pt = parts(tt, txt); cands.push({p, h, i, pt, mainSet: new Set(pt.main), every: all.has(h.title)}); });
+      const pt = parts(tt, txt); cands.push({p, h, i, pt, mainSet: new Set(pt.main), every: all.has(h.title), full: plotOf(txt), tt}); });
     // Rare words count for much more than common ones (weighted by how few of the found write-ups use them).
     const N = cands.length || 1;
     const has = (c, w) => alts(w).some(a => c.mainSet.has(a)) ? 1 : alts(w).some(a => c.pt.rest.has(a)) ? 0.5 : 0;
@@ -3103,7 +3194,7 @@ const FIND = (function(){
     const keep = scored.filter(x => x.cov >= 0.45 && x.sc >= best * 0.6);
     const out = [], seen = new Set();
     keep.forEach(({c, strong, sc}) => { const p = c.p, k = p.s.id + '-' + p.sn + '-' + p.en; if (seen.has(k)) return; seen.add(k);
-      out.push({sid: p.s.id, s: p.s, sn: p.sn, en: p.en, t: p.t, snip: c.h.snippet || '', all: strong, sc: Math.round(sc * 100) / 100}); });
+      out.push({sid: p.s.id, s: p.s, sn: p.sn, en: p.en, t: p.t, snip: c.h.snippet || '', all: strong, sc: Math.round(sc * 100) / 100, plot: c.full, art: c.tt}); });
     return out;
   }
   // Wikipedia's matching words come marked; keep those marks and nothing else from its markup.
@@ -3190,10 +3281,55 @@ const FIND = (function(){
     $('#fe-out').addEventListener('click', e => {
       const c = e.target.closest('[data-feshow]'); if (c){ e.stopPropagation(); setTab('browse'); openShow(+c.dataset.feshow); return; }
       const r = e.target.closest('[data-fe]'); if (!r) return; e.stopPropagation(); const [sid, sn, en] = r.dataset.fe.split('-').map(Number);
-      setTab('browse'); openShow(sid); setTimeout(() => epDetail(sn, en), 50); });
+      SYNO.setHL($('#fe-q').value); setTab('browse'); openShow(sid); setTimeout(() => epDetail(sn, en), 50); });
   }
   function open(){ setTab('find'); setTimeout(() => { const q = $('#fe-q'); if (q && !q.value) q.focus(); }, 60); }
-  return {wire, search, run, place, clear, open};
+  // The plot section of an episode's own article, kept whole for the episode card.
+  function plotOf(txt){
+    const plain = clean(txt.replace(/\{\{Infobox[\s\S]*?\n\}\}/, ''));
+    const pm = /\n==\s*(Plot|Synopsis|Summary|Story|Plot summary)\s*==\s*\n([\s\S]*?)(?=\n==[^=]|$)/i.exec(plain);
+    return pm ? pm[2].split('\n').filter(l => !/^\s*=/.test(l) && !/^\s*(\[\[)?(File|Image):/i.test(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 8000) : '';
+  }
+  // Look an episode up on Wikipedia by its title and show: its own article if it has one, else its season page.
+  async function plotFor(s, sn, en, article){
+    const se = s.s.find(x => x.n == sn), ep = se && se.e.find(x => x[0] == en); if (!ep) return null;
+    let art = null;
+    if (article && ep[2] && !/^episode \d+$/i.test(ep[2])){
+      const hits = await getJ(API + 'action=query&list=search&srlimit=5&srprop=&srsearch=' + encodeURIComponent('"' + ep[2].replace(/"/g, '') + '" "' + s.n.replace(/"/g, '') + '"' + TPL)).then(j => (j.query && j.query.search) || []).catch(() => []);
+      if (hits.length){
+        const r = await getJ(API + 'action=query&prop=revisions&rvprop=content&rvslots=main&redirects=1&titles=' + encodeURIComponent(hits.map(h => h.title).join('|')));
+        for (const p of (r.query && r.query.pages) || []){ if (!p.revisions) continue; const txt = p.revisions[0].slots.main.content, pl = place(p.title, txt);
+          if (pl && pl.s.id === s.id && pl.sn == sn && pl.en == en){ const x = plotOf(txt); if (x){ art = {x, a: p.title}; break; } } }
+      }
+    }
+    return {art, list: await seasonPage(s, sn)};
+  }
+  // Season pages ("Show season 2", "Show series 2") list every episode with a short summary in an Episode list table.
+  async function seasonPage(s, sn){
+    const k = 'sywl:' + s.id + ':' + sn; let v = await IDB.get(k); if (v || !navigator.onLine) return v;
+    const base = s.n.replace(/[#<>[\]{}|]/g, ''), t = [base + ' season ' + sn, base + ' series ' + sn, base + ' (season ' + sn + ')', base + ' (series ' + sn + ')', 'List of ' + base + ' episodes', base + ' (TV series) season ' + sn];
+    v = {a: '', e: {}};
+    try{
+      const r = await getJ(API + 'action=query&prop=revisions&rvprop=content&rvslots=main&redirects=1&titles=' + encodeURIComponent(t.join('|')));
+      const pages = ((r.query && r.query.pages) || []).filter(p => p.revisions);
+      const se = s.s.find(x => x.n == sn) || {e: []};
+      pages.sort((a, b) => t.indexOf(a.title) - t.indexOf(b.title));
+      for (const p of pages){
+        const txt = p.revisions[0].slots.main.content, isList = /^List of/.test(p.title);
+        // On a list page, only this season's section counts.
+        let body = txt; if (isList){ const m = new RegExp('\\n==+\\s*(Season|Series)\\s+' + sn + '\\b[^\\n]*==+\\s*\\n([\\s\\S]*?)(?=\\n==[^=]|$)', 'i').exec(txt); if (!m) continue; body = m[2]; }
+        const rows = body.split(/\{\{\s*Episode list/i).slice(1).map(ch => {
+          const f = k => { const m = new RegExp('\\|\\s*' + k + '\\s*=([\\s\\S]*?)(?=\\n\\s*\\|\\s*[A-Za-z_0-9]+\\s*=|\\n\\s*\\}\\}|$)').exec(ch); return m ? m[1].trim() : ''; };
+          return {n: +(f('EpisodeNumber2').match(/\d+/) || [0])[0], t: nm(clean(f('Title'))), x: clean(f('ShortSummary').replace(/\{\{[\s\S]*?\}\}/g, '')).trim()};
+        }).filter(x => x.x);
+        if (!rows.length) continue;
+        se.e.forEach(ep => { const hit = rows.find(x => x.t && x.t === nm(ep[2])) || rows.find(x => x.n === ep[0]); if (hit) v.e[ep[0]] = hit.x; });
+        if (Object.keys(v.e).length){ v.a = p.title; break; }
+      }
+    }catch(e){ return null; }
+    await IDB.set(k, v); return v;
+  }
+  return {wire, search, run, place, clear, open, plotFor, seasonPage, plotOf};
 })();
 
 /* ---------- Watchlist: Not Yet and Watched ----------
@@ -3442,6 +3578,6 @@ if ('serviceWorker' in navigator){
   try{ navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).then(reg => { SW_OK = true; SW_REG = reg; }, () => {}); }catch(e){}
 }
 // Test runs (?nosplash) can reach the search directly.
-if (/nosplash/.test(location.search)) window.SG = {FIND, S};
+if (/nosplash/.test(location.search)) window.SG = {FIND, S, SYNO, IDB, epDetail, openShow, setTab, closeSheet};
 boot();
 })();
