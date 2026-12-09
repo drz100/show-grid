@@ -1119,6 +1119,30 @@ nav.menu.tabs3 > button[data-tab]{flex:1 1 0}
 .f-tog i{font-style:normal;font-size:11px;margin-left:4px;display:inline-block;transition:transform .15s}
 .filters.f-open .f-tog i{transform:rotate(180deg)}
 .filters:not(.f-open) > :not(.full):not(.f-tog),.filters:not(.f-open) > .tagf{display:none!important}
+/* 4.1: search and filters on What Should I Watch Next; quick-start chips in columns */
+.dn-ctl{display:grid;grid-template-columns:2fr 1fr 1fr 1.3fr;gap:10px;align-items:end;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;margin:0 0 14px}
+.dn-ctl input[type=search],.dn-ctl select{width:100%;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
+.dn-sel,.dn-rng{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);font-weight:650;min-width:0}
+.dn-rng b{color:var(--fg)}
+.dn-rng input{width:100%;accent-color:var(--accent);margin:6px 0 0}
+.dn-rng-k{display:flex;justify-content:space-between;font-size:11px;font-weight:500}
+.dn-rng-k i{font-style:normal}
+.dn-extra{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.dn-extra .chip{border:1px solid var(--line);font:inherit;font-size:13.5px;padding:6px 12px;color:var(--fg);cursor:pointer}
+.dn-extra .chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.dn-reset{margin-left:auto;font-size:14px}
+.dn-count{color:var(--muted);font-size:14px;margin:0 0 10px}
+.dn-up[hidden]{display:none}
+@media (max-width:739px){ .dn-ctl{grid-template-columns:1fr 1fr} .dn-q,.dn-rng{grid-column:1/-1} }
+.ds-chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.ds-chips .fav-chip{display:flex;align-items:center;gap:8px;text-align:left;border-radius:10px;padding:9px 10px;min-width:0}
+.ds-chips .ds-ck{flex:none;width:20px;height:20px;border-radius:6px;border:2px solid var(--line);display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:800}
+.ds-chips .fav-chip[aria-pressed="true"] .ds-ck{border-color:var(--accent-fg)}
+.ds-chips .ds-n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ds-chips .fav-chip small{flex:none}
+@media (max-width:739px){ .ds-chips{grid-template-columns:1fr 1fr} }
+.ds-chips .ds-n{white-space:normal;line-height:1.25;overflow-wrap:anywhere}
+.ds-chips .fav-chip{align-items:center}
 </style>
 </head><body>
 <div id="splash" role="dialog" aria-label="Season Grid intro"><div class="sp-bg"></div><div class="sp-c"><div class="sp-grid"><b style="--d:0"></b><b style="--d:7"></b><b style="--d:14"></b><b style="--d:1"></b><b style="--d:8"></b><b style="--d:15"></b><b style="--d:2"></b><b style="--d:9"></b><b style="--d:16"></b><b style="--d:3"></b><b style="--d:10"></b><b style="--d:17"></b><b style="--d:4"></b><b style="--d:11"></b><b style="--d:18"></b><b style="--d:5"></b><b style="--d:12"></b><b style="--d:19"></b><b style="--d:6"></b><b style="--d:13"></b></div><h1>Season Grid</h1><p class="sp-tag">TV Show Ratings &amp; Discovery</p><p>Every Season, Every Episode, at a Glance</p><button type="button" class="sp-start" id="sp-start">Start</button></div></div>
@@ -1486,8 +1510,8 @@ nav.menu.tabs3 > button[data-tab]{flex:1 1 0}
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '77', APP_NOTE = 'A simpler app built around finding your next show';
-const APP_LABEL = '4.0';
+const APP_VERSION = '78', APP_NOTE = 'Search and filters on What Should I Watch Next';
+const APP_LABEL = '4.1';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -4966,15 +4990,15 @@ const WL = (function(){
 /* ---------- Discover: what should I watch next? (the home page) ----------
    Picks come from the shows you liked (rated 7 or more, or Loved It / Liked It), matched on genre, tags, themes,
    cast and tone (LIKE.recommend), nudged by critics who agree with you and by how well each show rated.
-   Shows you rated, saved to your list or said "Not for me" to never come back. New here: pick a few shows you loved first. */
+   Narrow them with a name search, genre, sub-genre, a lowest rating, Quick Binge or Hidden Gems.
+   Shows you rated, saved to your list or said "Not for me" to stay out (a name search still finds them).
+   New here: tap a few shows you loved first. */
 const DISC = (function(){
-  let lim = 12, mood = LS.get('discMood', ''), setup = false, cache = null, cacheKey = '';
-  const MOODS = [['', 'Anything'], ['comedy', '😂 Comedy'], ['drama', '🎭 Drama'], ['crime', '🔪 Crime & Thrillers'], ['scifi', '🚀 Sci-Fi & Fantasy'], ['anim', '🎨 Animation'], ['short', '⏱️ Quick Binge'], ['gems', '💎 Hidden Gems']];
-  const G = (s, g) => (s._broad || s.g || []).includes(g) || (s.g || []).includes(g);
+  let lim = 12, setup = false, cache = null, cacheKey = '', built = '';
+  const F = Object.assign({q: '', genre: '', sub: '', min: 0, extra: ''}, LS.get('discF', {}));
+  const saveF = () => LS.set('discF', {genre: F.genre, sub: F.sub, min: F.min, extra: F.extra});
   const hours = s => (s._neps || 0) * (s.rt || 30) / 60;
-  const FIT = {comedy: s => G(s, 'Comedy'), drama: s => G(s, 'Drama'), crime: s => ['Crime', 'Thriller', 'Mystery', 'Espionage'].some(g => G(s, g)),
-    scifi: s => ['Science-Fiction', 'Fantasy', 'Supernatural'].some(g => G(s, g)), anim: s => s.t === 'Animation' || G(s, 'Anime'),
-    short: s => hours(s) > 0 && hours(s) <= 20, gems: s => (s.w || 100) < 93 && (s._score || 0) >= 7.8};
+  const EXTRA = {short: s => hours(s) > 0 && hours(s) <= 20, gems: s => (s.w || 100) < 93 && (s._score || 0) >= 7.8};
   const ok = s => s._nr >= 6 && s._score;
   const liked = () => Object.entries(S.my).filter(([id, v]) => v >= 7 && S.byId[id]).sort((a, b) => b[1] - a[1] || (S.myT[b[0]] || 0) - (S.myT[a[0]] || 0)).map(([id]) => +id);
   const nope = () => LS.get('discNo', []);
@@ -4985,72 +5009,113 @@ const DISC = (function(){
     const seeds = liked().slice(0, 30), key = seeds.join('.') + '|' + Object.keys(S.my).length;
     if (key === cacheKey && cache) return cache;
     cacheKey = key;
-    cache = seeds.length ? LIKE.recommend(seeds, 400).map(r => ({s: r.s, sc: r.sc + ((r.s._score || 7) - 7.5) * 0.3 + (BINGE.score(r.s) >= 70 ? 0.1 : 0), why: r.why, from: r.from})) : [];
+    const r = seeds.length ? LIKE.recommend(seeds, 400).map(r => ({s: r.s, sc: r.sc + ((r.s._score || 7) - 7.5) * 0.3 + (BINGE.score(r.s) >= 70 ? 0.1 : 0), why: r.why, from: r.from})) : [];
+    cache = {list: r, by: {}}; r.forEach(x => { cache.by[x.s.id] = x; });
     return cache;
   }
+  const fits = s => (!F.genre || (s._broad || []).includes(F.genre)) && (!F.sub || (s._sub || []).includes(F.sub)) && (!F.min || (s._score || 0) >= F.min) && (!F.extra || EXTRA[F.extra](s));
   function list(){
-    const no = new Set(nope()), fit = FIT[mood] || (() => true);
-    const free = s => !S.my[s.id] && !WL.get(s.id) && !no.has(s.id) && fit(s);
-    let out = recs().filter(r => free(r.s) && ok(r.s)).sort((a, b) => b.sc - a.sc);
-    // Not enough matches for this mood (or nothing liked yet): fill with the best rated shows that fit.
+    const R = recs(), q = norm(F.q);
+    // A name search looks through every show, picks first, and also finds ones you rated or saved.
+    if (q) return S.shows.filter(s => s._key.includes(q) && fits(s))
+      .sort((a, b) => (b._key.startsWith(q) - a._key.startsWith(q)) || ((R.by[b.id] ? R.by[b.id].sc + 5 : 0) - (R.by[a.id] ? R.by[a.id].sc + 5 : 0)) || (b.w || 0) - (a.w || 0))
+      .map(s => R.by[s.id] || {s, sc: -1, why: [], from: null});
+    const no = new Set(nope());
+    const free = s => !S.my[s.id] && !WL.get(s.id) && !no.has(s.id) && fits(s);
+    let out = R.list.filter(r => free(r.s) && ok(r.s)).sort((a, b) => b.sc - a.sc);
+    // Not enough matches with these filters (or nothing liked yet): fill with the best rated shows that fit.
     if (out.length < lim + 12){
       const have = new Set(out.map(r => r.s.id));
-      const more = S.shows.filter(s => !have.has(s.id) && free(s) && s._nr >= 8 && s._score >= 7.6)
-        .sort((a, b) => (b._score + (b.w || 80) / 60) - (a._score + (a.w || 80) / 60)).map(s => ({s, sc: -1, why: [], from: null}));
-      out = out.concat(more);
+      out = out.concat(S.shows.filter(s => !have.has(s.id) && free(s) && s._nr >= 8 && s._score >= Math.max(7.6, F.min))
+        .sort((a, b) => (b._score + (b.w || 80) / 60) - (a._score + (a.w || 80) / 60)).map(s => ({s, sc: -1, why: [], from: null})));
     }
     return out;
   }
-  function whyHTML(r){
-    if (!r.from) return '<p class="dc-why">' + (mood === 'gems' ? 'Highly rated, and fewer people know it' : 'One of the best rated shows' + (mood ? ' of its kind' : '')) + '</p>';
+  function whyHTML(r){ const s = r.s;
+    const mine = S.my[s.id] ? 'You rated it ' + S.my[s.id] : WL.get(s.id) === 'next' ? 'On your watchlist' : WL.get(s.id) === 'watched' ? 'You watched it' : '';
+    if (mine) return '<p class="dc-why"><b>' + mine + '</b></p>';
+    if (!r.from) return '<p class="dc-why">' + (F.extra === 'gems' ? 'Highly rated, and fewer people know it' : 'One of the best rated shows' + (F.genre ? ' in ' + esc(F.sub || F.genre) : '')) + '</p>';
     const q = S.myQ[r.from.id], v = S.my[r.from.id] || 0;
     return '<p class="dc-why">Because you ' + (q === 'love' || v >= 9 ? 'loved' : 'liked') + ' <b>' + esc(r.from.n) + '</b>' + (r.why && r.why[0] ? '<small>' + esc(r.why.slice(0, 2).join(' · ')) + '</small>' : '') + '</p>';
   }
-  function card(r){ const s = r.s;
+  function card(r){ const s = r.s, st = WL.get(s.id);
     return '<div class="dc" data-dc="' + s.id + '"><button class="tile dc-tile" data-open="' + s.id + '">' + tileBody(s) + '</button>' +
       '<div class="dc-info"><small class="dc-meta">' + esc([s.net, (s._broad || s.g || []).slice(0, 2).join(', '), s._neps ? s._neps + ' episodes' : ''].filter(Boolean).join(' · ')) + (BINGE.score(s) >= 70 ? ' · 🍿 Binge-worthy' : '') + '</small>' + whyHTML(r) +
-      '<div class="dc-acts"><button class="btn small primary" data-wlset="next" data-id="' + s.id + '">＋ Watchlist</button><button class="btn small" data-dseen="' + s.id + '">✓ Seen It</button><button class="btn small dc-no" data-dno="' + s.id + '" aria-label="Not for me: hide ' + esc(s.n) + '">✕ Not for Me</button></div></div></div>';
+      '<div class="dc-acts">' + (st ? '' : '<button class="btn small primary" data-wlset="next" data-id="' + s.id + '">＋ Watchlist</button>') + (S.my[s.id] ? '' : '<button class="btn small" data-dseen="' + s.id + '">✓ Seen It</button><button class="btn small dc-no" data-dno="' + s.id + '" aria-label="Not for me: hide ' + esc(s.n) + '">✕ Not for Me</button>') + '</div></div></div>';
   }
+  /* ---- New here: tap the shows you loved. Chips sit in columns and stay where they are when tapped. ---- */
   function startHTML(){
     const p = picks(), q = norm(($('#ds-q') || {}).value || ''), adding = liked().length >= 3;
-    const pool = q ? S.shows.filter(s => s._key.includes(q)).sort((a, b) => (b._key.startsWith(q) - a._key.startsWith(q)) || (b.w || 0) - (a.w || 0)).slice(0, 16)
-      : S.shows.filter(s => s._nr >= 8 && (s.w || 0) >= 95 && s._score >= 7.5).sort((a, b) => (b.w || 0) - (a.w || 0) || b._score - a._score).slice(0, 36);
-    const shown = p.map(id => S.byId[id]).concat(pool.filter(s => !p.includes(s.id)));
-    return '<div class="ds-chips" id="ds-list">' + (shown.length ? shown.map(s => { const on = p.includes(s.id);
-        return '<button type="button" class="fav-chip" data-dspick="' + s.id + '" aria-pressed="' + on + '">' + (on ? '✓ ' : '') + esc(s.n) + (S.my[s.id] ? ' <small>(you: ' + S.my[s.id] + ')</small>' : s.y ? ' <small>' + esc(String(s.y).slice(0, 4)) + '</small>' : '') + '</button>'; }).join('') : '<p class="note">No show by that name in Season Grid yet.</p>') + '</div>' +
-      '<div class="ds-bar"><span>' + (p.length ? p.length + ' picked' : 'None picked yet') + (p.length < 3 && !adding ? ' · pick at least ' + (3 - p.length) + ' more' : '') + '</span>' +
-      '<button type="button" class="btn primary" data-dsgo="1"' + (p.length >= 3 || (adding && p.length) ? '' : ' disabled') + '>' + (adding ? 'Update My Picks' : 'Find My Next Show') + '</button></div>';
+    let pool = q ? S.shows.filter(s => s._key.includes(q)).sort((a, b) => (b._key.startsWith(q) - a._key.startsWith(q)) || (b.w || 0) - (a.w || 0)).slice(0, 24)
+      : S.shows.filter(s => s._nr >= 8 && (s.w || 0) >= 95 && s._score >= 7.5).sort((a, b) => (b.w || 0) - (a.w || 0) || b._score - a._score).slice(0, 48);
+    // Shows picked from an earlier search go at the end, so nothing jumps around.
+    if (!q){ const ids = new Set(pool.map(s => s.id)); pool = pool.concat(p.filter(id => !ids.has(id)).map(id => S.byId[id])); }
+    return '<div class="ds-chips" id="ds-list">' + (pool.length ? pool.map(s => { const on = p.includes(s.id);
+        return '<button type="button" class="fav-chip" data-dspick="' + s.id + '" aria-pressed="' + on + '"><span class="ds-ck" aria-hidden="true">' + (on ? '✓' : '') + '</span><span class="ds-n">' + esc(s.n) + '</span>' + (S.my[s.id] ? '<small>you: ' + S.my[s.id] + '</small>' : s.y ? '<small>' + esc(String(s.y).slice(0, 4)) + '</small>' : '') + '</button>'; }).join('') : '<p class="note">No show by that name in Season Grid yet.</p>') + '</div>';
+  }
+  function barHTML(){
+    const p = picks(), adding = liked().length >= 3;
+    return '<span>' + (p.length ? p.length + ' picked' : 'None picked yet') + (p.length < 3 && !adding ? ' · pick at least ' + (3 - p.length) + ' more' : '') + '</span>' +
+      '<button type="button" class="btn primary" data-dsgo="1"' + (p.length >= 3 || (adding && p.length) ? '' : ' disabled') + '>' + (adding ? 'Update My Picks' : 'Find My Next Show') + '</button>';
+  }
+  function markPick(id){ const on = picks().includes(id);
+    $$('[data-dspick="' + id + '"]').forEach(b => { b.setAttribute('aria-pressed', on); b.querySelector('.ds-ck').textContent = on ? '✓' : ''; });
+    $('#ds-bar').innerHTML = barHTML(); }
+  /* ---- Filters on the picks page ---- */
+  function subs(){ const set = new Set(); S.shows.forEach(s => { if (!F.genre || (s._broad || []).includes(F.genre)) (s._sub || []).forEach(x => set.add(x)); }); return Array.from(set).sort(); }
+  function genres(){ const set = new Set(); S.shows.forEach(s => (s._broad || []).forEach(x => set.add(x))); return Array.from(set).sort(); }
+  const opt = (v, l, cur) => '<option value="' + esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + esc(l) + '</option>';
+  const minLabel = () => F.min ? F.min.toFixed(1) + ' and up' : 'Any';
+  function ctlHTML(){
+    if (F.sub && !subs().includes(F.sub)) F.sub = '';
+    return '<div class="dn-ctl"><span class="qwrap dn-q"><input type="search" id="dn-q" placeholder="Search for a show…" autocomplete="off" aria-label="Search for a show" value="' + esc(F.q) + '"><button type="button" class="qclear" id="dn-qx" aria-label="Clear search"' + (F.q ? '' : ' hidden') + '>✕</button></span>' +
+      '<label class="dn-sel"><span>Genre</span><select id="dn-genre">' + opt('', 'Any genre', F.genre) + genres().map(g => opt(g, g, F.genre)).join('') + '</select></label>' +
+      '<label class="dn-sel"><span>Sub-genre</span><select id="dn-sub">' + opt('', 'Any sub-genre', F.sub) + subs().map(g => opt(g, g, F.sub)).join('') + '</select></label>' +
+      '<label class="dn-rng"><span>Rating <b id="dn-min-l">' + minLabel() + '</b></span><input type="range" id="dn-min" min="0" max="9.5" step="0.5" value="' + F.min + '" aria-label="Lowest series rating"><span class="dn-rng-k" aria-hidden="true"><i>Any</i><i>5</i><i>7</i><i>9.5</i></span></label>' +
+      '<div class="dn-extra" role="group" aria-label="More"><button type="button" class="chip" data-dextra="short" aria-pressed="' + (F.extra === 'short') + '">⏱️ Quick Binge</button><button type="button" class="chip" data-dextra="gems" aria-pressed="' + (F.extra === 'gems') + '">💎 Hidden Gems</button>' +
+      '<button type="button" class="linkish dn-reset" data-dreset="1"' + (F.genre || F.sub || F.min || F.extra || F.q ? '' : ' hidden') + '>Clear filters</button></div></div>';
+  }
+  function outHTML(){
+    const all = list(), shown = all.slice(0, lim);
+    return (F.q ? '<p class="dn-count">' + (all.length ? all.length + ' show' + (all.length === 1 ? '' : 's') + ' match “' + esc(F.q) + '”' : 'No show matches “' + esc(F.q) + '”' + (F.genre || F.sub || F.min || F.extra ? ' with these filters' : '')) + '</p>' : '') +
+      (shown.length ? '<div class="dc-list">' + shown.map(card).join('') + '</div>' : F.q ? '' : '<p class="note">Nothing left with these filters. Try a lower rating or another genre.</p>') +
+      (all.length > lim ? '<p class="dn-more"><button type="button" class="btn" data-dmore="1">Show More Picks</button></p>' : '');
+  }
+  function upHTML(){ const next = WL.list('next'); if (!next.length) return '';
+    return '<span class="dn-up-h">🔖 On your watchlist</span>' + next.slice(0, 3).map(s => '<button type="button" class="chip" data-open="' + s.id + '">' + esc(s.n) + '</button>').join('') +
+      '<button type="button" class="chip dn-all" data-dgo="wl">' + (next.length > 3 ? 'All ' + next.length + ' ›' : 'Open ›') + '</button>'; }
+  function waysHTML(){
+    return '<div class="dn-ways"><h3>More ways to find a show</h3><div class="dn-ways-g">' +
+      [['look', '🧭', 'I\'m Looking For…', 'Describe it in your own words'], ['like', '💡', 'Like a Show I Love', 'Pick one, see similar shows'], ['top', '🏆', 'Top 25', 'Best in any genre'],
+       ['binge', '🍿', 'Binge-Worthy', 'Hard to stop watching'], ['critics', '🎬', 'Critics Who Agree', 'People with your taste'], ['emmys', '🏅', 'Emmy Winners', 'Every award since 1949'],
+       ['surprise', '🎲', 'Surprise Me', 'A random great show']].map(([k, i, h, p]) => '<button type="button" class="dn-way" data-dgo="' + k + '"><span aria-hidden="true">' + i + '</span><b>' + h + '</b><small>' + p + '</small></button>').join('') + '</div></div>';
   }
   function render(){
     const el = $('#disc'); if (!el || !S.shows.length) return;
     if (starting()){
-      const adding = liked().length >= 3;
-      if (!$('#ds-q')){
+      const adding = liked().length >= 3, mode = 'start' + adding;
+      if (built !== mode || !$('#ds-q')){ built = mode;
         el.innerHTML = updHTML() + '<div class="ds"><h2>' + (adding ? 'Add shows you\'ve seen' : 'What should I watch next?') + '</h2>' +
           '<p class="ds-p">' + (adding ? 'Tap the shows you liked. They count as Loved It and sharpen your picks.' : 'Tell Season Grid a few shows you loved, and it will find your next one. Pick 5 or more for the best picks.') + '</p>' +
-          '<input type="search" id="ds-q" placeholder="Search for a show you\'ve seen" autocomplete="off" aria-label="Search for a show you loved"><div id="ds-body"></div>' +
+          '<input type="search" id="ds-q" placeholder="Search for a show you\'ve seen" autocomplete="off" aria-label="Search for a show you loved"><div id="ds-body"></div><div class="ds-bar" id="ds-bar"></div>' +
           '<p class="ds-skip"><button type="button" class="linkish" data-dsskip="1">' + (adding ? 'Cancel' : 'Skip for now and show popular picks') + '</button></p></div>';
       }
-      $('#ds-body').innerHTML = startHTML();
+      $('#ds-body').innerHTML = startHTML(); $('#ds-bar').innerHTML = barHTML();
       return;
     }
-    const all = list(), shown = all.slice(0, lim), n = liked().length, next = WL.list('next');
-    el.innerHTML = updHTML() + '<div class="dn-head"><h2>What should I watch next?</h2>' +
-      '<p class="dn-sub">' + (n ? 'Picked for you from the ' + n + ' show' + (n === 1 ? '' : 's') + ' you liked.' : 'Popular, highly rated shows. Tell us what you\'ve seen to make these yours.') +
-      ' <button type="button" class="linkish" data-dsadd="1">' + (n ? 'Add shows you\'ve seen' : 'Pick shows you loved') + '</button></p></div>' +
-      (next.length ? '<div class="dn-up"><span class="dn-up-h">🔖 On your watchlist</span>' + next.slice(0, 3).map(s => '<button type="button" class="chip" data-open="' + s.id + '">' + esc(s.n) + '</button>').join('') +
-        '<button type="button" class="chip dn-all" data-dgo="wl">' + (next.length > 3 ? 'All ' + next.length + ' ›' : 'Open ›') + '</button></div>' : '') +
-      '<div class="dn-moods" role="group" aria-label="In the mood for">' + MOODS.map(([k, l]) => '<button type="button" class="chip" data-dmood="' + k + '" aria-pressed="' + (mood === k) + '">' + l + '</button>').join('') + '</div>' +
-      (shown.length ? '<div class="dc-list">' + shown.map(card).join('') + '</div>' : '<p class="note">Nothing left for this mood. Try another one.</p>') +
-      (all.length > lim ? '<p class="dn-more"><button type="button" class="btn" data-dmore="1">Show More Picks</button></p>' : '') +
-      '<div class="dn-ways"><h3>More ways to find a show</h3><div class="dn-ways-g">' +
-        [['look', '🧭', 'I\'m Looking For…', 'Describe it in your own words'], ['like', '💡', 'Like a Show I Love', 'Pick one, see similar shows'], ['top', '🏆', 'Top 25', 'Best in any genre'],
-         ['binge', '🍿', 'Binge-Worthy', 'Hard to stop watching'], ['critics', '🎬', 'Critics Who Agree', 'People with your taste'], ['emmys', '🏅', 'Emmy Winners', 'Every award since 1949'],
-         ['surprise', '🎲', 'Surprise Me', 'A random great show']].map(([k, i, h, p]) => '<button type="button" class="dn-way" data-dgo="' + k + '"><span aria-hidden="true">' + i + '</span><b>' + h + '</b><small>' + p + '</small></button>').join('') +
-      '</div></div>';
+    // The heading and filters are drawn once, so typing in the search box never loses its place.
+    if (built !== 'picks' || !$('#dn-out')){ built = 'picks';
+      el.innerHTML = updHTML() + '<div class="dn-head"><h2>What should I watch next?</h2><p class="dn-sub" id="dn-sub-t"></p></div><div class="dn-up" id="dn-up"></div>' + ctlHTML() + '<div id="dn-out"></div>' + waysHTML();
+    }
+    const n = liked().length;
+    $('#dn-sub-t').innerHTML = (n ? 'Picked for you from the ' + n + ' show' + (n === 1 ? '' : 's') + ' you liked.' : 'Popular, highly rated shows. Tell us what you\'ve seen to make these yours.') +
+      ' <button type="button" class="linkish" data-dsadd="1">' + (n ? 'Add shows you\'ve seen' : 'Pick shows you loved') + '</button>';
+    const up = $('#dn-up'); up.innerHTML = upHTML(); up.hidden = !up.innerHTML;
+    $('#dn-out').innerHTML = outHTML();
     LIKE.pics();
   }
   function refresh(){ if (S.tab === 'disc') render(); }
+  function redrawFilters(){ const c = $('.dn-ctl'); if (c){ const y = window.scrollY; c.outerHTML = ctlHTML(); window.scrollTo(0, y); } lim = 12; render(); }
   function finish(){
     const p = picks(); if (!p.length) return;
     let added = 0; p.forEach(id => { if (!S.my[id]){ setRating(id, 9, true); S.myQ[id] = 'love'; added++; } });
@@ -5060,15 +5125,27 @@ const DISC = (function(){
   }
   function wire(){
     const v = $('#v-disc');
-    v.addEventListener('input', e => { if (e.target.id === 'ds-q') $('#ds-body').innerHTML = startHTML(); });
+    let qt = 0;
+    v.addEventListener('input', e => {
+      const id = e.target.id;
+      if (id === 'ds-q'){ $('#ds-body').innerHTML = startHTML(); return; }
+      if (id === 'dn-q'){ F.q = e.target.value; $('#dn-qx').hidden = !F.q; $('[data-dreset]').hidden = !(F.genre || F.sub || F.min || F.extra || F.q); clearTimeout(qt); qt = setTimeout(() => { lim = 12; $('#dn-out').innerHTML = outHTML(); LIKE.pics(); }, 120); return; }
+      if (id === 'dn-min'){ F.min = +e.target.value; $('#dn-min-l').textContent = minLabel(); clearTimeout(qt); qt = setTimeout(() => { saveF(); lim = 12; $('[data-dreset]').hidden = !(F.genre || F.sub || F.min || F.extra || F.q); $('#dn-out').innerHTML = outHTML(); LIKE.pics(); }, 150); }
+    });
+    v.addEventListener('change', e => {
+      if (e.target.id === 'dn-genre'){ F.genre = e.target.value; F.sub = ''; saveF(); redrawFilters(); }
+      if (e.target.id === 'dn-sub'){ F.sub = e.target.value; saveF(); redrawFilters(); }
+    });
     v.addEventListener('click', e => {
       const t = e.target, hit = sel => t.closest(sel);
       let b;
-      if ((b = hit('[data-dspick]'))){ e.stopPropagation(); const id = +b.dataset.dspick; let p = picks(); p = p.includes(id) ? p.filter(x => x !== id) : p.concat(id); LS.set('dsPicks', p); $('#ds-body').innerHTML = startHTML(); return; }
+      if ((b = hit('[data-dspick]'))){ e.stopPropagation(); const id = +b.dataset.dspick; let p = picks(); p = p.includes(id) ? p.filter(x => x !== id) : p.concat(id); LS.set('dsPicks', p); markPick(id); return; }
       if (hit('[data-dsgo]')){ e.stopPropagation(); finish(); return; }
       if (hit('[data-dsskip]')){ e.stopPropagation(); if (!setup) LS.set('discSkip', true); setup = false; LS.set('dsPicks', []); render(); window.scrollTo(0, 0); return; }
       if (hit('[data-dsadd]')){ e.stopPropagation(); setup = true; render(); window.scrollTo(0, 0); return; }
-      if ((b = hit('[data-dmood]'))){ e.stopPropagation(); mood = b.dataset.dmood; LS.set('discMood', mood); lim = 12; render(); return; }
+      if (hit('#dn-qx')){ e.stopPropagation(); F.q = ''; $('#dn-q').value = ''; redrawFilters(); return; }
+      if ((b = hit('[data-dextra]'))){ e.stopPropagation(); F.extra = F.extra === b.dataset.dextra ? '' : b.dataset.dextra; saveF(); redrawFilters(); return; }
+      if (hit('[data-dreset]')){ e.stopPropagation(); Object.assign(F, {q: '', genre: '', sub: '', min: 0, extra: ''}); saveF(); redrawFilters(); return; }
       if (hit('[data-dmore]')){ e.stopPropagation(); lim += 12; render(); return; }
       if ((b = hit('[data-dseen]'))){ e.stopPropagation(); WL.set(+b.dataset.dseen, 'watched', {quiet: true}); return; }
       if ((b = hit('[data-dno]'))){ e.stopPropagation(); const id = +b.dataset.dno, s = S.byId[id]; LS.set('discNo', nope().concat(id)); render();
