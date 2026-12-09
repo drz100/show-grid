@@ -1059,6 +1059,10 @@ details.gk > :last-child{margin-bottom:12px}
 .ep-syn .syn-src{font-size:12px;color:var(--muted);margin-top:-2px}
 .ep-syn .syn-src a{color:inherit}
 .ep-syn mark{background:rgba(255,214,10,.35);color:inherit;border-radius:3px;padding:0 1px}
+.syn-short p:not(:first-child){display:none}
+.syn-short p:first-child{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.syn-tog{display:inline-flex;align-items:center;gap:6px;margin:-2px 0 10px;padding:6px 12px;border-radius:999px;border:1px solid var(--line,rgba(127,127,127,.35));background:transparent;color:var(--fg);font:inherit;font-weight:600;font-size:14px;cursor:pointer}
+.syn-tog i{font-style:normal;font-size:16px;line-height:1}
 </style>
 </head><body>
 <div id="splash" role="dialog" aria-label="Season Grid intro"><div class="sp-bg"></div><div class="sp-c"><div class="sp-grid"><b style="--d:0"></b><b style="--d:7"></b><b style="--d:14"></b><b style="--d:1"></b><b style="--d:8"></b><b style="--d:15"></b><b style="--d:2"></b><b style="--d:9"></b><b style="--d:16"></b><b style="--d:3"></b><b style="--d:10"></b><b style="--d:17"></b><b style="--d:4"></b><b style="--d:11"></b><b style="--d:18"></b><b style="--d:5"></b><b style="--d:12"></b><b style="--d:19"></b><b style="--d:6"></b><b style="--d:13"></b></div><h1>Season Grid</h1><p class="sp-tag">TV Show Ratings &amp; Discovery</p><p>Every Season, Every Episode, at a Glance</p><button type="button" class="sp-start" id="sp-start">Start</button></div></div>
@@ -1427,8 +1431,8 @@ details.gk > :last-child{margin-bottom:12px}
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '75', APP_NOTE = 'Full episode synopses on every episode card, from Wikipedia, TMDB and IMDb';
-const APP_LABEL = '3.19';
+const APP_VERSION = '76', APP_NOTE = 'Episode synopses start short, with a caret to open the full synopsis';
+const APP_LABEL = '3.19.1';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2827,7 +2831,10 @@ const SYNO = (function(){
   function html(b, loading){
     if (!b) return loading ? '<p class="muted">Loading the synopsis…</p>' : '<p class="muted">' + (navigator.onLine ? 'No synopsis has been written for this episode yet.' : 'Connect to the internet once to load this episode\'s synopsis.') + '</p>';
     const paras = b.x.split(/\n{2,}|\n(?=[A-Z])/).map(p => p.replace(/\s+/g, ' ').trim()).filter(Boolean);
-    return '<h4 class="syn-h">Synopsis</h4>' + paras.map(p => '<p>' + mark(esc(p)) + '</p>').join('') +
+    // Long write-ups start short; the caret opens the full synopsis.
+    const long = b.x.length > 320;
+    return '<h4 class="syn-h">Synopsis</h4><div class="syn-body' + (long ? ' syn-short' : '') + '">' + paras.map(p => '<p>' + mark(esc(p)) + '</p>').join('') + '</div>' +
+      (long ? '<button type="button" class="syn-tog" aria-expanded="false">Full synopsis <i aria-hidden="true">▾</i></button>' : '') +
       '<p class="syn-src">From ' + (b.link ? '<a href="' + esc(b.link) + '" target="_blank" rel="noopener">' + b.src + '</a>' : b.src) + (b.src === 'Wikipedia' ? ' (CC BY-SA)' : '') + '</p>';
   }
   // Fill the card's synopsis box once the sources answer (the card may have moved on by then).
@@ -2840,6 +2847,9 @@ const SYNO = (function(){
   async function prefetch(s, onProgress){ if (!navigator.onLine || EGG.is(s.id)) return 0; let n = 0, k = 0;
     for (const se of s.s){ const [v, w] = await Promise.all([season(s, se.n, true), FIND.seasonPage(s, se.n).catch(() => null)]);
       n += Math.max(v ? Object.keys(v.e).length : 0, w ? Object.keys(w.e).length : 0); k++; if (onProgress) onProgress(k, s.s.length); await sleep(150); } return n; }
+  document.addEventListener('click', e => { const t = e.target.closest('.syn-tog'); if (!t) return; e.stopPropagation();
+    const body = t.previousElementSibling, open = body.classList.toggle('syn-short') === false;
+    t.setAttribute('aria-expanded', open); t.innerHTML = (open ? 'Show less' : 'Full synopsis') + ' <i aria-hidden="true">' + (open ? '▴' : '▾') + '</i>'; });
   return {fill, html, best, keepWiki, prefetch, setHL, started: {}};
 })();
 const PHOTO = (function(){
