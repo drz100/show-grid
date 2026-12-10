@@ -4,7 +4,7 @@
     <button class="brand" id="home-btn" aria-label="Season Grid home: show all shows"><i aria-hidden="true"><b style="background:#1a7f37"></b><b style="background:#7cc24a"></b><b style="background:#f2c94c"></b><b style="background:#f2994a"></b><b style="background:#1a7f37"></b><b style="background:#e05252"></b></i><span class="brand-t">Season Grid<small>TV Show Ratings &amp; Discovery</small></span></button>
     <span class="net" id="net">Online</span>
     <nav class="menu tabs3" aria-label="Sections">
-      <button data-tab="disc" aria-current="true"><span class="nv-i" aria-hidden="true">✨</span> Discover</button>
+      <button data-tab="disc" data-home aria-current="true" aria-label="Home: what should I watch next"><span class="nv-i nv-home" aria-hidden="true">⌂</span> Home</button>
       <button data-tab="wl" class="wl-tab"><span class="nv-i" aria-hidden="true">🔖</span> My Shows<em id="wl-n" aria-label="shows to watch"></em></button>
       <button data-tab="browse"><span class="nv-i" aria-hidden="true">🔍</span> Search</button>
       <div class="dd dd-r"><button class="dd-b dd-gear" data-dd="more" aria-haspopup="true" aria-expanded="false" aria-label="Settings"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
@@ -111,12 +111,12 @@
     </section>
 
     <section class="view" id="v-tune" hidden>
-      <button type="button" class="back-disc" data-tab="disc">‹ Discover</button>
+      <button type="button" class="back-disc" data-tab="disc">‹ Home</button>
       <div class="panel"><div id="tune"></div></div>
     </section>
 
     <section class="view" id="v-look" hidden>
-      <button type="button" class="back-disc" data-tab="disc">‹ Discover</button>
+      <button type="button" class="back-disc" data-tab="disc">‹ Home</button>
       <div class="panel">
         <h3>🧭 I'm Looking For…</h3>
         <p class="note">Describe the kind of show you're in the mood for, in your own words. Season Grid matches it against every show's story, genres, tags and tone, then puts the ones you're likely to enjoy first.</p>
@@ -127,7 +127,7 @@
       </div>
     </section>
     <section class="view" id="v-like" hidden>
-      <button type="button" class="back-disc" data-tab="disc">‹ Discover</button>
+      <button type="button" class="back-disc" data-tab="disc">‹ Home</button>
       <div class="panel">
         <h3>If You Like These, You Might Like…</h3>
         <div class="row"><input type="search" id="like-q" placeholder="Add a TV show you love" autocomplete="off"><button class="btn" id="like-mine">Use my top rated</button><button class="btn" id="like-clear">Clear</button></div>
@@ -138,7 +138,7 @@
     </section>
 
     <section class="view" id="v-binge" hidden>
-      <button type="button" class="back-disc" data-tab="disc">‹ Discover</button>
+      <button type="button" class="back-disc" data-tab="disc">‹ Home</button>
       <div class="panel">
         <div class="sectionh" style="margin-top:0"><h3>🍿 Binge-Worthy</h3></div>
         <p class="note">Serialized shows that end episodes on a hook and make you want one more, like 24.</p>
@@ -213,7 +213,7 @@
     </section>
 
     <section class="view" id="v-top" hidden>
-      <button type="button" class="back-disc" data-tab="disc">‹ Discover</button>
+      <button type="button" class="back-disc" data-tab="disc">‹ Home</button>
       <div class="panel">
         <h3 id="top-title">Top 25</h3><div class="tip-slot" data-slot="top"></div>
         <p class="note">The 25 highest rated shows in any genre. Pick a sub-genre to narrow it down. Shows need at least 8 rated episodes to qualify.</p>
@@ -226,7 +226,7 @@
     </section>
 
     <section class="view" id="v-emmys" hidden>
-      <button type="button" class="back-disc" data-tab="disc">‹ Discover</button>
+      <button type="button" class="back-disc" data-tab="disc">‹ Home</button>
       <div class="panel">
         <h3>Primetime Emmy Awards</h3>
         <div class="filters em-filters">

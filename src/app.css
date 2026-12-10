@@ -1129,3 +1129,8 @@ nav.menu.tabs3 > button[data-tab]{flex:1 1 0}
 @media (max-width:739px){ .ds-chips{grid-template-columns:1fr 1fr} }
 .ds-chips .ds-n{white-space:normal;line-height:1.25;overflow-wrap:anywhere}
 .ds-chips .fav-chip{align-items:center}
+/* 4.2: Home is the first menu button; it lights up like the other tabs when you are there */
+.nv-home{font-size:17px;line-height:1}
+nav.menu.tabs3 > button[data-home]:not([aria-current="true"]){background:transparent;color:var(--fg)}
+body.at-home nav.menu.tabs3 > button[data-home][aria-current="true"],nav.menu.tabs3 > button[data-home][aria-current="true"]{background:var(--chip);color:var(--fg)}
+@media (max-width:379px){ .nv-home{display:inline} }

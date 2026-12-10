@@ -1143,6 +1143,11 @@ nav.menu.tabs3 > button[data-tab]{flex:1 1 0}
 @media (max-width:739px){ .ds-chips{grid-template-columns:1fr 1fr} }
 .ds-chips .ds-n{white-space:normal;line-height:1.25;overflow-wrap:anywhere}
 .ds-chips .fav-chip{align-items:center}
+/* 4.2: Home is the first menu button; it lights up like the other tabs when you are there */
+.nv-home{font-size:17px;line-height:1}
+nav.menu.tabs3 > button[data-home]:not([aria-current="true"]){background:transparent;color:var(--fg)}
+body.at-home nav.menu.tabs3 > button[data-home][aria-current="true"],nav.menu.tabs3 > button[data-home][aria-current="true"]{background:var(--chip);color:var(--fg)}
+@media (max-width:379px){ .nv-home{display:inline} }
 </style>
 </head><body>
 <div id="splash" role="dialog" aria-label="Season Grid intro"><div class="sp-bg"></div><div class="sp-c"><div class="sp-grid"><b style="--d:0"></b><b style="--d:7"></b><b style="--d:14"></b><b style="--d:1"></b><b style="--d:8"></b><b style="--d:15"></b><b style="--d:2"></b><b style="--d:9"></b><b style="--d:16"></b><b style="--d:3"></b><b style="--d:10"></b><b style="--d:17"></b><b style="--d:4"></b><b style="--d:11"></b><b style="--d:18"></b><b style="--d:5"></b><b style="--d:12"></b><b style="--d:19"></b><b style="--d:6"></b><b style="--d:13"></b></div><h1>Season Grid</h1><p class="sp-tag">TV Show Ratings &amp; Discovery</p><p>Every Season, Every Episode, at a Glance</p><button type="button" class="sp-start" id="sp-start">Start</button></div></div>
@@ -1151,7 +1156,7 @@ nav.menu.tabs3 > button[data-tab]{flex:1 1 0}
     <button class="brand" id="home-btn" aria-label="Season Grid home: show all shows"><i aria-hidden="true"><b style="background:#1a7f37"></b><b style="background:#7cc24a"></b><b style="background:#f2c94c"></b><b style="background:#f2994a"></b><b style="background:#1a7f37"></b><b style="background:#e05252"></b></i><span class="brand-t">Season Grid<small>TV Show Ratings &amp; Discovery</small></span></button>
     <span class="net" id="net">Online</span>
     <nav class="menu tabs3" aria-label="Sections">
-      <button data-tab="disc" aria-current="true"><span class="nv-i" aria-hidden="true">✨</span> Discover</button>
+      <button data-tab="disc" data-home aria-current="true" aria-label="Home: what should I watch next"><span class="nv-i nv-home" aria-hidden="true">⌂</span> Home</button>
       <button data-tab="wl" class="wl-tab"><span class="nv-i" aria-hidden="true">🔖</span> My Shows<em id="wl-n" aria-label="shows to watch"></em></button>
       <button data-tab="browse"><span class="nv-i" aria-hidden="true">🔍</span> Search</button>
       <div class="dd dd-r"><button class="dd-b dd-gear" data-dd="more" aria-haspopup="true" aria-expanded="false" aria-label="Settings"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
@@ -1258,12 +1263,12 @@ nav.menu.tabs3 > button[data-tab]{flex:1 1 0}
     </section>
 
     <section class="view" id="v-tune" hidden>
-      <button type="button" class="back-disc" data-tab="disc">‹ Discover</button>
+      <button type="button" class="back-disc" data-tab="disc">‹ Home</button>
       <div class="panel"><div id="tune"></div></div>
     </section>
 
     <section class="view" id="v-look" hidden>
-      <button type="button" class="back-disc" data-tab="disc">‹ Discover</button>
+      <button type="button" class="back-disc" data-tab="disc">‹ Home</button>
       <div class="panel">
         <h3>🧭 I'm Looking For…</h3>
         <p class="note">Describe the kind of show you're in the mood for, in your own words. Season Grid matches it against every show's story, genres, tags and tone, then puts the ones you're likely to enjoy first.</p>
@@ -1274,7 +1279,7 @@ nav.menu.tabs3 > button[data-tab]{flex:1 1 0}
       </div>
     </section>
     <section class="view" id="v-like" hidden>
-      <button type="button" class="back-disc" data-tab="disc">‹ Discover</button>
+      <button type="button" class="back-disc" data-tab="disc">‹ Home</button>
       <div class="panel">
         <h3>If You Like These, You Might Like…</h3>
         <div class="row"><input type="search" id="like-q" placeholder="Add a TV show you love" autocomplete="off"><button class="btn" id="like-mine">Use my top rated</button><button class="btn" id="like-clear">Clear</button></div>
@@ -1285,7 +1290,7 @@ nav.menu.tabs3 > button[data-tab]{flex:1 1 0}
     </section>
 
     <section class="view" id="v-binge" hidden>
-      <button type="button" class="back-disc" data-tab="disc">‹ Discover</button>
+      <button type="button" class="back-disc" data-tab="disc">‹ Home</button>
       <div class="panel">
         <div class="sectionh" style="margin-top:0"><h3>🍿 Binge-Worthy</h3></div>
         <p class="note">Serialized shows that end episodes on a hook and make you want one more, like 24.</p>
@@ -1360,7 +1365,7 @@ nav.menu.tabs3 > button[data-tab]{flex:1 1 0}
     </section>
 
     <section class="view" id="v-top" hidden>
-      <button type="button" class="back-disc" data-tab="disc">‹ Discover</button>
+      <button type="button" class="back-disc" data-tab="disc">‹ Home</button>
       <div class="panel">
         <h3 id="top-title">Top 25</h3><div class="tip-slot" data-slot="top"></div>
         <p class="note">The 25 highest rated shows in any genre. Pick a sub-genre to narrow it down. Shows need at least 8 rated episodes to qualify.</p>
@@ -1373,7 +1378,7 @@ nav.menu.tabs3 > button[data-tab]{flex:1 1 0}
     </section>
 
     <section class="view" id="v-emmys" hidden>
-      <button type="button" class="back-disc" data-tab="disc">‹ Discover</button>
+      <button type="button" class="back-disc" data-tab="disc">‹ Home</button>
       <div class="panel">
         <h3>Primetime Emmy Awards</h3>
         <div class="filters em-filters">
@@ -1510,8 +1515,8 @@ nav.menu.tabs3 > button[data-tab]{flex:1 1 0}
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '78', APP_NOTE = 'Search and filters on What Should I Watch Next';
-const APP_LABEL = '4.1';
+const APP_VERSION = '79', APP_NOTE = 'A Home button in the menu';
+const APP_LABEL = '4.2';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2530,7 +2535,7 @@ function updHTML(){ return UPD ? '<button type="button" class="upd-cta" data-upd
 function homeHTML(){
   return '<div class="detail home">' + updHTML() + '<h2>Search</h2>' +
     '<p class="summary">Type a show\'s name, or narrow the list by genre, tags and more. Tap any show to see every episode\'s rating, season by season.</p>' +
-    '<p class="home-tip">Looking for what to watch next? <button type="button" class="linkish" data-tab-go="disc">Go to Discover ›</button></p>' + legend() + '</div>';
+    '<p class="home-tip">Looking for what to watch next? <button type="button" class="linkish" data-tab-go="disc">Go to Home ›</button></p>' + legend() + '</div>';
 }
 // Back to the start: all shows, no search or filters, no show open, Browse tab.
 // Home from anywhere: close every pop-out, sheet, menu and open show, reset the list, and show the Home panel.
@@ -2551,7 +2556,7 @@ const ATHOME = (function(){
   let t = 0;
   function check(){
     t = 0; const f = S.f || {};
-    const away = S.tab !== 'browse' || !!S.current || !!(f.q || f.genre || f.sub || f.type || f.status || f.emmy || f.binge || f.hidew || (f.min && f.min !== '0') || (f.tags && f.tags.length)) ||
+    const away = S.tab !== 'disc' || !!S.current || !!(f.q || f.genre || f.sub || f.type || f.status || f.emmy || f.binge || f.hidew || (f.min && f.min !== '0') || (f.tags && f.tags.length)) ||
       !!document.querySelector('[data-quick][aria-pressed="true"]') || window.scrollY > 240;
     document.body.classList.toggle('at-home', !away);
   }
@@ -4117,9 +4122,9 @@ const SPLASH = (function(){
     if (!LS.get('welcomed', false)) welcome();
   }
   const CARDS = [
-    ['Find your next show', 'Tell Season Grid a few shows you loved and Discover picks what to watch next, with the reason for each pick.'],
+    ['Find your next show', 'Tell Season Grid a few shows you loved and Home picks what to watch next, with the reason for each pick.'],
     ['Every season at a glance', 'Each show gets a color grid of every episode\'s rating. Green is great, red is rough, so you can see when a show peaks or falls off.'],
-    ['Three tabs, that\'s it', 'Discover for what to watch next, My Shows for your watchlist and ratings, and Search for any show or episode. Settings and sync are behind the ⚙.'],
+    ['Three tabs, that\'s it', 'Home for what to watch next, My Shows for your watchlist and ratings, and Search for any show or episode. Settings and sync are behind the ⚙.'],
   ];
   function welcome(){
     const w = document.createElement('div'); w.id = 'welcome'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', 'Welcome to Season Grid');
@@ -4234,7 +4239,7 @@ const POP = (function(){
     critics: {h: '🎬 Critics Who Agree With You', p: 'Find critics who liked and disliked the same shows you did. The shows they love that you haven\'t seen are strong picks for you.', when: () => n() >= 3 && S.tab !== 'critics', go: () => setTab('critics')},
     react: {h: '❤️ 👍 👎 No number needed', p: 'Just tap Loved It, Liked It or Didn\'t Like It on any show you have seen. Every tap makes your picks smarter.', when: () => S.current && n() < 3 && $('.detail .react'), go: () => { const r = $('.detail .react'); if (r) r.scrollIntoView({block: 'center', behavior: 'smooth'}); }},
     wl: {h: '🔖 Save shows for later', p: 'Tap ＋ Watchlist on any show. When you have seen it, mark it Watched and say how you liked it.', when: () => S.tab === 'disc' && !S.current && WL.empty() && Object.keys(S.my).length >= 3, go: () => setTab('wl')},
-    like: {h: '🧭 Like This', p: 'Pick a show you love and see others like it, under Discover › Like a Show I Love.', when: () => S.tab === 'disc' && n() >= 6, go: () => setTab('like')}};
+    like: {h: '🧭 Like This', p: 'Pick a show you love and see others like it, under Home › Like a Show I Love.', when: () => S.tab === 'disc' && n() >= 6, go: () => setTab('like')}};
   const off = () => /nosplash/.test(location.search) && !/tips/.test(location.search);
   let shown = false, timer = 0;
   function check(){ clearTimeout(timer); if (shown || off()) return; timer = setTimeout(run, 1200); }
