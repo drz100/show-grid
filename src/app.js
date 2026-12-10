@@ -2,8 +2,8 @@
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '79', APP_NOTE = 'A Home button in the menu';
-const APP_LABEL = '4.2';
+const APP_VERSION = '80', APP_NOTE = 'Discover is back in the menu next to Home';
+const APP_LABEL = '4.3';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2611,7 +2611,7 @@ const SPLASH = (function(){
   const CARDS = [
     ['Find your next show', 'Tell Season Grid a few shows you loved and Home picks what to watch next, with the reason for each pick.'],
     ['Every season at a glance', 'Each show gets a color grid of every episode\'s rating. Green is great, red is rough, so you can see when a show peaks or falls off.'],
-    ['Three tabs, that\'s it', 'Home for what to watch next, My Shows for your watchlist and ratings, and Search for any show or episode. Settings and sync are behind the ⚙.'],
+    ['Four tabs, that\'s it', 'Home for what to watch next, Discover for Top 25, Binge-Worthy and more ways to browse, My Shows for your watchlist and ratings, and Search for any show or episode. Settings and sync are behind the ⚙.'],
   ];
   function welcome(){
     const w = document.createElement('div'); w.id = 'welcome'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', 'Welcome to Season Grid');
@@ -2726,7 +2726,7 @@ const POP = (function(){
     critics: {h: '🎬 Critics Who Agree With You', p: 'Find critics who liked and disliked the same shows you did. The shows they love that you haven\'t seen are strong picks for you.', when: () => n() >= 3 && S.tab !== 'critics', go: () => setTab('critics')},
     react: {h: '❤️ 👍 👎 No number needed', p: 'Just tap Loved It, Liked It or Didn\'t Like It on any show you have seen. Every tap makes your picks smarter.', when: () => S.current && n() < 3 && $('.detail .react'), go: () => { const r = $('.detail .react'); if (r) r.scrollIntoView({block: 'center', behavior: 'smooth'}); }},
     wl: {h: '🔖 Save shows for later', p: 'Tap ＋ Watchlist on any show. When you have seen it, mark it Watched and say how you liked it.', when: () => S.tab === 'disc' && !S.current && WL.empty() && Object.keys(S.my).length >= 3, go: () => setTab('wl')},
-    like: {h: '🧭 Like This', p: 'Pick a show you love and see others like it, under Home › Like a Show I Love.', when: () => S.tab === 'disc' && n() >= 6, go: () => setTab('like')}};
+    like: {h: '🧭 Like This', p: 'Pick a show you love and see others like it, under Discover › Like a Show I Love.', when: () => S.tab === 'disc' && n() >= 6, go: () => setTab('like')}};
   const off = () => /nosplash/.test(location.search) && !/tips/.test(location.search);
   let shown = false, timer = 0;
   function check(){ clearTimeout(timer); if (shown || off()) return; timer = setTimeout(run, 1200); }
@@ -3652,7 +3652,7 @@ const DISC = (function(){
 
 /* ---------- Menu: Discover, My Shows, Search and Settings, always on one line ---------- */
 const MENU = (function(){
-  const GROUP = {look: 'disc', tune: 'disc', top: 'disc', binge: 'disc', like: 'disc', emmys: 'disc', find: 'browse', mine: 'wl', critics: 'wl', data: 'more'};
+  const GROUP = {look: 'discover', tune: 'discover', top: 'discover', binge: 'discover', like: 'discover', emmys: 'discover', find: 'browse', mine: 'wl', critics: 'wl', data: 'more'};
   let open = null;
   function close(){ if (!open) return; $('#dd-' + open).hidden = true; $('[data-dd="' + open + '"]').setAttribute('aria-expanded', 'false'); open = null; }
   function toggle(k){ const was = open; close(); if (was === k) return; open = k; $('#dd-' + k).hidden = false; $('[data-dd="' + k + '"]').setAttribute('aria-expanded', 'true'); }
@@ -3660,7 +3660,7 @@ const MENU = (function(){
     const top = t === 'browse' && S.backTab ? (GROUP[S.backTab] || S.backTab) : (GROUP[t] || t);
     $$('nav.menu > [data-tab]').forEach(b => b.setAttribute('aria-current', b.dataset.tab === top));
     $$('nav.menu .dd-m [data-tab]').forEach(b => b.setAttribute('aria-current', b.dataset.tab === t));
-    $$('nav.menu [data-dd]').forEach(b => b.setAttribute('aria-current', GROUP[t] === b.dataset.dd));
+    $$('nav.menu [data-dd]').forEach(b => b.setAttribute('aria-current', top === b.dataset.dd));
     $$('.seg [data-tab]').forEach(b => b.setAttribute('aria-current', b.dataset.tab === t));
   }
   function quick(k){
