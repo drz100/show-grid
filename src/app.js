@@ -2,8 +2,8 @@
 'use strict';
 // APP_VERSION is the internal build number the update check compares; APP_LABEL is the version people see
 // (whole number for big updates, point releases for smaller ones).
-const APP_VERSION = '78', APP_NOTE = 'Search and filters on What Should I Watch Next';
-const APP_LABEL = '4.1';
+const APP_VERSION = '79', APP_NOTE = 'A Home button in the menu';
+const APP_LABEL = '4.2';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1022,7 +1022,7 @@ function updHTML(){ return UPD ? '<button type="button" class="upd-cta" data-upd
 function homeHTML(){
   return '<div class="detail home">' + updHTML() + '<h2>Search</h2>' +
     '<p class="summary">Type a show\'s name, or narrow the list by genre, tags and more. Tap any show to see every episode\'s rating, season by season.</p>' +
-    '<p class="home-tip">Looking for what to watch next? <button type="button" class="linkish" data-tab-go="disc">Go to Discover ›</button></p>' + legend() + '</div>';
+    '<p class="home-tip">Looking for what to watch next? <button type="button" class="linkish" data-tab-go="disc">Go to Home ›</button></p>' + legend() + '</div>';
 }
 // Back to the start: all shows, no search or filters, no show open, Browse tab.
 // Home from anywhere: close every pop-out, sheet, menu and open show, reset the list, and show the Home panel.
@@ -1043,7 +1043,7 @@ const ATHOME = (function(){
   let t = 0;
   function check(){
     t = 0; const f = S.f || {};
-    const away = S.tab !== 'browse' || !!S.current || !!(f.q || f.genre || f.sub || f.type || f.status || f.emmy || f.binge || f.hidew || (f.min && f.min !== '0') || (f.tags && f.tags.length)) ||
+    const away = S.tab !== 'disc' || !!S.current || !!(f.q || f.genre || f.sub || f.type || f.status || f.emmy || f.binge || f.hidew || (f.min && f.min !== '0') || (f.tags && f.tags.length)) ||
       !!document.querySelector('[data-quick][aria-pressed="true"]') || window.scrollY > 240;
     document.body.classList.toggle('at-home', !away);
   }
@@ -2609,9 +2609,9 @@ const SPLASH = (function(){
     if (!LS.get('welcomed', false)) welcome();
   }
   const CARDS = [
-    ['Find your next show', 'Tell Season Grid a few shows you loved and Discover picks what to watch next, with the reason for each pick.'],
+    ['Find your next show', 'Tell Season Grid a few shows you loved and Home picks what to watch next, with the reason for each pick.'],
     ['Every season at a glance', 'Each show gets a color grid of every episode\'s rating. Green is great, red is rough, so you can see when a show peaks or falls off.'],
-    ['Three tabs, that\'s it', 'Discover for what to watch next, My Shows for your watchlist and ratings, and Search for any show or episode. Settings and sync are behind the ⚙.'],
+    ['Three tabs, that\'s it', 'Home for what to watch next, My Shows for your watchlist and ratings, and Search for any show or episode. Settings and sync are behind the ⚙.'],
   ];
   function welcome(){
     const w = document.createElement('div'); w.id = 'welcome'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', 'Welcome to Season Grid');
@@ -2726,7 +2726,7 @@ const POP = (function(){
     critics: {h: '🎬 Critics Who Agree With You', p: 'Find critics who liked and disliked the same shows you did. The shows they love that you haven\'t seen are strong picks for you.', when: () => n() >= 3 && S.tab !== 'critics', go: () => setTab('critics')},
     react: {h: '❤️ 👍 👎 No number needed', p: 'Just tap Loved It, Liked It or Didn\'t Like It on any show you have seen. Every tap makes your picks smarter.', when: () => S.current && n() < 3 && $('.detail .react'), go: () => { const r = $('.detail .react'); if (r) r.scrollIntoView({block: 'center', behavior: 'smooth'}); }},
     wl: {h: '🔖 Save shows for later', p: 'Tap ＋ Watchlist on any show. When you have seen it, mark it Watched and say how you liked it.', when: () => S.tab === 'disc' && !S.current && WL.empty() && Object.keys(S.my).length >= 3, go: () => setTab('wl')},
-    like: {h: '🧭 Like This', p: 'Pick a show you love and see others like it, under Discover › Like a Show I Love.', when: () => S.tab === 'disc' && n() >= 6, go: () => setTab('like')}};
+    like: {h: '🧭 Like This', p: 'Pick a show you love and see others like it, under Home › Like a Show I Love.', when: () => S.tab === 'disc' && n() >= 6, go: () => setTab('like')}};
   const off = () => /nosplash/.test(location.search) && !/tips/.test(location.search);
   let shown = false, timer = 0;
   function check(){ clearTimeout(timer); if (shown || off()) return; timer = setTimeout(run, 1200); }
