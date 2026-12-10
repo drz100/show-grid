@@ -1134,3 +1134,7 @@ nav.menu.tabs3 > button[data-tab]{flex:1 1 0}
 nav.menu.tabs3 > button[data-home]:not([aria-current="true"]){background:transparent;color:var(--fg)}
 body.at-home nav.menu.tabs3 > button[data-home][aria-current="true"],nav.menu.tabs3 > button[data-home][aria-current="true"]{background:var(--chip);color:var(--fg)}
 @media (max-width:379px){ .nv-home{display:inline} }
+/* 4.3: Home, Discover, My Shows, Search and the gear on one line */
+@media (max-width:739px){ nav.menu.tabs3 > .dd-disc{flex:1 1 0} nav.menu.tabs3 .dd-disc .dd-b{padding:8px 4px} }
+@media (max-width:439px){ nav.menu.tabs3 .nv-i:not(.nv-home){display:none} nav.menu.tabs3 > button,nav.menu.tabs3 .dd-disc .dd-b{font-size:14.5px;padding:8px 3px} .dd-disc .dd-b i{margin-left:-2px} }
+@media (max-width:359px){ nav.menu.tabs3 > button,nav.menu.tabs3 .dd-disc .dd-b{font-size:13px} }
